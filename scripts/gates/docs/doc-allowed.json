@@ -49,12 +49,6 @@
     {
       "file": "skills/spec-parity/references/e2e-runner.md",
       "rule": "version-mention",
-      "text": "Node.js v26.13.0",
-      "reason": "雛形と判定のスクリプトを e2e と組み合わせて実際に動かしたバージョンの記録。配布先の Node.js はこのリポジトリの宣言と関係しない"
-    },
-    {
-      "file": "skills/spec-parity/references/e2e-runner.md",
-      "rule": "version-mention",
       "text": "pnpm 12.18.0",
       "reason": "pnpm exec の終了コードを実測で確かめたバージョンの記録。配布先の pnpm はこのリポジトリの宣言と関係しない"
     }

@@ -20,7 +20,7 @@
 // 取り出し方: テストの終わりに、スイートの基（tests/parity/test.ts）の fixture が
 // `window.__parityRuntimeEvents()` を呼んで記録を取り出し、標準出力へ 1 行で書く。
 // sessionStorage は同じタブの同じオリジンの遷移をまたいで残るので、ページを移っても記録は消えない。
-// テストごとにブラウザのコンテキストが新しくなるので、記録はテストごとに空から始まる（e2e 0.23.1・@e2e-dev/web 0.16.0 で確かめた）。
+// ブラウザのコンテキストはテストごとに作り直され、記録は空から始まる。検証したバージョンは references/e2e-runner.md にある。
 
 (() => {
   const KEY = "__parityRuntime";
