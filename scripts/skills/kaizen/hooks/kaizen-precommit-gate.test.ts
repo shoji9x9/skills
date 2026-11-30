@@ -742,6 +742,16 @@ describe.concurrent("Codex の item_completed の McpToolCall と ImageView", ()
       },
       2,
     ],
+    [
+      "isError が null の McpToolCall は判定不能",
+      {
+        type: "McpToolCall",
+        id: "fixture",
+        status: "completed",
+        result: { content, isError: null },
+      },
+      2,
+    ],
   ])("%s", async (_label, item, expectedStatus) => {
     const cwd = makeProject();
     const scan = await runScript(
@@ -791,6 +801,7 @@ describe.concurrent("Codex のツールの定義のレコード（additional_too
       { id: "at_fixture", role: "developer", tools: "functions" },
       2,
     ],
+    ["id が欠けた形は判定不能", { role: "developer", tools }, 2],
   ])("%s", async (_label, payload, expectedStatus) => {
     const cwd = makeProject();
     const scan = await runScript(

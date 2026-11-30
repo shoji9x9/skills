@@ -239,10 +239,10 @@ if ! jq -Rr '
 	elif $j.type == "response_item" and $j.payload.type == "agent_message" then "D", "A"
 	elif $j.type == "response_item" and $j.payload.type == "reasoning" then "D", "R"
 	# Codex がセッションで使えるツールの定義だけを運ぶレコード（実測の形は、role が developer で、tools が定義の配列）。
-	# 会話を運ぶ欄（content・message など）を足した形は、ここで受けずに判定できないとして扱う。
+	# 欄はこの 4 つがそろったときだけ受ける。欠けた形と、会話を運ぶ欄（content・message など）を足した形は、判定できないとして扱う。
 	elif $j.type == "response_item" and $j.payload.type == "additional_tools" and
 	     ($j.payload.tools | type) == "array" and
-	     (($j.payload | keys) - ["id", "role", "tools", "type"]) == [] then "D", "R"
+	     ($j.payload | keys) == ["id", "role", "tools", "type"] then "D", "R"
 	elif $j.type == "event_msg" and $j.payload.type == "user_message" then
 		"D", "R", (($j.payload.message // "") | content_text | clean | select(length > 0) | "U\t" + .)
 	elif $j.type == "event_msg" and $j.payload.type == "agent_message" then "D", "A"
@@ -269,9 +269,9 @@ if ! jq -Rr '
 			 else "E\t" + (($item.status // "collaboration call failed") | content_text | clean) end)
 		 # MCP のツールの呼び出し。実測では、失敗は status が failed で result.isError が true だった。
 		 # 片方だけが失敗を示す形も、失敗として候補にする。
-		 # 真偽値でない isError は、失敗かを決められないので判定できないとして扱う。
+		 # isError の欄があって真偽値でない（null を含む）なら、失敗かを決められないので判定できないとして扱う。
 		 elif $item.type == "McpToolCall" then
-			(if (($item.result.isError? // false) | type) != "boolean" then "X"
+			(if (($item.result | type) == "object" and ($item.result | has("isError")) and ($item.result.isError | type) != "boolean") then "X"
 			 elif (($item.status // "completed") == "completed" and ($item.result.isError? // false) != true) then empty
 			 else "E\t" + (($item.result.content? // $item.status // "MCP tool call failed") | content_text | clean) end)
 		 # ImageView は、見た画像のパスだけを持つ（実測）。

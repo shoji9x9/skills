@@ -529,13 +529,14 @@
     },
     {
       "id": "SCAN-CODEX-ADDITIONAL-TOOLS-KEYS",
-      "why": "additional_tools の欄を確かめない（会話を運ぶ欄を足した形を、読まずに通す）",
+      "why": "additional_tools の欄を確かめない（欠けた形と、会話を運ぶ欄を足した形を、読まずに通す）",
       "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
-      "find": "(($j.payload | keys) - [\"id\", \"role\", \"tools\", \"type\"]) == []",
-      "replace": "true",
+      "find": "($j.payload | keys) == [\"id\", \"role\", \"tools\", \"type\"] then",
+      "replace": "true then",
       "occurrences": 1,
       "expect_failing": [
-        "Codex のツールの定義のレコード（additional_tools） 会話を運ぶ欄を足した形は判定不能"
+        "Codex のツールの定義のレコード（additional_tools） 会話を運ぶ欄を足した形は判定不能",
+        "Codex のツールの定義のレコード（additional_tools） id が欠けた形は判定不能"
       ]
     },
     {
@@ -600,11 +601,12 @@
       "id": "SCAN-CODEX-MCP-IS-ERROR-TYPE",
       "why": "McpToolCall の isError の型を確かめない（文字列の isError を成功として読む）",
       "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
-      "find": "(($item.result.isError? // false) | type) != \"boolean\" then \"X\"",
-      "replace": "false then \"X\"",
+      "find": "and ($item.result.isError | type) != \"boolean\") then \"X\"",
+      "replace": "and false) then \"X\"",
       "occurrences": 1,
       "expect_failing": [
-        "Codex の item_completed の McpToolCall と ImageView isError が真偽値でない McpToolCall は判定不能"
+        "Codex の item_completed の McpToolCall と ImageView isError が真偽値でない McpToolCall は判定不能",
+        "Codex の item_completed の McpToolCall と ImageView isError が null の McpToolCall は判定不能"
       ]
     }
   ]
