@@ -34,6 +34,7 @@ KEDB 照合: 「整合パス」「grep」でこのノートが当たり、根本
 2026-11-30 に、Issue #1171 で優先度を見直して medium に下げた。
 2 回とも、push の前のレビュー（Copilot・`/code-review`）が古い記述を指摘し、merge の前に直せた。
 作業は止まらず、失ったのは直す commit とレビューの 1 往復なので、`high`（作業を続けられずに止まった）に当たらない。
+medium に下げたので、自動の忘却の条件（記録から 30 日を過ぎた medium 以下の pending）を満たし、`status: forgotten` にした。
 
 ## 提案
 

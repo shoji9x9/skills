@@ -269,8 +269,10 @@ if ! jq -Rr '
 			 else "E\t" + (($item.status // "collaboration call failed") | content_text | clean) end)
 		 # MCP のツールの呼び出し。実測では、失敗は status が failed で result.isError が true だった。
 		 # 片方だけが失敗を示す形も、失敗として候補にする。
+		 # 真偽値でない isError は、失敗かを決められないので判定できないとして扱う。
 		 elif $item.type == "McpToolCall" then
-			(if (($item.status // "completed") == "completed" and ($item.result.isError? // false) != true) then empty
+			(if (($item.result.isError? // false) | type) != "boolean" then "X"
+			 elif (($item.status // "completed") == "completed" and ($item.result.isError? // false) != true) then empty
 			 else "E\t" + (($item.result.content? // $item.status // "MCP tool call failed") | content_text | clean) end)
 		 # ImageView は、見た画像のパスだけを持つ（実測）。
 		 elif ($item.type == "ContextCompaction" or $item.type == "EnteredReviewMode" or

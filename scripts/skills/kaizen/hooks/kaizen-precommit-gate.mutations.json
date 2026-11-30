@@ -579,8 +579,8 @@
       "id": "SCAN-CODEX-MCP-STATUS",
       "why": "McpToolCall の status を見ない（失敗した呼び出しを、isError が無いと候補にしない）",
       "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
-      "find": "(if (($item.status // \"completed\") == \"completed\" and ($item.result.isError?",
-      "replace": "(if (true and ($item.result.isError?",
+      "find": "elif (($item.status // \"completed\") == \"completed\" and ($item.result.isError?",
+      "replace": "elif (true and ($item.result.isError?",
       "occurrences": 1,
       "expect_failing": [
         "Codex の item_completed の McpToolCall と ImageView status が failed なら isError が false でもツール失敗の候補",
@@ -595,6 +595,17 @@
       "replace": "$item.type == \"Extension\" or false or",
       "occurrences": 1,
       "expect_failing": ["Codex の item_completed の McpToolCall と ImageView ImageView は候補ゼロ"]
+    },
+    {
+      "id": "SCAN-CODEX-MCP-IS-ERROR-TYPE",
+      "why": "McpToolCall の isError の型を確かめない（文字列の isError を成功として読む）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "(($item.result.isError? // false) | type) != \"boolean\" then \"X\"",
+      "replace": "false then \"X\"",
+      "occurrences": 1,
+      "expect_failing": [
+        "Codex の item_completed の McpToolCall と ImageView isError が真偽値でない McpToolCall は判定不能"
+      ]
     }
   ]
 }

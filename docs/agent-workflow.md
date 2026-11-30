@@ -354,7 +354,7 @@ vitest の setup ファイルを移して古いパスの参照を直したとき
 
 同じ種類のファイルは、名前を挙げた一覧に載って扱いが決まっていることが多い。
 ブラウザでだけ動く雛形はユニットテストのカバレッジを持たないので、カバレッジの除外と CRAP のベースライン（`.config/fallow/crap-baseline.json`）に載る。
-ページで実行する関数は `page/*.page.mjs` に分け、`oxlint.config.ts` の `overrides` と `types/` の `declare module` に載る。
+ページで実行する関数は `page/*.page.mjs` に分け、その置き場所は `oxlint.config.ts` の `overrides` に載る。vendor へコピーするスクリプトは `types/` の `declare module` に載る。
 足したファイルの名前で探しても、まだどこにも載っていないので何も当たらない。
 
 `parity-suite` に雛形やスクリプトを足したときに、同じ原因で 3 回、CI か lint で失敗して手戻りした。
