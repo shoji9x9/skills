@@ -3,7 +3,7 @@ date: 2026-10-31
 type: hook
 priority: medium
 confidence: medium
-status: pending
+status: forgotten
 applied-to: []
 session: copilot
 ---
