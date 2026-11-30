@@ -11,12 +11,13 @@ Playwright の記録と e2e の記録は本文が違うので、基準と比較�
 
 ## 記録のしくみ
 
-e2e には console と pageerror のイベントが無く、`afterEach` と fixture はテストの名前と状態を受け取らない。そこで、次の 3 つで記録する（e2e 0.23.1 で確かめた）。
+e2e には console と pageerror のイベントが無く、`afterEach` と fixture はテストの名前と状態を受け取らない。そこで、次の 3 つで記録する。
 
 1. init script（`tests/parity/runtime-errors-init.js`）が、ページの中でエラーを捕まえ、`sessionStorage` に並べる。採る種類と採らないものは、雛形の冒頭のコメントで定義する
 2. スイートの基（`tests/parity/test.ts`）の fixture が、テストの後始末で記録を取り出し、標準出力へ 1 行で書く
 3. reporter（`tests/parity/runtime-errors-reporter.ts`）が、その行と `test-finished` の結果を突き合わせ、テストごとの記録のファイルを書く
 
+- e2e 0.24 に更新したプロジェクトでは、`tests/parity/test.ts` にある `runtimeCapture` が自動で動くかを確かめる。古い雛形からコピーしていた場合は、`assets/test.template.ts` の `auto: true` を指定する処理を反映する。
 - reporter は、e2e の結果の状態を `runtime-errors.mjs` の語彙に読み替える（`timed-out` → `timedOut`、`flaky` → `passed`）。読み替えずに書いた記録は、`runtime-errors.mjs` が exit 2 で読まない。
 - img と script の 404 は、要素の `error` と Resource Timing の両方に現れる。init script は、状態コードが取れたものを `http-error` の 1 件にし、取れないもの（接続の失敗・別オリジンの応答）だけを `requestfailed` にする。
 - 記録を取り出せなかったテスト（ページが閉じた・別オリジンへ移った・後始末が動かなかった）は、reporter が記録のファイルを作らない。比較は、そのテストを「記録が欠けたテスト」として止める。0 件の記録として通さない。

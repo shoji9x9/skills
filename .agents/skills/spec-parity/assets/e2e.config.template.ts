@@ -11,6 +11,7 @@
  * 幅は、web() の viewport で決める（デフォルトの幅を変えたいときだけ書く）。横のはみ出しは、テストの中の browser.setViewport で幅を変えて測る。
  */
 import { web } from "@e2e-dev/web";
+import type { E2EConfig } from "e2e";
 import { SIDES } from "./tests/parity/sides.ts";
 import { runtimeErrorsReporter } from "./tests/parity/runtime-errors-reporter.ts";
 
@@ -23,7 +24,9 @@ const targets = [
   ...(SIDES.new ? [{ name: "new", engine: engine(), app: { url: SIDES.new.app } }] : []),
 ];
 
-export default {
+const config: E2EConfig = {
   targets,
   reporters: ["list", runtimeErrorsReporter()],
 };
+
+export default config;

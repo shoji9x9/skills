@@ -156,8 +156,8 @@ done
 # 判定は 3 つの条件がすべて成り立つときだけ当たる。最上位のキーは、上の取り出しと同じ 1 回の起動で読む。
 #   - 環境変数 COPILOT_CLI が空でない（Copilot CLI 1.0.105 が Hook に COPILOT_CLI=1 を渡すことを実測した）
 #   - 入力の最上位に `timestamp` がある（Copilot は入れ、Claude Code は入れない）
-#   - 入力の最上位に `hook_event_name` がある。Copilot は PascalCase のイベント名で書いた登録（`.claude/settings.json` の形）にだけ入れ、
-#     camelCase で書いた `.github/hooks/` の登録には入れない（https://docs.github.com/en/copilot/reference/hooks-reference。1.0.105 で確かめた）
+#   - 入力の最上位に `hook_event_name` がある。Copilot CLI 1.0.105 で、PascalCase の登録にこのキーがあることを確かめた。
+#     camelCase で書く `.github/hooks/` の登録では省かれる。出典は https://docs.github.com/en/copilot/reference/hooks-reference である。
 # Copilot のシェルから起動した Claude Code は COPILOT_CLI を引き継ぎうるが、その入力には `timestamp` が無い。
 # jq も python3 も無いときと読めないときは、claude_settings_shape が 0 のままなので判定に当たらず、下で通知せずに終わる。
 if [ -n "${COPILOT_CLI:-}" ] && [ "${claude_settings_shape}" = "1" ]; then

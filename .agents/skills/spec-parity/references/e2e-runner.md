@@ -6,7 +6,7 @@ e2e の仕様の出典は、公式のドキュメント（<https://e2e.com/docs/
 
 ## バージョンと導入
 
-- 確かめたバージョンは、e2e 0.23.1・`@e2e-dev/web` 0.16.0・Node.js v26.13.0 である。雛形（`assets/`）と判定のスクリプトは、この組で実際に動かして確かめた。
+- 操作中のエラーの記録には、e2e 0.24.0・`@e2e-dev/web` 0.16.1 を使った。設定・init script・fixture・reporter の雛形をこの組で動かして確かめた。
 - Node.js は 24.8 以上（Node.js 22 なら 22.22.3 以上）が要る（出典: <https://e2e.com/docs/quickstart>）。
 - 入っているかは、プロジェクトの `package.json` の devDependencies に `e2e` と `@e2e-dev/web` があり、プロジェクトに入った e2e が `--version` に答えることで確かめる。
   起動には、レジストリから取得して実行しない、プロジェクトのパッケージマネージャのコマンドを使う。
@@ -56,7 +56,8 @@ agent のステップを使う場合だけ関係する。次はドキュメン�
 
 次は実測で確かめた。雛形と判定のスクリプトは、これを前提に書いている。
 
-- fixture は `{ screen, app, browser, agent, platform, session }` を受け取る。`test.extend` で足した fixture は、名前を受け取らなくても、その test で登録したすべてのテストで動く。
+- fixture は `{ screen, app, browser, agent, platform, session }` を受け取る。e2e 0.24 では、テストが名前を指定しない fixture に `auto: true` を付けると毎回動く。
+  雛形はこの設定を使い、関数だけを受け付けるバージョンにも対応する。出典は [e2e 0.24 のリリースノート](https://github.com/e2e-inc/e2e/releases/tag/e2e%400.24.0) である。
 - `targets` で同じテストを複数の URL に当て、`--target <name>` で選ぶ。テストの中では target の名前を読めないので、`app.baseUrl` から対応表で側を求める（`assets/sides.template.ts`）。
 - `afterEach` と fixture は、テストの名前と状態を受け取らない。テストの名前と状態は、reporter の `test-finished` で受け取る。
 - 結果の JSON（`.e2e/report.json` か `--reporter json`）は `{ schemaVersion, run: { results[], summary } }` で、選ばれなかったテストも `selected: false` で入る。

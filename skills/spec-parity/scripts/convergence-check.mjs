@@ -8,8 +8,9 @@
 //   4. デザインの点検: 指摘がすべて「受け入れる」で、利用者の承認がある（「直す」が残れば差し戻す）
 //   5. 人による確認: 利用者が新側の画面を承認した記録がある（却下なら差し戻す）
 //   6. 判断待ち: 未解決の保留（pending_decisions）が無い
-//   7. 未測定: metadata.json の unmeasured に blocking（承認の無い accepted を含む）が残っていない（parity-diff の収束の判定と同じ扱い）
-// あわせて、未検証の一覧（unverified）に、spec-parity が確かめない性能（performance）が理由付きで載っていることを確かめる。
+//   7. 未測定: metadata.json の unmeasured に blocking が残っていない。承認の無い accepted も blocking として扱う。
+//
+// parity-diff と同じ条件で未測定を判定する。未検証の一覧（unverified）に、性能（performance）が理由付きで載っているかも確かめる。
 // 新側のバージョンは new.tree（.replace/ を除いた新側のソースのツリーのハッシュ）で照合する。new.commit は人が追うための値で、照合に使わない。
 // 取り方の原本は replace-strategy の references/project-config.md「新側のバージョンの記録」である。
 // 1〜5 の記録は、verify-metadata.json の new.tree と同じバージョンのものでなければ、古い記録として数える。tree を持たない記録も古い記録である。
