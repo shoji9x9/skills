@@ -3,8 +3,8 @@ date: 2026-11-09
 type: doc
 priority: high
 confidence: high
-status: pending
-applied-to: []
+status: applied
+applied-to: [AGENTS.md, docs/agent-workflow.md]
 session: claude-code
 ---
 
@@ -55,6 +55,11 @@ KEDB 照合では「登録・grep・既存」と「ベースライン・カバ�
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 条件で振る舞いを変えたい
+- 理由: 既存と同じ種類のファイルを足すとき（観測できる条件）だけ、足したファイルの名前でなく既存のファイルの名前で一覧を探す振る舞いが要る。規約が無かったので、規則を破った形には当たらない
 
 ## 提案
 

@@ -3,8 +3,8 @@ date: 2026-11-30
 type: hook
 priority: high
 confidence: medium
-status: pending
-applied-to: []
+status: applied
+applied-to: [skills/kaizen/scripts/kaizen-candidate-scan.sh, scripts/skills/kaizen/hooks/kaizen-precommit-gate.test.ts, scripts/skills/kaizen/hooks/kaizen-precommit-gate.mutations.json]
 session: codex
 recurrence-of: [2026-09-09-codex-transcript-schema-drift-blocks-kaizen.md]
 ---
@@ -25,6 +25,11 @@ Dependabot PR #1169 の修正をコミットするとき、kaizen が `unsupport
 
 手元の走査とレコードの構造から停止箇所を確認した。定義の内容ごとの挙動は未確認なので、確信度は medium とした。
 過去にも Codex が追加した別のレコードで同じチェックが停止した（Issue #322）。
+
+2026-11-30 に、Issue #1171 で原因を再現した。手元の Codex の transcript のうち、`additional_tools` を含む 17 件では、payload の欄がすべて id・role（developer）・tools（配列）・type だった。
+`additional_tools` だけを含む合成の transcript で、走査ツールは exit 2 を返した。
+同じ 17 件のうち 5 件は、`item_completed` の `McpToolCall`・`ImageView` でも exit 2 になったので、同じ Issue で 2 つの形も読むようにした。
+直した後は、11 月以降の Codex の transcript 23 件がどれも exit 2 にならなかった。
 
 ## 既存の規約
 

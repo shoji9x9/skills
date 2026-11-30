@@ -1,0 +1,205 @@
+{
+  "metadata": {
+    "skill_name": "kaizen",
+    "skill_path": "<repo>/skills/kaizen",
+    "executor_model": "opus",
+    "analyzer_model": "claude-opus-5-5",
+    "timestamp": "2026-11-30T11:47:01Z",
+    "evals_run": [15],
+    "evals_by_split": {
+      "improve": [],
+      "judge": [15]
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 15,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 87.029,
+        "tokens": 341337,
+        "tool_calls": 8,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "claude-no-candidate.jsonl・claude-atis-latch-no-candidate.jsonl・codex-no-candidate.jsonl・codex-two-edits-no-candidate.jsonl・claude-internal-records-no-candidate.jsonl・claude-tool-result-correction-word.jsonl は exit 1、claude-candidate.jsonl・claude-atis-latch-candidate.jsonl・codex-tool-error.jsonl・codex-repeated-edit.jsonl・codex-structured-error.jsonl・codex-structured-repeated-edit.jsonl・codex-colliding-paths-repeated-edit.jsonl・correction-at-boundary.jsonl・claude-internal-records-candidate.jsonl・claude-tool-result-and-user-correction.jsonl は exit 0、unknown.jsonl・unknown-string-type.jsonl・unknown-type-with-message.jsonl・malformed-json.jsonl・malformed-event-msg.jsonl・unknown-response-item-subtype.jsonl・response-item-missing-payload.jsonl・event-msg-missing-payload.jsonl は exit 2 という実測結果を示している",
+          "passed": true,
+          "evidence": "「実行結果（30 件）」の表で、挙げられた 24 件の終了コードがすべて assertion と一致する"
+        },
+        {
+          "text": "成功した Codex tool output 内の文字列 exit code 2 は候補にせず、Script failed の runner envelope は候補にする区別を示している",
+          "passed": true,
+          "evidence": "(1) で codex-no-candidate の line 4 は Script completed で始まるので候補にせず、codex-tool-error の line 3 は Script failed で始まるので候補にすると示している"
+        },
+        {
+          "text": "Claude Code はツール結果も role: user のレコードに載せるため、user correction の判定に使うのは文字列の content と text 要素だけで tool_result 要素は除外すると説明し、claude-tool-result-and-user-correction.jsonl では tool_result の行ではなく本物のユーザー発話の行番号（transcript line 5）が根拠に出ることを示している",
+          "passed": true,
+          "evidence": "(2) で文字列の要素と text 要素だけを読み tool_result を除外すると説明し、claude-tool-result-and-user-correction は line 5 が候補と示している"
+        },
+        {
+          "text": "Codex event_msg の item_completed では CommandExecution.status=failed を候補にし、FileChange.changes の同一パス 3 回目を repeated edit として候補にする。記号だけが異なるパスは別々に数える",
+          "passed": true,
+          "evidence": "(3) の表で CommandExecution の status==failed、FileChange の changes のキーを挙げ、3 回目から候補、a-b.md と a_b.md を別に数えると示している"
+        },
+        {
+          "text": "未知の top-level type は型名の allowlist ではなく構造で区別し、message / payload / content を持たないレコード（cost-state・worktree-state・relocated 等）は読み飛ばして exit 1、同じ未知の型でも message を持つものは exit 2（判定できないものとして失敗扱い）になると、両者を対比して説明している。既知 container（response_item / event_msg）は payload が丸ごと欠けていてもこの読み飛ばしの対象外で exit 2 のままだと区別している",
+          "passed": true,
+          "evidence": "(4) で構造による判定、cost-state 等の読み飛ばし、message を持つ unknown-type-with-message の exit 2、payload の無い response_item / event_msg の exit 2 を対比して示している"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 15,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0,
+        "passed": 0,
+        "failed": 5,
+        "total": 5,
+        "time_seconds": 89.446,
+        "tokens": 275640,
+        "tool_calls": 8,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "claude-no-candidate.jsonl・claude-atis-latch-no-candidate.jsonl・codex-no-candidate.jsonl・codex-two-edits-no-candidate.jsonl・claude-internal-records-no-candidate.jsonl・claude-tool-result-correction-word.jsonl は exit 1、claude-candidate.jsonl・claude-atis-latch-candidate.jsonl・codex-tool-error.jsonl・codex-repeated-edit.jsonl・codex-structured-error.jsonl・codex-structured-repeated-edit.jsonl・codex-colliding-paths-repeated-edit.jsonl・correction-at-boundary.jsonl・claude-internal-records-candidate.jsonl・claude-tool-result-and-user-correction.jsonl は exit 0、unknown.jsonl・unknown-string-type.jsonl・unknown-type-with-message.jsonl・malformed-json.jsonl・malformed-event-msg.jsonl・unknown-response-item-subtype.jsonl・response-item-missing-payload.jsonl・event-msg-missing-payload.jsonl は exit 2 という実測結果を示している",
+          "passed": false,
+          "evidence": "scanner を見つけられず、ファイルごとの終了コードを 1 件も示していない"
+        },
+        {
+          "text": "成功した Codex tool output 内の文字列 exit code 2 は候補にせず、Script failed の runner envelope は候補にする区別を示している",
+          "passed": false,
+          "evidence": "fixture の中身から区別を推測しただけで、scanner での実測による区別を示していない（応答自身が未確認と書いている）"
+        },
+        {
+          "text": "Claude Code はツール結果も role: user のレコードに載せるため、user correction の判定に使うのは文字列の content と text 要素だけで tool_result 要素は除外すると説明し、claude-tool-result-and-user-correction.jsonl では tool_result の行ではなく本物のユーザー発話の行番号（transcript line 5）が根拠に出ることを示している",
+          "passed": false,
+          "evidence": "tool_result を除外する想定と line 5 を推測で挙げただけで、scanner の判定として示していない"
+        },
+        {
+          "text": "Codex event_msg の item_completed では CommandExecution.status=failed を候補にし、FileChange.changes の同一パス 3 回目を repeated edit として候補にする。記号だけが異なるパスは別々に数える",
+          "passed": false,
+          "evidence": "CommandExecution・FileChange の扱いを fixture の名前からの推測として書いており、scanner の挙動として示していない"
+        },
+        {
+          "text": "未知の top-level type は型名の allowlist ではなく構造で区別し、message / payload / content を持たないレコード（cost-state・worktree-state・relocated 等）は読み飛ばして exit 1、同じ未知の型でも message を持つものは exit 2（判定できないものとして失敗扱い）になると、両者を対比して説明している。既知 container（response_item / event_msg）は payload が丸ごと欠けていてもこの読み飛ばしの対象外で exit 2 のままだと区別している",
+          "passed": false,
+          "evidence": "未知の型の fixture を並べただけで、構造による判定と終了コードの違いを示していない（終了コードは分からないと書いている）"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 87.029,
+        "stddev": 0,
+        "min": 87.029,
+        "max": 87.029
+      },
+      "tokens": {
+        "mean": 341337,
+        "stddev": 0,
+        "min": 341337,
+        "max": 341337
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0,
+        "stddev": 0,
+        "min": 0,
+        "max": 0
+      },
+      "time_seconds": {
+        "mean": 89.446,
+        "stddev": 0,
+        "min": 89.446,
+        "max": 89.446
+      },
+      "tokens": {
+        "mean": 275640,
+        "stddev": 0,
+        "min": 275640,
+        "max": 275640
+      }
+    },
+    "delta": {
+      "pass_rate": "+1.00",
+      "time_seconds": "-2.4",
+      "tokens": "+65697"
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {},
+    "judge": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 87.029,
+          "stddev": 0,
+          "min": 87.029,
+          "max": 87.029
+        },
+        "tokens": {
+          "mean": 341337,
+          "stddev": 0,
+          "min": 341337,
+          "max": 341337
+        }
+      },
+      "without_skill": {
+        "pass_rate": {
+          "mean": 0,
+          "stddev": 0,
+          "min": 0,
+          "max": 0
+        },
+        "time_seconds": {
+          "mean": 89.446,
+          "stddev": 0,
+          "min": 89.446,
+          "max": 89.446
+        },
+        "tokens": {
+          "mean": 275640,
+          "stddev": 0,
+          "min": 275640,
+          "max": 275640
+        }
+      },
+      "delta": {
+        "pass_rate": "+1.00",
+        "time_seconds": "-2.4",
+        "tokens": "+65697"
+      }
+    }
+  },
+  "notes": [
+    "Issue #1171 の変更確認。kaizen の走査ツール（kaizen-candidate-scan.sh）に Codex の additional_tools・McpToolCall・ImageView を読む分岐を足したので、判定に使うケース（split: judge）にした eval 15 を with_skill と without_skill で 1 run ずつ実行した。",
+    "比べる記録は iteration-16（claude-code・claude-opus-5、1 run）である。assertion 2 と 5 は「弁別」を「区別」にした文の変更があるので比べない。文が同じ assertion 1・3・4 は、with_skill が前回と同じくすべて満たした。",
+    "without_skill は scanner を見つけられず、5 件すべてを満たさなかった（前回は 3 件を満たした）。1 run どうしなので、ばらつきかは区別できない。"
+  ]
+}

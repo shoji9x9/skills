@@ -705,6 +705,106 @@ describe.concurrent("Codex の token usage / review mode 補助レコード", ()
   // そのときに上の「補助レコードだけなら候補ゼロ」が落ちることは、mutations.json の SCAN-CODEX-AUX-* が確かめる。
 });
 
+// Codex は MCP のツールの呼び出しと画像の表示を `item_completed` の `McpToolCall`・`ImageView` で記録する。
+// 実際の transcript の 64 件の McpToolCall は、成功が status: completed、失敗が status: failed と result.isError: true だった。
+describe.concurrent("Codex の item_completed の McpToolCall と ImageView", () => {
+  const transcriptWith = (cwd: string, item: Record<string, unknown>) => {
+    const path = join(cwd, "codex.jsonl");
+    const lines = [
+      { type: "session_meta", payload: { id: "fixture" } },
+      { type: "event_msg", payload: { type: "item_completed", item } },
+    ];
+    writeFileSync(path, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
+    return path;
+  };
+  const content = [{ type: "text", text: "fixture" }];
+  const mcp = (status: string, isError: boolean) => ({
+    type: "McpToolCall",
+    id: "fixture",
+    server: "fixture",
+    tool: "fixture",
+    status,
+    result: { content, isError },
+  });
+
+  test.each<[string, Record<string, unknown>, number]>([
+    ["成功した McpToolCall は候補ゼロ", mcp("completed", false), 1],
+    ["失敗した McpToolCall はツール失敗の候補", mcp("failed", true), 0],
+    ["status が completed でも isError が true ならツール失敗の候補", mcp("completed", true), 0],
+    ["status が failed なら isError が false でもツール失敗の候補", mcp("failed", false), 0],
+    [
+      "result がオブジェクトでなくても status が failed ならツール失敗の候補",
+      { type: "McpToolCall", id: "fixture", status: "failed", result: "fixture" },
+      0,
+    ],
+    ["ImageView は候補ゼロ", { type: "ImageView", id: "fixture", path: "/tmp/fixture.png" }, 1],
+  ])("%s", async (_label, item, expectedStatus) => {
+    const cwd = makeProject();
+    const scan = await runScript(
+      "kaizen-candidate-scan.sh",
+      [transcriptWith(cwd, item), join(cwd, "no-checkpoint")],
+      { cwd },
+    );
+
+    expect(scan.status).toBe(expectedStatus);
+    if (expectedStatus === 0) expect(scan.stdout).toMatch(/^tool error: transcript line 2$/m);
+    else expect(scan.stdout).not.toMatch(/tool error/);
+  });
+});
+
+// Codex はセッションで使えるツールの定義を `response_item` の `additional_tools` で記録する。
+// 実際の transcript の 17 件は、どれも payload の欄が id・role（developer）・tools（配列）・type だけだった。
+describe.concurrent("Codex のツールの定義のレコード（additional_tools）", () => {
+  const transcriptWith = (cwd: string, payload: Record<string, unknown>) => {
+    const path = join(cwd, "codex.jsonl");
+    const lines = [
+      { type: "session_meta", payload: { id: "fixture" } },
+      { type: "response_item", payload: { type: "additional_tools", ...payload } },
+      {
+        type: "response_item",
+        payload: {
+          type: "message",
+          role: "assistant",
+          content: [{ type: "output_text", text: "確認しました。" }],
+        },
+      },
+    ];
+    writeFileSync(path, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
+    return path;
+  };
+  const tools = [{ type: "namespace", name: "functions", tools: [] }];
+
+  test.each<[string, Record<string, unknown>, number]>([
+    ["定義だけを運ぶ形は候補ゼロ", { id: "at_fixture", role: "developer", tools }, 1],
+    [
+      "会話を運ぶ欄を足した形は判定不能",
+      { id: "at_fixture", role: "developer", tools, content: "違う" },
+      2,
+    ],
+    [
+      "tools が配列でない形は判定不能",
+      { id: "at_fixture", role: "developer", tools: "functions" },
+      2,
+    ],
+  ])("%s", async (_label, payload, expectedStatus) => {
+    const cwd = makeProject();
+    const scan = await runScript(
+      "kaizen-candidate-scan.sh",
+      [transcriptWith(cwd, payload), join(cwd, "no-checkpoint")],
+      { cwd },
+    );
+
+    expect(scan.status).toBe(expectedStatus);
+    if (expectedStatus === 2) {
+      expect(scan.stderr).toMatch(
+        /unsupported or malformed record \(first at transcript line 2\)$/m,
+      );
+    } else {
+      expect(scan.stdout).toMatch(/^kaizen-candidate-scan: agent=codex$/m);
+    }
+  });
+});
+
 describe.concurrent("checkpoint はスキャナが検査した範囲までしか進めない", () => {
   test("走査後に追記されたレコードは処理済みにならず、次の走査で検出される", async () => {
     const cwd = makeProject();
