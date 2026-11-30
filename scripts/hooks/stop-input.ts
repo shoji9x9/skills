@@ -13,8 +13,8 @@ import { alreadyBlocked } from "./stop-marker.ts";
  * 次の 3 つがすべて成り立つときだけ true を返す。
  * - 環境変数 COPILOT_CLI が空でない（Copilot CLI 1.0.105 が Hook に COPILOT_CLI=1 を渡すことを実測した）
  * - 入力の最上位に `timestamp` がある（Copilot は入れ、Claude Code は入れない。https://code.claude.com/docs/en/hooks）
- * - 入力の最上位に `hook_event_name` がある。Copilot は PascalCase のイベント名で書いた登録にだけ入れ、
- *   camelCase の `.github/hooks/` の登録には入れない（https://docs.github.com/en/copilot/reference/hooks-reference。1.0.105 で確かめた）
+ * - 入力の最上位に `hook_event_name` がある。Copilot CLI 1.0.105 で、PascalCase の登録にこのキーがあることを確かめた。
+ *   camelCase で書く `.github/hooks/` の登録では省かれる。出典は https://docs.github.com/en/copilot/reference/hooks-reference である。
  * Copilot のシェルから起動した Claude Code は COPILOT_CLI を引き継ぎうるが、その入力には `timestamp` が無いので false になる。
  */
 export function isCopilotClaudeSettingsPayload(payload: Record<string, unknown>): boolean {

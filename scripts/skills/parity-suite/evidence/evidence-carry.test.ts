@@ -13,7 +13,8 @@
 //   - 変更宣言: 無い / 不正 / 有効
 //   - 影響: 影響なし / 影響あり / 判定不能（capture_scope 無し・部品 metadata 無し）
 //   - amend-verify: null / 記録が無い / change_id 違い / 組が無い / pass でない / sha256 不一致 / 有効
-// git は本物のリポジトリを一時ディレクトリに作って使う（fixture は scripts/skills/parity-suite/evidence/evidence-carry-fixture.ts）。
+//
+// git は本物のリポジトリを一時ディレクトリに作って使う。fixture は同じディレクトリの `evidence-carry-fixture.ts` にある。
 
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

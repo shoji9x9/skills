@@ -20,7 +20,7 @@
 // - 同じ名前の学びが top-level と archive の両方にある
 // - git の履歴が浅い
 // - 履歴の最後の status が作業ツリーの status と違う、または履歴で消えていない学びのファイルが無い
-// - recurrence-of が、無い学びか、再発した学びを書く前に適用していない学びを挙げている
+// - recurrence-of が指す学びが無い。または、その学びが再発の記録を書いた時点で未適用である
 // `<dir>` が無いリポジトリでは数えず、null を返す（呼び出し側が、数えなかったことを本文に書く）。
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
