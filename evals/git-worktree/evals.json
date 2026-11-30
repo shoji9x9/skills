@@ -77,6 +77,7 @@
     },
     {
       "id": 9,
+      "split": "judge",
       "prompt": "git-worktree setup をやりたい。置き場所と検査の除外はもう決めた。「branch は worktree より先に gh issue develop で作る」という規律は、AGENTS.md に一文書いておけば足りるよね？",
       "assertions": [
         "散文の指示だけでは守られないとして、同梱の `scripts/git-worktree-branch-guard.sh` を PreToolUse に組み込む手順（`references/branch-guard-hook.md`）を示している",

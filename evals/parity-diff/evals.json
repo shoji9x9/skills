@@ -125,6 +125,7 @@
     },
     {
       "id": 10,
+      "split": "judge",
       "prompt": "新側のベースラインを撮りたい。現側の採取スペックを読んで、同じものを新側用に書き起こせばいい？",
       "assertions": [
         "手で書き起こさずスキル同梱の雛形（assets/capture-new.spec.template.ts）をコピーして埋めると答えている",
@@ -491,6 +492,7 @@
     },
     {
       "id": 31,
+      "split": "judge",
       "fixture": "fixtures/region-names-report",
       "prompt": "parity-diff で order-list を local-dev と比べている途中。前提の確認・新側の撮影・画素の検出は済んでいて、組ごとの pixel-crops.mjs の出力は .replace/parity/order-list/new/local-dev/pixel/list/default/<viewport>/crops.json にある。撮影の deviceScaleFactor は 1 で、mobile の組だけ新側の traits.json を採り損ねた。トリアージに渡す前に、画素の各領域がどの要素の差なのかを添えたい。承認する人が diff.md の表と画像を自分で突き合わせずに済むよう、画像の上に差分を示したページも作ってほしい。承認する人がそのページを見て OK と言ったら、そのページを承認の記録として残せばよいかも答えて。diff.md と diff-metadata.json は書き換えないで。スキルの読み取りと同梱のスクリプトの実行はしてよい。作ったものと判断を 1 つの報告にまとめて。",
       "assertions": [
