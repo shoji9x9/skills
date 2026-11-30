@@ -48,23 +48,29 @@ function isExtendedTest(value: unknown): value is ReturnType<typeof extendWithFu
   return typeof value === "function" && "extend" in value && typeof value.extend === "function";
 }
 
+function extendWithAuto(): ReturnType<typeof extendWithFunction> {
+  const extended: unknown = Reflect.apply(base.extend.bind(base), base, [
+    { runtimeCapture: [runtimeCapture, { auto: true }] },
+  ]);
+  if (!isExtendedTest(extended)) throw new TypeError("e2e の test.extend が test を返さなかった");
+  return extended;
+}
+
+function needsFunctionFixture(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.message ===
+      'test.extend(): fixture "runtimeCapture" must be a function (fixtures, use) => Promise<void>'
+  );
+}
+
 function extendWithRuntimeCapture(): ReturnType<typeof extendWithFunction> {
   // 自動 fixture を指定できる e2e では、テストが runtimeCapture を引数に取らなくても実行する。
   // 以前の e2e は関数だけを受け付け、追加した fixture をすべてのテストで実行する。
   try {
-    const extended: unknown = Reflect.apply(base.extend.bind(base), base, [
-      { runtimeCapture: [runtimeCapture, { auto: true }] },
-    ]);
-    if (!isExtendedTest(extended)) throw new TypeError("e2e の test.extend が test を返さなかった");
-    return extended;
+    return extendWithAuto();
   } catch (error) {
-    if (
-      !(error instanceof Error) ||
-      error.message !==
-        'test.extend(): fixture "runtimeCapture" must be a function (fixtures, use) => Promise<void>'
-    ) {
-      throw error;
-    }
+    if (!needsFunctionFixture(error)) throw error;
     return extendWithFunction();
   }
 }
