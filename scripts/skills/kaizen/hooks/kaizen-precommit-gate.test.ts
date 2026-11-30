@@ -602,6 +602,14 @@ describe.concurrent("Claude Code の isMeta の user レコード", () => {
   });
 });
 
+// Codex の transcript を書く。先頭に session_meta の行を置き、渡したレコードを 1 行ずつ続ける。
+const writeCodexTranscript = (cwd: string, ...records: unknown[]) => {
+  const path = join(cwd, "codex.jsonl");
+  const lines = [{ type: "session_meta", payload: { id: "fixture" } }, ...records];
+  writeFileSync(path, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
+  return path;
+};
+
 // Codex は AGENTS.md・スキルの本文などを `role: "user"` のメッセージで注入する（実際の transcript で 8 種類の形を確かめた）。
 // 注入の修正語は候補にせず、注入でない発話は引き続き候補にすることを、同じ修正語を持つ fixture の対で確かめる。
 describe.concurrent("Codex の注入された user メッセージ", () => {
@@ -629,18 +637,11 @@ describe.concurrent("Codex の注入された user メッセージ", () => {
 
   // 閉じた集合の形ごとに、注入として外されることを確かめる（1 つの形を集合から落とすと、その形の行だけが落ちる）。
   // 境界: 同じ語で始まっても注入の形でない発話は、引き続き候補にする。
-  const codexTranscript = (cwd: string, text: string) => {
-    const path = join(cwd, "codex.jsonl");
-    const record = {
+  const codexTranscript = (cwd: string, text: string) =>
+    writeCodexTranscript(cwd, {
       type: "response_item",
       payload: { type: "message", role: "user", content: [{ type: "input_text", text }] },
-    };
-    writeFileSync(
-      path,
-      `${JSON.stringify({ type: "session_meta", payload: { id: "fixture" } })}\n${JSON.stringify(record)}\n`,
-    );
-    return path;
-  };
+    });
   const CORRECTION = "違う場所で動くのではなく、入ることで成り立つ。";
   test.each([
     ["# AGENTS.md instructions for", `# AGENTS.md instructions for /tmp/repo\n${CORRECTION}`],
@@ -703,6 +704,121 @@ describe.concurrent("Codex の token usage / review mode 補助レコード", ()
 
   // 補助レコード（token_usage_record・EnteredReviewMode・ExitedReviewMode）を認識する分岐を除く。
   // そのときに上の「補助レコードだけなら候補ゼロ」が落ちることは、mutations.json の SCAN-CODEX-AUX-* が確かめる。
+});
+
+// Codex は MCP のツールの呼び出しと画像の表示を `item_completed` の `McpToolCall`・`ImageView` で記録する。
+// 実際の transcript の 64 件の McpToolCall は、成功が status: completed、失敗が status: failed と result.isError: true だった。
+describe.concurrent("Codex の item_completed の McpToolCall と ImageView", () => {
+  const transcriptWith = (cwd: string, item: Record<string, unknown>) =>
+    writeCodexTranscript(cwd, { type: "event_msg", payload: { type: "item_completed", item } });
+  const content = [{ type: "text", text: "fixture" }];
+  const mcp = (status: string, isError: boolean) => ({
+    type: "McpToolCall",
+    id: "fixture",
+    server: "fixture",
+    tool: "fixture",
+    status,
+    result: { content, isError },
+  });
+
+  test.each<[string, Record<string, unknown>, number]>([
+    ["成功した McpToolCall は候補ゼロ", mcp("completed", false), 1],
+    ["失敗した McpToolCall はツール失敗の候補", mcp("failed", true), 0],
+    ["status が completed でも isError が true ならツール失敗の候補", mcp("completed", true), 0],
+    ["status が failed なら isError が false でもツール失敗の候補", mcp("failed", false), 0],
+    [
+      "result がオブジェクトでなくても status が failed ならツール失敗の候補",
+      { type: "McpToolCall", id: "fixture", status: "failed", result: "fixture" },
+      0,
+    ],
+    ["ImageView は候補ゼロ", { type: "ImageView", id: "fixture", path: "/tmp/fixture.png" }, 1],
+    [
+      "isError が真偽値でない McpToolCall は判定不能",
+      {
+        type: "McpToolCall",
+        id: "fixture",
+        status: "completed",
+        result: { content, isError: "true" },
+      },
+      2,
+    ],
+    [
+      "isError が null の McpToolCall は判定不能",
+      {
+        type: "McpToolCall",
+        id: "fixture",
+        status: "completed",
+        result: { content, isError: null },
+      },
+      2,
+    ],
+  ])("%s", async (_label, item, expectedStatus) => {
+    const cwd = makeProject();
+    const scan = await runScript(
+      "kaizen-candidate-scan.sh",
+      [transcriptWith(cwd, item), join(cwd, "no-checkpoint")],
+      { cwd },
+    );
+
+    expect(scan.status).toBe(expectedStatus);
+    if (expectedStatus === 0) expect(scan.stdout).toMatch(/^tool error: transcript line 2$/m);
+    else expect(scan.stdout).not.toMatch(/tool error/);
+    if (expectedStatus === 2) {
+      expect(scan.stderr).toMatch(
+        /unsupported or malformed record \(first at transcript line 2\)$/m,
+      );
+    }
+  });
+});
+
+// Codex はセッションで使えるツールの定義を `response_item` の `additional_tools` で記録する。
+// 実際の transcript の 17 件は、どれも payload の欄が id・role（developer）・tools（配列）・type だけだった。
+describe.concurrent("Codex のツールの定義のレコード（additional_tools）", () => {
+  const transcriptWith = (cwd: string, payload: Record<string, unknown>) =>
+    writeCodexTranscript(
+      cwd,
+      { type: "response_item", payload: { type: "additional_tools", ...payload } },
+      {
+        type: "response_item",
+        payload: {
+          type: "message",
+          role: "assistant",
+          content: [{ type: "output_text", text: "確認しました。" }],
+        },
+      },
+    );
+  const tools = [{ type: "namespace", name: "functions", tools: [] }];
+
+  test.each<[string, Record<string, unknown>, number]>([
+    ["定義だけを運ぶ形は候補ゼロ", { id: "at_fixture", role: "developer", tools }, 1],
+    [
+      "会話を運ぶ欄を足した形は判定不能",
+      { id: "at_fixture", role: "developer", tools, content: "違う" },
+      2,
+    ],
+    [
+      "tools が配列でない形は判定不能",
+      { id: "at_fixture", role: "developer", tools: "functions" },
+      2,
+    ],
+    ["id が欠けた形は判定不能", { role: "developer", tools }, 2],
+  ])("%s", async (_label, payload, expectedStatus) => {
+    const cwd = makeProject();
+    const scan = await runScript(
+      "kaizen-candidate-scan.sh",
+      [transcriptWith(cwd, payload), join(cwd, "no-checkpoint")],
+      { cwd },
+    );
+
+    expect(scan.status).toBe(expectedStatus);
+    if (expectedStatus === 2) {
+      expect(scan.stderr).toMatch(
+        /unsupported or malformed record \(first at transcript line 2\)$/m,
+      );
+    } else {
+      expect(scan.stdout).toMatch(/^kaizen-candidate-scan: agent=codex$/m);
+    }
+  });
 });
 
 describe.concurrent("checkpoint はスキャナが検査した範囲までしか進めない", () => {

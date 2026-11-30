@@ -515,6 +515,99 @@
       "expect_failing": [
         "チェックはリポジトリの全作業ツリーの .kaizen/ を見る SessionStart は、マーカーを消せず `.expired` も書けなければ、commit がチェックなしに通ることを警告して exit 0 で終える"
       ]
+    },
+    {
+      "id": "SCAN-CODEX-ADDITIONAL-TOOLS",
+      "why": "additional_tools を読まない（ツールの定義だけの Codex のセッションでも、判定できないとして commit を止める）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "$j.payload.type == \"additional_tools\" and",
+      "replace": "false and",
+      "occurrences": 1,
+      "expect_failing": [
+        "Codex のツールの定義のレコード（additional_tools） 定義だけを運ぶ形は候補ゼロ"
+      ]
+    },
+    {
+      "id": "SCAN-CODEX-ADDITIONAL-TOOLS-KEYS",
+      "why": "additional_tools の欄を確かめない（欠けた形と、会話を運ぶ欄を足した形を、読まずに通す）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "($j.payload | keys) == [\"id\", \"role\", \"tools\", \"type\"] then",
+      "replace": "true then",
+      "occurrences": 1,
+      "expect_failing": [
+        "Codex のツールの定義のレコード（additional_tools） 会話を運ぶ欄を足した形は判定不能",
+        "Codex のツールの定義のレコード（additional_tools） id が欠けた形は判定不能"
+      ]
+    },
+    {
+      "id": "SCAN-CODEX-ADDITIONAL-TOOLS-ARRAY",
+      "why": "additional_tools の tools の型を確かめない（定義の配列でない形を通す）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "($j.payload.tools | type) == \"array\" and",
+      "replace": "true and",
+      "occurrences": 1,
+      "expect_failing": [
+        "Codex のツールの定義のレコード（additional_tools） tools が配列でない形は判定不能"
+      ]
+    },
+    {
+      "id": "SCAN-CODEX-MCP-TOOL-CALL",
+      "why": "McpToolCall を読まない（MCP のツールを使った Codex のセッションで、判定できないとして commit を止める）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "elif $item.type == \"McpToolCall\" then",
+      "replace": "elif false then",
+      "occurrences": 1,
+      "expect_failing": [
+        "Codex の item_completed の McpToolCall と ImageView 成功した McpToolCall は候補ゼロ",
+        "Codex の item_completed の McpToolCall と ImageView 失敗した McpToolCall はツール失敗の候補",
+        "Codex の item_completed の McpToolCall と ImageView status が completed でも isError が true ならツール失敗の候補",
+        "Codex の item_completed の McpToolCall と ImageView status が failed なら isError が false でもツール失敗の候補",
+        "Codex の item_completed の McpToolCall と ImageView result がオブジェクトでなくても status が failed ならツール失敗の候補"
+      ]
+    },
+    {
+      "id": "SCAN-CODEX-MCP-IS-ERROR",
+      "why": "McpToolCall の result.isError を見ない（status が completed のまま失敗を返した呼び出しを候補にしない）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "and ($item.result.isError? // false) != true) then empty",
+      "replace": "and true) then empty",
+      "occurrences": 1,
+      "expect_failing": [
+        "Codex の item_completed の McpToolCall と ImageView status が completed でも isError が true ならツール失敗の候補"
+      ]
+    },
+    {
+      "id": "SCAN-CODEX-MCP-STATUS",
+      "why": "McpToolCall の status を見ない（失敗した呼び出しを、isError が無いと候補にしない）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "elif (($item.status // \"completed\") == \"completed\" and ($item.result.isError?",
+      "replace": "elif (true and ($item.result.isError?",
+      "occurrences": 1,
+      "expect_failing": [
+        "Codex の item_completed の McpToolCall と ImageView status が failed なら isError が false でもツール失敗の候補",
+        "Codex の item_completed の McpToolCall と ImageView result がオブジェクトでなくても status が failed ならツール失敗の候補"
+      ]
+    },
+    {
+      "id": "SCAN-CODEX-IMAGE-VIEW",
+      "why": "ImageView を読まない（画像を見た Codex のセッションで、判定できないとして commit を止める）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "$item.type == \"Extension\" or $item.type == \"ImageView\" or",
+      "replace": "$item.type == \"Extension\" or false or",
+      "occurrences": 1,
+      "expect_failing": ["Codex の item_completed の McpToolCall と ImageView ImageView は候補ゼロ"]
+    },
+    {
+      "id": "SCAN-CODEX-MCP-IS-ERROR-TYPE",
+      "why": "McpToolCall の isError の型を確かめない（文字列の isError を成功として読む）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "and ($item.result.isError | type) != \"boolean\") then \"X\"",
+      "replace": "and false) then \"X\"",
+      "occurrences": 1,
+      "expect_failing": [
+        "Codex の item_completed の McpToolCall と ImageView isError が真偽値でない McpToolCall は判定不能",
+        "Codex の item_completed の McpToolCall と ImageView isError が null の McpToolCall は判定不能"
+      ]
     }
   ]
 }

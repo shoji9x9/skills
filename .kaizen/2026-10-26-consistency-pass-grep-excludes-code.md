@@ -1,9 +1,9 @@
 ---
 date: 2026-10-26
 type: doc
-priority: high
+priority: medium
 confidence: high
-status: pending
+status: forgotten
 applied-to: []
 session: claude-code
 ---
@@ -30,6 +30,11 @@ report.mjs の先頭のコメントとテストの名前に「HTML と 3 つの 
 1 回目の観測では、`--include=*.md` を付けた grep は 0 件だった。絞らずに grep すると、report.mjs と cli.test.ts に 1 件ずつ当たった。
 2 回目の観測では、`/code-review` が `.agents/rules/github-actions-authoring.md:37` を指摘した。整合パスの grep の出力に `.agents/` のファイルは 1 件も無かった。
 KEDB 照合: 「整合パス」「grep」でこのノートが当たり、根本原因（grep の範囲を手で絞る）が同じだったので、確信度を high にした。
+
+2026-11-30 に、Issue #1171 で優先度を見直して medium に下げた。
+2 回とも、push の前のレビュー（Copilot・`/code-review`）が古い記述を指摘し、merge の前に直せた。
+作業は止まらず、失ったのは直す commit とレビューの 1 往復なので、`high`（作業を続けられずに止まった）に当たらない。
+medium に下げたので、自動の忘却の条件（記録から 30 日を過ぎた medium 以下の pending）を満たし、`status: forgotten` にした。
 
 ## 提案
 
