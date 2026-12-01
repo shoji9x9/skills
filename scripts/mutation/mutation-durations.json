@@ -6,6 +6,7 @@
     "scripts/eval/run/run-skill-eval-isolation.mutations.json": 4,
     "scripts/eval/run/run-skill-eval.mutations.json": 19.4,
     "scripts/gates/docs/check-doc-refs.mutations.json": 2.3,
+    "scripts/gates/packaging/check-eval-split.mutations.json": 2.3,
     "scripts/gates/packaging/copies/check-identical-copies.mutations.json": 1.2,
     "scripts/gates/packaging/check-vendor.mutations.json": 2.5,
     "scripts/gates/prose/check-time-sensitive-prose.mutations.json": 1.3,

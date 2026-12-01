@@ -320,7 +320,8 @@ eval の失敗を読まずに直す変更（Issue を起点にした修正、文
 
 - ファイル全体を同じに保つ共通のコピー（`scripts/gates/packaging/copies/identical-copies.json` の、region の無い組）。1 つを直すと組のすべてのスキルが変わり、一度に分けることになるからである。
 - 同梱した設定の読み取り（`scripts/skill-config/`）と外部のコード（`scripts/vendor/`）。どちらも複数のスキルの共通のコピーである。
-- Dependabot の PR。依存の更新はスキルを直す変更ではないので、CI のステップの条件で外す。
+- Dependabot の PR。依存の更新はスキルを直す変更ではないので、CI はステップの条件（PR の作成者）で外す。
+  pre-commit は PR の作成者を知らないので、チェックが今のブランチの名前（`dependabot/` で始まる）で外す。Dependabot が上げた Action の参照を雛形に反映する commit を、人が Dependabot のブランチに足すからである。
 
 1 回の変更で直すのは、スキルの 1 つの部品にする。部品は、`SKILL.md` か `references/` の 1 つの節、または 1 つのスクリプトである。
 複数の部品を同時に直すと、判定に使うケースが下がったときに、どの部品が原因かを区別できない。
