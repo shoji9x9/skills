@@ -22,6 +22,7 @@ import { kaizenEnv, pathWithout, writeKaizenConfig } from "../kaizen-config-env.
 // | agent       | claude / codex / copilot / 不正 / 未設定                          |
 // | model       | 妥当 / 不正（空白入り） / 未設定                                  |
 // | effort      | codex に指定 / codex 以外に指定 / 不正 / 未設定                   |
+// | codex_auth  | api-key / access-token / bedrock（リージョンあり・なし）/ codex 以外に指定 / 不正 / 未設定 |
 // | pending     | 0 件 / 1 件 / 複数件（priority 降順・日付昇順）                    |
 // | 学びの値     | パス・date・type にタブ・改行・`|`・`\` を含む / 暦の日付として読めない date |
 // | 機能を減らす | 共通ライブラリ欠落 × kaizen.jsonc あり / なし                       |
@@ -231,6 +232,78 @@ describe("設定解決（層・デフォルト値への置き換え）", () => {
         expect(stderr).toContain("渡す先が無い");
       },
     );
+  });
+
+  // codex の資格情報の種類（codex_auth）と Bedrock のリージョン（bedrock_region）の状態は、次の表のとおりである。
+  //
+  // | agent  | codex_auth                         | region       | 期待                                   |
+  // |--------|------------------------------------|--------------|----------------------------------------|
+  // | codex  | 未設定 / api-key / access-token     | 未設定       | 値をそのまま出す（未設定は api-key）     |
+  // | codex  | api-key / access-token             | あり         | region を空にして警告                    |
+  // | codex  | bedrock                            | あり / 未設定 | 両方を出す / exit 1                      |
+  // | claude | bedrock                            | あり         | 両方を空にして警告                       |
+  // | -      | 不正                                | 不正          | exit 1（スキーマ）                       |
+  test.each([
+    ["", "api-key", ""],
+    [', "schedule_codex_auth": "access-token"', "access-token", ""],
+    [
+      ', "schedule_codex_auth": "bedrock", "schedule_bedrock_region": "us-east-1"',
+      "bedrock",
+      "us-east-1",
+    ],
+  ])("agent が codex なら、資格情報の種類（追加のキー %j）を出す", (extra, auth, region) => {
+    const config = `{ "schedule_agent": "codex"${extra} }\n`;
+    withProject({ notes: { a: {} }, config }, (p) => {
+      const { status, settings } = run(p, ["config"]);
+      expect(status).toBe(0);
+      expect(settings.codex_auth).toBe(auth);
+      expect(settings.bedrock_region).toBe(region);
+    });
+  });
+
+  test("bedrock なのにリージョンが無ければ、exit 1 で止めて理由を出す", () => {
+    const config = '{ "schedule_agent": "codex", "schedule_codex_auth": "bedrock" }\n';
+    withProject({ notes: { a: {} }, config }, (p) => {
+      const { status, stdout, stderr } = run(p, ["config"]);
+      expect(status).toBe(1);
+      expect(stderr).toContain("schedule_bedrock_region が無い");
+      expect(stdout).not.toContain("skip=");
+    });
+  });
+
+  test("bedrock 以外ではリージョンを使わず、知らせる", () => {
+    const config =
+      '{ "schedule_agent": "codex", "schedule_codex_auth": "access-token", "schedule_bedrock_region": "us-east-1" }\n';
+    withProject({ notes: { a: {} }, config }, (p) => {
+      const { settings, stderr } = run(p, ["config"]);
+      expect(settings.codex_auth).toBe("access-token");
+      expect(settings.bedrock_region).toBe("");
+      expect(stderr).toContain("bedrock_region=us-east-1 は codex_auth=access-token では使わない");
+    });
+  });
+
+  test("codex 以外のエージェントでは、資格情報の種類もリージョンも出さず、知らせる", () => {
+    const config =
+      '{ "schedule_agent": "claude", "schedule_codex_auth": "bedrock", "schedule_bedrock_region": "us-east-1" }\n';
+    withProject({ notes: { a: {} }, config }, (p) => {
+      const { status, settings, stderr } = run(p, ["config"]);
+      expect(status).toBe(0);
+      expect(settings.codex_auth).toBe("");
+      expect(settings.bedrock_region).toBe("");
+      expect(stderr).toContain("agent=claude では使わない");
+    });
+  });
+
+  test.each([
+    ['{ "schedule_codex_auth": "oauth" }', "schedule_codex_auth"],
+    ['{ "schedule_bedrock_region": "us-east-1\\"x" }', "schedule_bedrock_region"],
+    ['{ "schedule_bedrock_region": "US-EAST-1" }', "schedule_bedrock_region"],
+  ])("不正な資格情報の設定 %s は exit 1 で止める", (config, message) => {
+    withProject({ notes: { a: {} }, config: `${config}\n` }, (p) => {
+      const { status, stderr } = run(p, ["config"]);
+      expect(status).toBe(1);
+      expect(stderr).toContain(message);
+    });
   });
 });
 

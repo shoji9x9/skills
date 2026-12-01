@@ -261,7 +261,7 @@ load_config_or_exit() {
 }
 
 resolve_config() {
-	local enabled enabled_source skip_raw mode agent model effort bool_status
+	local enabled enabled_source skip_raw mode agent model effort codex_kind bedrock_region bool_status
 
 	skip="false"
 	skip_reason=""
@@ -321,10 +321,32 @@ resolve_config() {
 		effort=""
 	fi
 
+	# Codex の資格情報の種類と Bedrock のリージョンは、agent が codex のときだけ使う。
+	# ほかのエージェントでは渡す先が無いので、effort と同じく知らせてから空にする。
+	codex_kind=""
+	bedrock_region=""
+	if [ "${agent}" = codex ]; then
+		codex_kind=$(resolve_value schedule_codex_auth codex_auth)
+		bedrock_region=$(resolve_value schedule_bedrock_region bedrock_region)
+		if [ "${codex_kind}" = bedrock ] && [ -z "${bedrock_region}" ]; then
+			warn "schedule_codex_auth が bedrock なのに schedule_bedrock_region が無い。kaizen.jsonc にリージョンを書いてから実行し直す"
+			exit 1
+		fi
+		if [ "${codex_kind}" != bedrock ] && [ -n "${bedrock_region}" ]; then
+			warn "bedrock_region=${bedrock_region} は codex_auth=${codex_kind} では使わないので無視する"
+			bedrock_region=""
+		fi
+	elif [ "$(kaizen_config_source schedule_codex_auth || true)" != default ] ||
+		[ -n "$(kaizen_config_value schedule_bedrock_region || true)" ]; then
+		warn "schedule_codex_auth と schedule_bedrock_region は agent=${agent} では使わないので無視する（対応は codex のみ）"
+	fi
+
 	resolved_mode=${mode}
 	resolved_agent=${agent}
 	resolved_model=${model}
 	resolved_effort=${effort}
+	resolved_codex_kind=${codex_kind}
+	resolved_bedrock_region=${bedrock_region}
 }
 
 # ---- 出力 --------------------------------------------------------------------
@@ -353,6 +375,8 @@ cmd_config() {
 	printf 'agent=%s\n' "${resolved_agent}"
 	printf 'model=%s\n' "${resolved_model}"
 	printf 'effort=%s\n' "${resolved_effort}"
+	printf 'codex_auth=%s\n' "${resolved_codex_kind}"
+	printf 'bedrock_region=%s\n' "${resolved_bedrock_region}"
 	printf 'pending_count=%s\n' "${count}"
 }
 

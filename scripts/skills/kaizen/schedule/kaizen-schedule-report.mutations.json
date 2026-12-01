@@ -100,6 +100,17 @@
       "expect_failing": [
         "pending の数え方と並び 食い違いの判断待ちの学びにだけ、Issue の表と prompt の一覧で印を付ける"
       ]
+    },
+    {
+      "id": "SR-BEDROCK-REGION-NOT-REQUIRED",
+      "why": "bedrock でリージョンが無くても止めない（Codex がリージョンの無い接続先で起動し、資格情報があっても毎週失敗する）",
+      "file": "skills/kaizen/scripts/kaizen-schedule-report.sh",
+      "find": "\t\tif [ \"${codex_kind}\" = bedrock ] && [ -z \"${bedrock_region}\" ]; then",
+      "replace": "\t\tif false && [ \"${codex_kind}\" = bedrock ] && [ -z \"${bedrock_region}\" ]; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "設定解決（層・デフォルト値への置き換え） bedrock なのにリージョンが無ければ、exit 1 で止めて理由を出す"
+      ]
     }
   ]
 }

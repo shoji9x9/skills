@@ -198,9 +198,14 @@ type Job = {
 const canonJobs = () =>
   loadYamlAs<{ jobs: Record<string, Job> }>(readFileSync(join(repoRoot, CANON), "utf8")).jobs;
 
+/** Codex CLI を直接起動するコマンドの行（コメントの行は含めない）。 */
+const CODEX_CLI_LINE = /^\s*setpriv --no-new-privs -- codex /m;
+
 /** エージェント（Claude Code・Codex・Copilot CLI）を起動するステップか。 */
 const isAgentStep = (s: NonNullable<Job["steps"]>[number]) =>
-  /claude-code-action|codex-action/.test(s.uses ?? "") || /^\s*copilot /m.test(s.run ?? "");
+  /claude-code-action|codex-action/.test(s.uses ?? "") ||
+  /^\s*copilot /m.test(s.run ?? "") ||
+  CODEX_CLI_LINE.test(s.run ?? "");
 
 // エージェントは作業ツリーのファイルを書き換えられる（claude の `Write`）。同じジョブの後のステップが
 // そのファイルを読み込むと、エージェントが書いた内容が Issue の書き込みの権限で実行される（Issue #779）。
@@ -213,8 +218,8 @@ describe("エージェントを Issue の書き込みの権限から分ける", 
     expect(agentJobs.map(([id]) => id)).toHaveLength(1);
     for (const [id, job] of agentJobs) {
       expect(job.permissions, `${id} の permissions`).toStrictEqual({ contents: "read" });
-      // エージェントは 3 つとも同じジョブにある。
-      expect((job.steps ?? []).filter(isAgentStep), id).toHaveLength(3);
+      // エージェントの 4 つのステップ（Codex は codex-action と CLI の 2 つ）は、すべて同じジョブにある。
+      expect((job.steps ?? []).filter(isAgentStep), id).toHaveLength(4);
     }
   });
 
@@ -318,6 +323,70 @@ describe("エージェントが読める範囲を、リポジトリの中に限�
     // profile を書く場所と、Codex が読む codex-home が違うと、Codex は profile を読まない。
     expect(String(profile.env?.CODEX_HOME_DIR)).toBe(codexHome);
     expect(codex.if).toContain("steps.codex-profile.outcome == 'success'");
+  });
+
+  // Codex の資格情報（schedule_codex_auth）ごとに、起動するステップと渡す secret を 1 つに決める。
+  //
+  // | codex_auth   | 起動するステップ     | 渡す secret                                  |
+  // |--------------|----------------------|----------------------------------------------|
+  // | api-key      | codex-action         | OPENAI_API_KEY（openai-api-key の入力）       |
+  // | access-token | Codex CLI            | CODEX_ACCESS_TOKEN                           |
+  // | bedrock      | Codex CLI            | AWS_BEARER_TOKEN_BEDROCK と AWS_REGION        |
+  test("Codex は、資格情報の種類ごとに 1 つのステップで起動し、選んだ資格情報の secret だけを渡す", () => {
+    const action = one((s) => /codex-action/.test(s.uses ?? ""), "codex-action のステップ");
+    const cli = one((s) => CODEX_CLI_LINE.test(s.run ?? ""), "Codex CLI のステップ");
+    expect(action.if).toContain("steps.settings.outputs.codex_auth == 'api-key'");
+    expect(cli.if).toContain("steps.settings.outputs.codex_auth != 'api-key'");
+    for (const step of [action, cli]) {
+      expect(step.if).toContain("steps.codex-profile.outcome == 'success'");
+      expect(step.if).toContain("steps.settings.outputs.agent == 'codex'");
+    }
+    expect(String(action.with?.["openai-api-key"])).toBe("${{ secrets.OPENAI_API_KEY }}");
+    expect(cli.env?.CODEX_ACCESS_TOKEN).toBe(
+      "${{ steps.settings.outputs.codex_auth == 'access-token' && secrets.CODEX_ACCESS_TOKEN || '' }}",
+    );
+    expect(cli.env?.AWS_BEARER_TOKEN_BEDROCK).toBe(
+      "${{ steps.settings.outputs.codex_auth == 'bedrock' && secrets.AWS_BEARER_TOKEN_BEDROCK || '' }}",
+    );
+    expect(JSON.stringify(cli.env)).not.toContain("OPENAI_API_KEY");
+    // CLI も、codex-action と同じ codex-home の profile で動く。
+    expect(String(cli.env?.CODEX_HOME)).toBe("${{ runner.temp }}/codex-home");
+    // 資格情報の確認は、選んだ種類の secret だけを見る。
+    const cred = one((s) => s.id === "cred", "資格情報を確かめるステップ");
+    const run = String(cred.run);
+    expect(run).toContain('api-key) credential="$OPENAI_API_KEY"');
+    expect(run).toContain('access-token) credential="$CODEX_ACCESS_TOKEN"');
+    expect(run).toContain('bedrock) credential="$AWS_BEARER_TOKEN_BEDROCK"');
+  });
+
+  test("Codex CLI は、no_new_privs で起動し、profile を選び、出力を workflow のコマンドとして読ませない", () => {
+    const run = String(one((s) => CODEX_CLI_LINE.test(s.run ?? ""), "Codex CLI のステップ").run);
+    const command = run
+      .split("\n")
+      .filter((l) => !/^\s*#/.test(l))
+      .join("\n");
+    expect(command).toContain("--config 'default_permissions=\"repo-read\"'");
+    // sudo で権限を上げられる状態なら、起動する前に止める。
+    expect(command).toMatch(
+      /if setpriv --no-new-privs -- sudo -n true[^\n]*; then\n[^\n]*\n\s*exit 1/,
+    );
+    expect(command).toContain('echo "::stop-commands::$stop_token"');
+    expect(command).toContain('echo "::$stop_token::"');
+    for (const flag of ["--dangerously", "--add-dir", "--sandbox", "danger-full-access"]) {
+      expect(command).not.toContain(flag);
+    }
+  });
+
+  test("bedrock の接続先とリージョンは、permission profile と同じ設定の最上位に書く", () => {
+    const run = String(
+      one((s) => s.id === "codex-profile", "permission profile を書くステップ").run,
+    );
+    const provider = run.indexOf('model_provider = "amazon-bedrock-runtime"');
+    expect(provider).toBeGreaterThanOrEqual(0);
+    // TOML では、表より後に書いたキーは最上位のキーにならない。
+    expect(provider).toBeLessThan(run.indexOf("[permissions.repo-read]"));
+    expect(run).toContain("[model_providers.amazon-bedrock-runtime.aws]");
+    expect(run).toContain('region = "${BEDROCK_REGION}"');
   });
 
   test("Copilot CLI は、読み取りのツールだけを使い、一時ディレクトリと組み込みの MCP を使わない", () => {

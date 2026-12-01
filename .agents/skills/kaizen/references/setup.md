@@ -801,10 +801,25 @@ claude に許す `Write` は書き込む先を限らないので、エージェ�
 | agent | 実行方法 | 資格情報（secret） | model | effort |
 |-------|---------|------------------|-------|--------|
 | `claude`（デフォルト） | [`anthropics/claude-code-action`](https://github.com/anthropics/claude-code-action) | `ANTHROPIC_API_KEY` または `CLAUDE_CODE_OAUTH_TOKEN` | `claude_args` の `--model` へ渡す | 対応する入力が無いため無視 |
-| `codex` | [`openai/codex-action`](https://github.com/openai/codex-action) | `OPENAI_API_KEY` | `model` 入力 | `effort` 入力 |
+| `codex` | `schedule_codex_auth` が `api-key` なら [`openai/codex-action`](https://github.com/openai/codex-action)、それ以外は Codex CLI の `codex exec` | `schedule_codex_auth` で選ぶ（下の表） | `model` 入力（CLI は `--model`） | `effort` 入力（CLI は `model_reasoning_effort`） |
 | `copilot` | [Copilot CLI をプログラム的に実行](https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/automate-with-actions) | `COPILOT_GITHUB_TOKEN`（Copilot を使える PAT） | `--model` | 対応する入力が無いため無視 |
 
 `effort` を受け取るのは codex だけである。
+
+codex の資格情報は、`kaizen.jsonc` の `schedule_codex_auth` で選ぶ。資格情報を確かめるステップは、選んだ種類の secret だけを見る。
+
+| `schedule_codex_auth` | 資格情報（secret） | ほかに要る設定 |
+|-----------------------|-------------------|---------------|
+| `api-key`（デフォルト） | `OPENAI_API_KEY` | なし |
+| `access-token` | `CODEX_ACCESS_TOKEN`（ChatGPT Business と Enterprise の [Codex access token](https://learn.chatgpt.com/docs/enterprise/access-tokens)） | なし |
+| `bedrock` | `AWS_BEARER_TOKEN_BEDROCK`（[Amazon Bedrock](https://learn.chatgpt.com/docs/amazon-bedrock) の API key） | `schedule_bedrock_region`（`us-east-1` など）。無ければ設定を解決するステップが exit 1 で止まる |
+
+- `openai/codex-action` は、`openai-api-key` の入力が空だと起動の途中で失敗する（v1.14 で確かめた）。そのため、`access-token` と `bedrock` では、ワークフローが npm で Codex CLI を入れて `codex exec` を直接実行する。
+- API key のときは、codex-action が key を Codex のプロセスに持たせずに中継する。`access-token` と `bedrock` では、secret を環境変数で渡すので、Codex のプロセスが secret を持つ。
+  Codex のシェルのコマンドには、permission profile の設定で secret の環境変数を渡さない。
+- CLI を直接実行するときも、codex-action と同じ permission profile で動かし、Codex と子のプロセスを no_new_privs で起動する（sudo で権限を上げられない）。
+  codex-action は Linux で runner の sudo の権限そのものを外すが、ワークフローは外さない。self-hosted の runner では、その変更がジョブの後も残るからである。
+- `bedrock` の接続先（`model_provider = "amazon-bedrock-runtime"`）とリージョンは、ワークフローが codex-home の設定に書く。
 
 - ほかのエージェントに指定した場合は、使わなかったことを stderr に出す（警告なしに無視すると、effort を指定したつもりの run とデフォルトの run を、出力で区別できない）。
 - 入力名は、各 action の `action.yml` と、Copilot CLI のプログラム実行リファレンス（`-p` / `--model` / `-s` / `--allow-tool` / `--no-ask-user`）で確かめた。
@@ -826,7 +841,9 @@ claude に許す `Write` は書き込む先を限らないので、エージェ�
   "schedule_mode": "notify", // notify | agent（既定 notify）
   "schedule_agent": "claude", // claude | codex | copilot（既定 claude）
   // "schedule_model": "...",  // 省くとエージェント側の既定モデル
-  // "schedule_effort": "..." // codex のみ有効
+  // "schedule_effort": "...", // codex のみ有効
+  // "schedule_codex_auth": "api-key", // codex のみ有効。api-key | access-token | bedrock（既定 api-key）
+  // "schedule_bedrock_region": "us-east-1" // schedule_codex_auth が bedrock のときに必須
 }
 ```
 

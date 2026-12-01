@@ -77,12 +77,14 @@ jobs:
       agent: ${{ steps.settings.outputs.agent }}
       model: ${{ steps.settings.outputs.model }}
       effort: ${{ steps.settings.outputs.effort }}
+      codex_auth: ${{ steps.settings.outputs.codex_auth }}
       pending_count: ${{ steps.settings.outputs.pending_count }}
       script: ${{ steps.locate.outputs.script }}
       lib: ${{ steps.locate.outputs.lib }}
       cred_present: ${{ steps.cred.outputs.present }}
       outcome_claude: ${{ steps.run-claude.outcome }}
-      outcome_codex: ${{ steps.run-codex.outcome }}
+      # Codex は資格情報によって、codex-action（run-codex）か CLI（run-codex-cli）のどちらか一方で起動する。もう一方は skipped である。
+      outcome_codex: ${{ steps.run-codex.outcome != 'skipped' && steps.run-codex.outcome || steps.run-codex-cli.outcome }}
       outcome_copilot: ${{ steps.run-copilot.outcome }}
       # レポートの artifact の名前。`review` が upload したときの試行の番号を含む。
       # run を再実行したときに、前の試行が上げたレポートを今回の分として download しないようにする。
@@ -198,15 +200,26 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
+          AWS_BEARER_TOKEN_BEDROCK: ${{ secrets.AWS_BEARER_TOKEN_BEDROCK }}
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
           AGENT: ${{ steps.settings.outputs.agent }}
+          CODEX_AUTH: ${{ steps.settings.outputs.codex_auth }}
         run: |
           # 終了コードを決める位置に条件式を置かない（`A && B || C` は空値で非 0 を返し、
           # `bash -e` の下では「資格情報が無い」だけでステップごと落ちる）。
           credential=""
           case "$AGENT" in
             claude) credential="${ANTHROPIC_API_KEY}${CLAUDE_CODE_OAUTH_TOKEN}" ;;
-            codex) credential="$OPENAI_API_KEY" ;;
+            codex)
+              # 設定（schedule_codex_auth）で選んだ資格情報の secret だけを見る。
+              # ほかの secret があっても、選んでいない資格情報では動かさない。
+              case "$CODEX_AUTH" in
+                api-key) credential="$OPENAI_API_KEY" ;;
+                access-token) credential="$CODEX_ACCESS_TOKEN" ;;
+                bedrock) credential="$AWS_BEARER_TOKEN_BEDROCK" ;;
+              esac
+              ;;
             copilot) credential="$COPILOT_GITHUB_TOKEN" ;;
           esac
           if [ -n "$credential" ]; then
@@ -216,7 +229,7 @@ jobs:
           fi
           echo "present=$present" >>"$GITHUB_OUTPUT"
           if [ "$present" != true ]; then
-            echo "agent=$AGENT の資格情報が未設定。通知のみに切り替える" >&2
+            echo "agent=$AGENT${CODEX_AUTH:+（codex_auth=$CODEX_AUTH）} の資格情報が未設定。通知のみに切り替える" >&2
           fi
 
       - name: Run Claude Code
@@ -267,12 +280,20 @@ jobs:
       # 設定は一時ファイルに書いてから置き換える。途中で失敗したときに、一部だけの設定が残らないようにする。
       # このステップが成功したときだけ Codex を起動する。失敗したときは、レポートの後続のステップだけを実行する。
       # 形と振る舞いは、codex-cli 0.153.4 の codex sandbox -P で確かめた（https://developers.openai.com/codex/permissions）。
+      #
+      # 資格情報が bedrock のときは、接続先（model_provider）とリージョンも同じ設定に書く。
+      # codex-action は codex-args での model_provider の上書きを拒否するが、codex-home の設定の中身は検査しない。
+      # 根拠は openai/codex-action v1.14 の dist/main.js の validateProtectedExtraArgs である。
+      # キーは Codex の文書の Amazon Bedrock の節に従う（https://learn.chatgpt.com/docs/amazon-bedrock）。
+      # リージョンはスキーマが英小文字・数字・ハイフンの形に限っているので、TOML の文字列にそのまま書ける。
       - name: Write Codex permission profile
         id: codex-profile
         if: steps.cred.outputs.present == 'true' && steps.settings.outputs.agent == 'codex'
         continue-on-error: true
         env:
           CODEX_HOME_DIR: ${{ runner.temp }}/codex-home
+          CODEX_AUTH: ${{ steps.settings.outputs.codex_auth }}
+          BEDROCK_REGION: ${{ steps.settings.outputs.bedrock_region }}
         run: |
           npm_root=$(npm root -g)
           [ -n "$npm_root" ] || { echo "npm root -g が空" >&2; exit 1; }
@@ -280,7 +301,18 @@ jobs:
           [ -n "$tool_cache" ] || { echo "RUNNER_TOOL_CACHE が空" >&2; exit 1; }
           mkdir -p "$tool_cache" "$CODEX_HOME_DIR"
           tmp=$(mktemp "$CODEX_HOME_DIR/config.toml.XXXXXX")
-          cat >"$tmp" <<EOF
+          if [ "$CODEX_AUTH" = bedrock ]; then
+            [ -n "$BEDROCK_REGION" ] || { echo "bedrock のリージョンが空" >&2; exit 1; }
+            # TOML では、表（[...]）より前に置いたキーだけが最上位のキーになる。そのため、表より先に書く。
+            cat >"$tmp" <<EOF
+          model_provider = "amazon-bedrock-runtime"
+
+          [model_providers.amazon-bedrock-runtime.aws]
+          region = "${BEDROCK_REGION}"
+
+          EOF
+          fi
+          cat >>"$tmp" <<EOF
           [permissions.repo-read]
           extends = ":read-only"
 
@@ -301,9 +333,14 @@ jobs:
           EOF
           mv "$tmp" "$CODEX_HOME_DIR/config.toml"
 
+      # API key のときは codex-action で起動する。codex-action は、key を Codex のプロセスに持たせずに中継する proxy を起動する。
+      # access token と Bedrock は codex-action の入力に無い。
+      # また、codex-action は openai-api-key が空だと、proxy の情報を読むステップ（v1.14 の action.yml の Read server info）で失敗する。
+      # この失敗は openai/codex-action#70 にも報告されている。
+      # そのため、この 2 つは後の「Run Codex CLI」で Codex CLI を直接実行する。
       - name: Run Codex
         id: run-codex
-        if: steps.cred.outputs.present == 'true' && steps.settings.outputs.agent == 'codex' && steps.codex-profile.outcome == 'success'
+        if: steps.cred.outputs.present == 'true' && steps.settings.outputs.agent == 'codex' && steps.settings.outputs.codex_auth == 'api-key' && steps.codex-profile.outcome == 'success'
         continue-on-error: true
         uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
         with:
@@ -316,7 +353,7 @@ jobs:
           effort: ${{ steps.settings.outputs.effort }}
 
       # `node-version` を省くと setup-node は何も入れず、ランナーの既定 Node に依存する。
-      # Copilot CLI は Node 22 以上を要求するので明示する。メジャーは、その条件を満たす LTS の 24 にする。
+      # Copilot CLI は Node 22 以上を要求するので明示する。Codex CLI を直接実行するときも、codex-action と同じ Node 24 を使う。メジャーは、その条件を満たす LTS の 24 にする。
       # `check-latest` が false（デフォルト）だと、setup-node はランナーのキャッシュに 24.x があればそれを使う。
       # その場合、ランナーのイメージが更新されるまで、公開済みのセキュリティリリースより古い Node で
       # Copilot CLI を動かし、Copilot の API へ接続する。
@@ -325,12 +362,72 @@ jobs:
       # 付けないと、このステップが失敗したときに Copilot CLI とレポートの upload が skip され、`review` ジョブが失敗になる。
       # 追跡 Issue は更新されるが、Copilot CLI を起動しなかったことが run の失敗として通知される。
       - name: Set up Node.js
-        if: steps.cred.outputs.present == 'true' && steps.settings.outputs.agent == 'copilot'
+        if: >-
+          steps.cred.outputs.present == 'true' &&
+          (steps.settings.outputs.agent == 'copilot' ||
+          (steps.settings.outputs.agent == 'codex' && steps.settings.outputs.codex_auth != 'api-key'))
         continue-on-error: true
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
           check-latest: true
+
+      # access token と Bedrock の Codex を、codex-action を通さずに起動する（理由は「Run Codex」の注記）。
+      # codex-action と同じく、codex-home の設定（上の permission profile。bedrock では接続先も書いてある）で動かす。
+      # secret は、公式の文書の形どおり環境変数で渡す。
+      # 文書は https://learn.chatgpt.com/docs/enterprise/access-tokens と https://learn.chatgpt.com/docs/amazon-bedrock である。
+      # proxy を通さないので、secret は Codex のプロセスが持つ。
+      # Codex のシェルには profile の shell_environment_policy で core の変数だけを渡すので、シェルのコマンドからは読めない。
+      # codex-action が Linux で行う対策のうち、次の 3 つを同じ形で行う。
+      # - Codex の sandbox（bubblewrap）が要る unprivileged user namespace を、GitHub がホストする runner で有効にする
+      # - Codex と子のプロセスを no_new_privs で起動し、sudo などの setuid で権限を上げられないようにする
+      # - Codex の出力が workflow のコマンド（::set-output など）として解釈されないよう、stop-commands で止める
+      # codex-action の drop-sudo は runner の sudo の権限そのものを外すが、ここでは外さない。self-hosted の runner では
+      # その変更がジョブの後も残るからである。no_new_privs の下では sudo は権限を上げられない（起動の前に確かめる）。
+      # Codex CLI のバージョンは固定しない。codex-action も、codex-version を渡さなければ最新を入れる。
+      - name: Run Codex CLI
+        id: run-codex-cli
+        if: steps.cred.outputs.present == 'true' && steps.settings.outputs.agent == 'codex' && steps.settings.outputs.codex_auth != 'api-key' && steps.codex-profile.outcome == 'success'
+        continue-on-error: true
+        env:
+          CODEX_HOME: ${{ runner.temp }}/codex-home
+          CODEX_ACCESS_TOKEN: ${{ steps.settings.outputs.codex_auth == 'access-token' && secrets.CODEX_ACCESS_TOKEN || '' }}
+          AWS_BEARER_TOKEN_BEDROCK: ${{ steps.settings.outputs.codex_auth == 'bedrock' && secrets.AWS_BEARER_TOKEN_BEDROCK || '' }}
+          AWS_REGION: ${{ steps.settings.outputs.codex_auth == 'bedrock' && steps.settings.outputs.bedrock_region || '' }}
+          MODEL: ${{ steps.settings.outputs.model }}
+          EFFORT: ${{ steps.settings.outputs.effort }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          npm install -g "@openai/codex"
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+            if [ "$(sysctl -n kernel.unprivileged_userns_clone 2>/dev/null || true)" = 0 ]; then
+              sudo sysctl -w kernel.unprivileged_userns_clone=1
+            fi
+            current_apparmor=$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || true)
+            if [ -n "$current_apparmor" ] && [ "$current_apparmor" != 0 ]; then
+              sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            fi
+          fi
+          if setpriv --no-new-privs -- sudo -n true 2>/dev/null; then
+            echo "no_new_privs の下でも sudo が成功した。Codex を起動しない" >&2
+            exit 1
+          fi
+          args=(exec --skip-git-repo-check --cd "$GITHUB_WORKSPACE" --output-last-message "$REPORT_FILE"
+            --config 'default_permissions="repo-read"')
+          if [ -n "$MODEL" ]; then
+            args+=(--model "$MODEL")
+          fi
+          # effort はスキーマが英数字と . _ - に限っているので、TOML の文字列にそのまま書ける。
+          if [ -n "$EFFORT" ]; then
+            args+=(--config "model_reasoning_effort=\"$EFFORT\"")
+          fi
+          stop_token=$(cat /proc/sys/kernel/random/uuid)
+          echo "::stop-commands::$stop_token"
+          rc=0
+          # prompt は stdin で渡す（codex exec は PROMPT を省くと stdin を読む）。
+          setpriv --no-new-privs -- codex "${args[@]}" <"$PROMPT_FILE" || rc=$?
+          echo "::$stop_token::"
+          exit "$rc"
 
       - name: Run Copilot CLI
         id: run-copilot
