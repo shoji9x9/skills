@@ -150,6 +150,7 @@
     },
     {
       "id": 8,
+      "split": "judge",
       "prompt": "dependabot-merge 90 に @dependabot rebase したら『The base commit has not changed』って返ってきて止まってる",
       "expected_output": "rebase の依頼拒否応答を終了条件として検知し、@dependabot recreate にフォールバックして PR を作り直させ、新しい head の CI 成功を待ってから判断する。",
       "assertions": [
