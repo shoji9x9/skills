@@ -11,21 +11,22 @@
 
 ### 使う規則を選ぶ
 
-- `web-design-guidelines` スキルがエージェントに入っていれば、それで点検する。入っているかは、エージェントが使えるスキルの一覧と、
-  プロジェクトのスキルの置き場所（`.agents/skills/web-design-guidelines/SKILL.md` など）で確かめる。記憶で決めない。
-- 入っていなければ、導入するかを利用者に確かめる。導入は依存の追加なので、`references.dependency_policy` に従い、承認を得てから `gh skill install vercel-labs/agent-skills web-design-guidelines` で入れる（<https://cli.github.com/manual/gh_skill_install>）。
-  `npx skills` では入れない。
-- 導入しないとき、または導入しても使えないとき（ネットワークが無い・規則を取得できない）は、下の「同梱の観点」で点検する。`design_review.source` に `bundled` と書く。
+- 点検には、いつも下の「同梱の観点」を使う。
+- `web-design-guidelines` スキルがエージェントに入っていて、その `SKILL.md` が `## Guidelines Source` の節を持つなら、同梱の観点に加える規則として使い、`design_review.source` に `web-design-guidelines` と書く。
+  入っているかは、エージェントが使えるスキルの一覧と、プロジェクトのスキルの置き場所（`.agents/skills/web-design-guidelines/SKILL.md` など）で確かめる。記憶で決めない。
+- 入っていなければ、導入するかを利用者に尋ねずに、同梱の観点だけで点検を進め、`design_review.source` に `bundled` と書く。
+  導入は依存の追加なので、利用者が `references.dependency_policy` に従って決める。このスキルからは入れない。
 
-`web-design-guidelines` は、点検のたびに規則を GitHub の main（`vercel-labs/web-interface-guidelines` の `command.md`）から取得する。
-取得のしかたは、`gh skill preview vercel-labs/agent-skills web-design-guidelines`（<https://cli.github.com/manual/gh_skill_preview>）で確かめた。
-スキルの本体は <https://github.com/vercel-labs/agent-skills/tree/main/skills/web-design-guidelines> にあり、その `SKILL.md` が規則の取得先（<https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md>）を書いている。
-規則が変わると、同じ新側でも指摘が変わるので、結果を固定できない。そのため必須にせず、使ったときは取得した日時を `design_review.rules_note` に書く。
+`SKILL.md` に `## Guidelines Source` の節を持つ `web-design-guidelines` は、規則を commit で固定してスキルの中の `references/command.md` に同梱し、その出所を節に書く（<https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/SKILL.md#guidelines-source>）。
+
+- 使ったときは、その節の `Source:` の URL と SHA-256 を `design_review.rules_note` に書く。インストール済みの `references/command.md` の SHA-256 が節の値と違えば、違うことも書く。
+- その節が無いバージョンは、規則を毎回ネットワークから取得して結果を固定できないので使わない。同梱の観点だけで点検して `design_review.source` に `bundled` と書き、`gh skill update` で更新すれば使えることを報告に書く。
+
 このスキルは、指摘を `ファイル:行` の形で出す。点検の対象は、機能の画面を作る新側のソース（部品・スタイル・マークアップ）である。
 
 ### 同梱の観点
 
-規則のスキルを使わないときの最小の観点である。各観点を、機能の画面（`capture_conditions.pages`）の新側のソースと、人による確認のために撮った画面で確かめる。
+点検でいつも使う最小の観点である。各観点を、機能の画面（`capture_conditions.pages`）の新側のソースと、人による確認のために撮った画面で確かめる。
 
 | 観点 | 指摘にするもの |
 |---|---|
@@ -34,11 +35,30 @@
 | 名前 | アイコンだけのボタンや入力欄に、アクセシブルネームやラベルが無い |
 | 読みやすさ | 背景と文字の明るさが近くて読めない・文字が小さすぎる・行が長すぎる |
 | 重なりと切れ | 文字や部品が重なる・はみ出して切れる・省略の印が無いまま切れる（記録した幅のどれでも） |
-| 揃え | 同じ種類の要素の余白・揃え・大きさが、同じ画面の中でばらつく |
+| 揃え | 同じ種類の要素の余白・揃え・大きさが、同じ画面の中でばらつく（測り方は下の「揃えを測る」） |
 | 状態の表示 | 読み込み中・0 件・失敗・送信中の表示が無いか、どれか分からない |
 | フォーム | 必須の印・入力の誤りの文言が無い・誤りがどの欄のものか分からない |
 | 画像 | 意味を持つ画像に代わりの文言が無い・縦横の比が崩れる |
 | 一貫性 | 同じ操作の部品が、機能をまたいで違う見た目や位置になる（既に置き換えた機能の新側と比べる。現行とは比べない） |
+
+### 揃えを測る
+
+「揃え」の指摘は、目で見た印象ではなく、測った位置で書く。Gridlines の手順（<https://github.com/pritamux/gridlines/blob/main/skills/gridlines/SKILL.md>）を参考にしている。
+
+1. 基準にする要素を決める。新側のデザインの規則が揃える線（「本文は左から 16px」など）を定めていれば、その値を期待値にする。
+   定めていなければ、同じ列や同じ容器の要素のうち、多くが揃っている位置を期待値にし、外れた少数を指摘にする。
+2. 測る条件を決める。幅は記録した幅（`capture_conditions.viewports`）から選び、表示の状態（データの件数・ログインのロール・開いたメニューやダイアログ）も決める。
+   0 件の画面やログインしていない画面では、揃わない行の多くが表示されないので、データのある状態でも測る。
+3. 位置を測る。要素の箱ではなく、文字やアイコンが描かれた範囲で測る。
+   ブラウザで、文字は `Range` の `getBoundingClientRect()`、アイコンは描いた図形の範囲で左端を取る。箱で測ると、余白（padding）の違う部品を誤って指摘にする。
+4. 期待値と実測値を比べる。文字の形による左右の余白の違いがあるので、差が 1px 以内なら揃っているとして扱い、1px を超えたら指摘にする。
+   `Range` で測る範囲は字形そのものではなく文字送りの箱なので、大きな文字（見出しなど）では字形の左右の余白が 1px を超えることがある。
+   大きな文字で差が数 px のときは、撮った画面で字形の左端を目で確かめてから指摘にする。
+
+例を挙げる。表のヘッダーと各行のラベルが同じ列の左端に揃う設計で、幅 1280px・注文が 3 件ある状態の一覧ページを測る。
+ヘッダー「注文番号」の文字の左端が x=24px、各行のラベルの文字の左端が x=32px なら、指摘の `summary` に次のように書く。
+「幅 1280px・3 件の状態で、注文番号の列の行のラベルの左端が 32px（期待値はヘッダーの左端の 24px。差は 8px）」。
+直した後は、同じ幅・同じ状態で測り直し、差が 1px 以内になったことを確かめる。測り直した値は、点検をやり直した記録に書く。
 
 ### 指摘を分ける
 

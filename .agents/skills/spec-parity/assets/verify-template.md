@@ -18,7 +18,7 @@
 | スイートが新側で通る | e2e の結果（`new/<target>/suite-report.json`） | （全件 passed / 通らないテストの一覧） |
 | 横にはみ出さない | overflow-check.mjs（capture_conditions の幅 × ページ） | （exit 0 / はみ出した組の一覧） |
 | 操作中のエラーが増えていない | runtime-errors.mjs compare | （exit 0 / 現行に無かった署名の一覧と分類） |
-| デザインの点検 | web-design-guidelines か同梱の観点 | （指摘の件数・直す・受け入れる） |
+| デザインの点検 | 同梱の観点（web-design-guidelines が入っていれば、その規則も） | （指摘の件数・直す・受け入れる） |
 | 人による確認 | 利用者の承認の記録 | （approved / rejected と notes） |
 
 ## 差し戻す内容
@@ -31,7 +31,8 @@
 ## デザインの指摘
 
 <!-- 指摘は「直す」か「受け入れる」に分ける。受け入れるものは、利用者の承認（承認した人・日時・理由）を verify-metadata.json に書く。 -->
-<!-- web-design-guidelines は規則を実行のたびに GitHub の main から取得するので、同じ画面でも実行ごとに指摘が変わりうる。取得した日時を書く。 -->
+<!-- 「揃え」の指摘には、基準にした要素・幅と表示の状態・期待値と実測値を書く。直した後は同じ条件で測り直す。 -->
+<!-- web-design-guidelines を使ったときは、規則の出所（Source の URL と SHA-256）を書く。 -->
 
 | id | 規則・観点 | ページ | 内容 | 直す / 受け入れる | 承認 |
 |---|---|---|---|---|---|
