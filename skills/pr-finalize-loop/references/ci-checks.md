@@ -53,9 +53,10 @@ gh run view <run-id> --repo <owner>/<repo> --log-failed   # 失敗ジョブの�
 ### 取り消されたジョブを待つか直すかを決める
 
 `cancel` の行は、取り消された run と PR の HEAD の関係で、待つか CI の失敗として直すかを決める。
+`link` が GitHub Actions の run（`.../actions/runs/<run-id>/job/<job-id>`）でないチェックは、run の事実を取得できないので、下の 3 として扱う。
 すべてを新しい push による取り消しとみなすと、時間の上限で取り消されたジョブを待ち続け、反復ごとに上限の時間を失う。
 
-1. 取り消された run の `headSha`（`gh run view <run-id> --json headSha,workflowDatabaseId,createdAt`）が PR の HEAD と違えば、古い HEAD の run である。失敗に数えず、HEAD の CI を「CI の完了を待つ」で待つ。
+1. 取り消された run の `headSha`（`gh run view <run-id> --repo <owner>/<repo> --json headSha,workflowDatabaseId,createdAt`）が PR の HEAD と違えば、古い HEAD の run である。失敗に数えず、HEAD の CI を「CI の完了を待つ」で待つ。
 2. HEAD と同じなら、「CI の完了を待つ」と同じ `actions/runs?head_sha=<HEAD の SHA>` の取得（`--paginate`）で、同じワークフローの後の run を探す。
    探すのは、`workflow_id` が取り消された run の `workflowDatabaseId` と同じで、`created_at` が `createdAt` より後の run である。
    あれば、新しい run に取り消されたので、その run の完了を待つ。取得は HEAD ごとに 1 回でよく、取り消されたジョブが複数あっても使い回す。
@@ -71,6 +72,8 @@ gh api "repos/<owner>/<repo>/check-runs/<job-id>/annotations" --jq '.[] | [.anno
 - `The job has exceeded the maximum execution time of <時間>` があれば、ジョブの `timeout-minutes` を超えた。
   ログはステップの名前が `UNKNOWN STEP` になることがあるので、`##[error]The operation was canceled.` の直前の出力で、上限に達したときの処理を確かめる。
   上限を上げるか、遅くなった処理を速くするかは、run の所要時間とワークフローの `timeout-minutes` を比べて決める。
+- `Canceling since a higher priority waiting request` があるのに 2 で後の run が見つからなければ、別のワークフローや別の branch の run と `concurrency` の group を共有していることがある。
+  コードを直さず、`gh run rerun <run-id> --repo <owner>/<repo>` で実行し直して、その run の完了を待つ。
 - 注記からもログからも原因が分からなければ（利用者が画面から取り消したときなど）、直せない失敗として「行き詰まり」で止まり、run の URL と注記を報告する。
 - 注記の文は、github.com と GitHub Enterprise Cloud のジョブで実測して確かめたもので、公式のドキュメントには無い。
   そのため、待つか直すかの判定には使わず、直すときの手がかりにだけ使う。
