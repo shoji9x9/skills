@@ -46,7 +46,6 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
   ブランチ作成・commit・push・PR は `issue-start` が行う（このスキルは実装の流れを作り直さない）
 - 前提スキル: `issue-start`（実装の流れと受け入れ条件の突き合わせの委譲先）、`replace-strategy`（`setup` の完了）、`golden-dataset`（フェーズ A の完了）、対象 slug の `parity-suite`（完了）。
   `style_policy: free` の画面のある機能では、`parity-suite` の代わりに対象 slug の `spec-parity suite`（完了）が要り、e2e（`e2e` と `@e2e-dev/web`）も要る
-- 任意: `web-design-guidelines` スキル（`style_policy: free` の画面のある機能で、実装の点検に使う。無ければ点検しない。[`references/style-free.md`](references/style-free.md)「手順 6（見た目）」）
 - 前提スキルがインストールされていない場合: `gh skill install shoji9x9/skills <name>` で導入してから実行する。
   このスキルは設定スキーマ・成果物の様式の原本を `replace-strategy` と `parity-suite` の `references/`・`assets/` に置いているので、単体では動かない（同時に導入されている前提である）。
   `style_policy: free` の画面のある機能では、`spec-parity` の `SKILL.md` と `references/` も読むので、`spec-parity` も同時に導入されている前提である。

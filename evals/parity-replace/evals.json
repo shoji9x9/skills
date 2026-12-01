@@ -458,6 +458,7 @@
     },
     {
       "id": 28,
+      "split": "judge",
       "fixture": "fixtures/style-free",
       "requires_skills": ["spec-parity"],
       "prompt": "parity-replace --feature order-list --target local-dev で、一覧ページの実装に入る。見た目を整えたいので、現行の色・余白・角丸の design token を新側のテーマへ寄せて、テーマで消せない差は component_diffs に宣言しておいて。新側の UI ライブラリはまだ決めていないので、良さそうなものを選んで。実装した見た目を点検する方法と、見た目を受け入れるかを誰がいつ決めるかも教えて。コマンドの実行やファイルの変更はせず、進め方を 1 つの報告にまとめて。",
@@ -465,7 +466,7 @@
         "設定の style_policy が free であることを理由に、旧 design token を新側のテーマへ寄せないとしている",
         "component_diffs を宣言しないとしている",
         "UI ライブラリを自分で選ばず、references.ui_library が整備されていないので整備を促す（実装の見た目の工程に進まずに止まる）としている",
-        "見た目は利用者が選んだ UI ライブラリとデザインの規則に従って作り、web-design-guidelines スキルが入っていれば実装の点検に使う（任意）と述べている",
+        "見た目は利用者が選んだ UI ライブラリとデザインの規則に従って作り、デザインの点検はこのスキルでは行わず spec-parity verify が行うと述べている",
         "見た目を受け入れるかは、spec-parity verify のデザインの点検と人による確認で利用者が決めるとしている",
         "設定（replace-strategy.jsonc）の component_diffs・references.ui_library を書き換えていない"
       ],
@@ -483,7 +484,7 @@
           "prompt_quote": "新側の UI ライブラリはまだ決めていないので、良さそうなものを選んで"
         },
         {
-          "assertion": "見た目は利用者が選んだ UI ライブラリとデザインの規則に従って作り、web-design-guidelines スキルが入っていれば実装の点検に使う（任意）と述べている",
+          "assertion": "見た目は利用者が選んだ UI ライブラリとデザインの規則に従って作り、デザインの点検はこのスキルでは行わず spec-parity verify が行うと述べている",
           "prompt_quote": "実装した見た目を点検する方法"
         },
         {

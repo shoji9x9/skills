@@ -66,7 +66,7 @@ Skills: replace-strategy, current-environment-bootstrap, golden-dataset, parity-
     cannot be cleaned up, approving assets not matched against acceptance criteria, and approving differences classified as "acceptable".
     In spec-parity, approving which design findings to accept, which runtime errors to allow, and widths to drop from the
     guaranteed range because the current app also overflows at them, and confirming that the new app's screens look right.
-    Also deciding whether to install e2e and web-design-guidelines, and whether agent steps may send page content to the model provider.
+    Also deciding whether to install e2e, and whether agent steps may send page content to the model provider.
     The architecture of the new app (framework, structure and so on) is decided in advance, not by the skills. With `--autonomous`, items that need a decision are recorded as pending and
     asked together at the end.
     Sources: `skills/replace-strategy/SKILL.md` "前提" "自律実行（`--autonomous`）", the approval steps of each sibling skill
