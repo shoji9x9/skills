@@ -25,7 +25,7 @@
     "source": "<web-design-guidelines（同梱の観点に加えて、そのスキルの規則でも点検した）| bundled（同梱の観点だけで点検した）>",
     "tree": "<点検した新側のバージョン（new.tree の値）>",
     "completed_at": "<点検を終えた ISO 8601>",
-    "rules_note": "<web-design-guidelines を使ったときは、規則の出所（そのスキルの SKILL.md の Guidelines Source に書かれた、上流の commit を固定した Source の URL と SHA-256）と、インストール済みの references/command.md の SHA-256。bundled なら null>",
+    "rules_note": "<web-design-guidelines を使ったときは、規則の出所（そのスキルの SKILL.md の Guidelines Source の URL と SHA-256）。bundled なら null>",
     "pages_reviewed": ["<点検したページの path>"],
     "findings": [
       {

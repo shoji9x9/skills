@@ -78,7 +78,7 @@ spec-parity verify [--feature <slug>] [--target <name>] [--autonomous]
   `new.tree` だけが違い、記録が `dirty: false` なら、確かめるバージョンを green にしたバージョンに戻す手も、利用者に示す。
 - 前提スキルの未解決の保留が無い。見る記録先と範囲の原本は `replace-strategy` の `references/autonomy.md`「下流の前提判定」で、`suite` の保留（`.replace/parity/<slug>/pending-decisions.json`）を含む。
   数えるのは `replace-strategy` の `scripts/pending-decisions-check.mjs` で、exit 0 でなければ、保留を抱えたスキルを案内して止まる。`replace-strategy` の文書を読めないときも止まる。
-- 任意: `web-design-guidelines` スキル（入っていれば、デザインの点検で同梱の観点に加える規則として使う。無ければ同梱の観点だけで点検し、導入するかを尋ねない。[`references/design-review.md`](references/design-review.md)）。
+- 任意: `web-design-guidelines` スキル（入っていれば、デザインの点検で同梱の観点に加える規則として使う。[`references/design-review.md`](references/design-review.md)）。
 
 ## 厳守の制約（禁止事項）
 
@@ -183,7 +183,7 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
 3. 横のはみ出しを測る。記録した幅で新側を測り、`overflow-check.mjs --write` で `overflow` に書く（[`references/overflow.md`](references/overflow.md)）。
 4. 操作中のエラーを比べる。新側で 2 回以上記録し、`runtime-errors.mjs compare --write <verify-metadata.json> --tree <new.tree>` で比べる。`--tree` には、記録を採った新側の `new.tree` を渡す。
    現行に無かった署名は 3 値に分類する。許容と環境ノイズは利用者が承認し、承認を `approvals` に追記する（[`references/runtime-errors.md`](references/runtime-errors.md)）。
-5. デザインを点検する。同梱の観点で点検し、`web-design-guidelines` が入っていれば、その規則も加える。「揃え」は基準にする要素と測る条件を決めて位置を測る。指摘は「直す」か「受け入れる」に分け、受け入れるものは利用者が承認し、承認を `approvals` に追記する（[`references/design-review.md`](references/design-review.md)）。
+5. デザインを点検する。同梱の観点で点検し、`web-design-guidelines` が入っていれば、その規則も加える。指摘は「直す」か「受け入れる」に分け、受け入れるものは利用者が承認し、承認を `approvals` に追記する（[`references/design-review.md`](references/design-review.md)）。
 6. 人に確かめてもらう。新側の画面を記録した幅で見てもらい、承認を記録して `approvals` に追記する（[`references/design-review.md`](references/design-review.md)「人による確認」と「承認の記録」）。
 7. 収束を判定し、差し戻す。判定の直前に、手順 1 と同じ `source-version.mjs` で新側のバージョンを取得し直す。
    出力の `tree` が `new.tree` と違えば、手順 2〜6 の記録がどのバージョンのものか分からないので、止まって手順 1 からやり直す。
