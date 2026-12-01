@@ -45,12 +45,12 @@ Issue にだけ書かれた条件（「状態を URL で持つ」「失敗した
 
    | `status` | 意味 | 要るもの |
    |---|---|---|
-   | `met` | 満たした | `evidence`（`command` なら `command` と `result`、`file` なら `ref` に `パス:行` か `パス:開始-終了`）と `strength`（`measured` は結果を記録したコマンドを 1 件以上持つ、`read` は読んだだけ）。根拠の役割（`role`）は下の箇条に従う |
+   | `met` | 満たした | `evidence`（`command` なら `command` と `result`、`file` なら `ref` に `パス:行` か `パス:開始-終了`。前の PR が満たした項目は `pr`。下の「1 つの Issue を複数の PR に分けるとき」）と `strength`（`measured` は結果を記録したコマンドを 1 件以上持つ、`read` は読んだだけ）。根拠の役割（`role`）は下の箇条に従う |
    | `unmet` | 満たしていない | —（完了にしない） |
    | `pending-decision` | 利用者の判断待ち | `decision_ref`（判断待ちの記録の id）。完了にしない |
    | `waived` | 利用者が外すと決めた | `approval`（`by`・`at`・`ref`。`ref` は決定の記録） |
    | `deferred` | 利用者が別の作業に回すと決めた | `approval` と `tracked_in`（残りの作業の置き場所）。Issue は閉じない |
-   | `later` | 同じ流れの後の工程が満たす（呼び出し元のスキルが使ってよいと決めた条件だけ。例: `parity-replace` の完了の時点での `parity-diff` の収束） | `owner`（満たす後の工程。呼び出し元が `--allow-later` で許した名前と完全一致する。許されていない実行では使えない）。Issue は閉じない。後の工程が済んだら、表を作り直して `met` にする |
+   | `later` | 同じ流れの後の工程が満たす（呼び出し元のスキルが使ってよいと決めた条件と、分割の計画で後の PR に割り当てた項目だけ。例: `parity-replace` の完了の時点での `parity-diff` の収束） | `owner`（満たす後の工程。呼び出し元が `--allow-later` で許した名前か、分割の計画でその項目を割り当てた後の PR の名前と完全一致する。どちらも無い実行では使えない）。Issue は閉じない。後の工程が済んだら、表を作り直して `met` にする |
 
    - **満たせない条件を、自分で外したり飛ばしたりしない。** `waived` と `deferred` は、利用者が決めたときだけ書く（承認の無い行は、検査が失敗にする）。
      決まるまでは、次のどちらかにする。呼び出し元が判断待ちの記録を持つなら、`pending-decision` にして記録に積む。持たないなら、利用者に確認する
@@ -114,7 +114,8 @@ Issue にだけ書かれた条件（「状態を URL で持つ」「失敗した
    手順 3 で外す承認と一緒に、または呼び出し元が着手の前に条件を変える決定と一緒に、見直しの判断を得ていれば、その条件について改めて確かめない。
    この手順は、結果の投稿（手順 7）より前に行う（結果のコメントに判断を載せるため）
 7. **結果を Issue に残す**（外向きの操作）
-   - 表を Markdown にしたコメントを投稿する。**本文の先頭に目印 `<!-- issue-start:acceptance -->` を入れる**（検査は、このコメントを fingerprint の計算から外す）
+   - 表を Markdown にしたコメントを投稿する。**本文の先頭に目印 `<!-- issue-start:acceptance -->` を入れる**（検査は、このコメントを fingerprint の計算から外す）。
+     Issue を複数の PR に分けたときは、この PR の記録も足す（下の「1 つの Issue を複数の PR に分けるとき」の手順 4）
    - 本文のチェックリストのうち、`met` と `waived` の項目にチェックを付ける。
      本文を取得し直し、該当する行の `[ ]` だけを `[x]` にしたファイルを差分で確かめてから、`gh issue edit <番号> --body-file <path>` で書く
    - `--pr` の実行では、任された範囲の中として行う。`--acceptance` だけの実行では、投稿の前に利用者に確認する。
@@ -181,3 +182,63 @@ Issue にだけ書かれた条件（「状態を URL で持つ」「失敗した
 例えば、`parity-replace` は `.replace/parity/<slug>/new/<target>/acceptance.json` に置く。
 判断待ちの記録を持つなら `--decisions <path>` を渡し、`pending-decision` の行がその記録を指していることまで検査させる。
 `later` を使わせる呼び出し元は、`--allow-later <後工程名>` を渡す。`--pr` と、`--acceptance` だけの実行では渡さないので、`later` は失敗になる。
+ただし、分割の計画のある表（下の節）は、計画で後の PR に割り当てた項目を `later` にできる。
+
+## 1 つの Issue を複数の PR に分けるとき
+
+1 つの Issue を複数の PR に分けると、途中の PR は一部の項目しか満たさない。
+最後の PR では、前の PR が満たした項目のテストがその PR の差分に無いので、`test-not-in-diff` になる。
+そこで、どの項目をどの PR で満たすかを分割の計画として Issue に残し、検査が計画と前の PR の記録を読む。
+分けると決めるのが着手したときでも、進めるうちでも、同じ手順で扱う。
+
+1. 分割の計画を作り、利用者の承認を得る（[`user-confirmation.md`](user-confirmation.md) の手順）。
+   計画は、PR の名前（`pr-1`・`pr-2` など）ごとに、その PR で満たす項目を並べる。PR は merge する順に並べる（検査は、この順で前の PR と後の PR を決める）。項目の文言は、表の行の `criterion` と同じにする（チェックリストの項目は、検査の出力の `checklist_items` の文言）。
+   進めるうちに分けると決めたときは、作っている PR を、まだ merge していない最初の PR にする。merge した PR の項目は、その PR に割り当てたまま残す。
+   計画は分けることの決定なので、`waived` や `deferred` と同じく、実装役が自分だけで決めない
+2. 承認を得たら、計画を Issue にコメントする。本文の先頭に目印 `<!-- issue-start:split-plan -->` を入れ、`json` のコードブロックに次の形で書く。
+   検査は、目印で始まるコメントのうち最後のものを、今の計画として読む。計画を変えるときは、承認を得てから新しいコメントを足す（前のコメントは編集しない）
+
+   ```json
+   {
+     "approval": { "by": "<承認した人>", "at": "<ISO 8601>" },
+     "prs": [
+       { "name": "pr-1", "items": ["<項目の文言>"] },
+       { "name": "pr-2", "items": ["<項目の文言>"] }
+     ]
+   }
+   ```
+
+   計画のコメントは指紋の材料に入るので、計画を変えると、それより前に書いた表は `stale-issue` になる。表を作り直す。
+   計画のコメントは、`source: comment` の行の引用を探す先には入れない（項目の文言を並べただけで、条件の改訂ではないため）
+3. 各 PR の表に、`split_pr` としてその PR の計画での名前を書く。行は次のようにする
+   - 計画でこの PR に割り当てた項目: 分けないときと同じ（`met` など）
+   - 計画で後の PR に割り当てた項目: `later` にし、`owner` に割り当てた PR の名前を書く。`--allow-later` は要らない。
+     計画と違う PR や、この PR 自身か計画の `prs` の並びでこの PR より前の PR の名前を書くと `later-not-in-plan` になる
+   - 前の PR（merge したもの）が満たした項目: `met` にし、根拠に `{ "kind": "pr", "ref": "<前の PR の URL>" }` を書く。
+     書く前に、`gh pr view <URL> --json state` で `MERGED` を確かめる（検査は PR の状態を見ない）。
+     検査は、前の PR の記録（手順 4）がその項目を満たしたとしているかを確かめる。実装とテストの根拠は前の PR で確かめたので、役割（`role`）とテストの差分は問わない
+4. 結果を Issue に残すとき（上の「手順」の 7）は、表のコメントに、この PR の記録を `json` のコードブロックで足す。
+   PR を作った後に投稿するので、PR の URL を書ける。`met` には、この PR が `met` にした行の `criterion` をそのまま並べる（前の PR を根拠にした行は除く）。
+   検査は、`pr` と `met` を持つ最初の `json` のコードブロックを記録として読む。同じ PR の記録が複数あれば、最後のコメントの記録だけを使う
+
+   ```json
+   { "split_pr": "pr-1", "pr": "<この PR の URL>", "met": ["<項目の文言>"] }
+   ```
+
+5. 途中の PR は `later` の行を持つので、`closable` が `false` になり、本文に `Refs #<番号>` と書く。
+   `gh issue develop` で紐付けた branch の PR は、merge で Issue を閉じる（上の「手順」の 5）。merge したら Issue を開き直す。
+   次の PR の branch は、前の PR の branch と別の名前で `gh issue develop` から作る（SKILL.md の基本フローの step 4〜7）。
+   最後の PR は、すべての行が `met` などになるので `closable` が `true` になり、`Closes #<番号>` と書ける
+
+検査が分割について出す `findings` は次のとおりである。
+
+| code | 意味 |
+| --- | --- |
+| `split-plan-missing` | 表に `split_pr` があるのに、計画のコメントが無い |
+| `split-plan-invalid` | 最新の計画を読めない（`json` のコードブロックが無い、承認が無い、PR の名前の重複、1 つの項目を 2 つの PR に割り当てた、など） |
+| `split-pr-invalid`・`split-pr-not-in-plan` | `split_pr` が空か、最新の計画の PR に無い |
+| `split-plan-item-not-in-table` | 計画の項目に対応する行が無い（計画の文言の書き誤り） |
+| `later-not-in-plan` | `later` の `owner` が、計画でその項目を割り当てた後の PR でない |
+| `pr-evidence-without-split` | `split_pr` の無い表で `kind: pr` の根拠を使った |
+| `pr-record-missing`・`pr-record-not-met` | `kind: pr` の根拠の PR の記録が Issue に無いか、記録がその項目を満たしたとしていない |
+| `pr-record-not-earlier` | 記録の `split_pr` が、計画の `prs` の並びでこの PR より前の PR でない（この PR 自身の記録を含む） |

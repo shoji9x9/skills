@@ -13,6 +13,7 @@ import {
   checklistItems,
   fingerprintOf,
   RESULT_MARKER,
+  SPLIT_PLAN_MARKER,
 } from "../../../skills/issue-start/scripts/acceptance-check.mjs";
 import { RENDERED } from "./acceptance-check-rendered-fixture.ts";
 import { makeTempDir } from "../../lib/testing/test-tmpdir.ts";
@@ -723,4 +724,388 @@ test("前後に空白を含むファイル名も、差分の一覧のとおり�
     setup: (work) => writeFileSync(join(work, "test/ app.test.js"), "t1\n"),
   });
   expect(r.code).toBe(0);
+});
+
+// 1 つの Issue を複数の PR に分けたとき（Issue #1180）。利用者が承認した計画が、どの項目をどの後の PR へ回すかを決め、
+// 最後の PR は前の PR が Issue に残した記録で、その PR が満たした項目を確かめる。
+
+const ITEM_A = "検索条件を URL で持つ";
+const ITEM_B = "準備の失敗時にログを書く";
+const PR_1_URL = "https://github.com/o/r/pull/11";
+
+/** 分割の計画のコメント。 */
+function planComment(doc: unknown) {
+  return `${SPLIT_PLAN_MARKER}\n分割の計画\n\n\`\`\`json\n${JSON.stringify(doc, null, 2)}\n\`\`\`\n`;
+}
+
+/** 承認のある計画。prs は PR の名前と項目の組。 */
+function plan(prs: [string, string[]][]) {
+  return planComment({
+    approval: { by: "owner", at: "2026-12-01T10:00:00Z" },
+    prs: prs.map(([name, items]) => ({ name, items })),
+  });
+}
+
+/** 前の PR が Issue に投稿した結果のコメント。 */
+function resultComment(pr: string, met: string[], splitPr = "pr-1") {
+  return `${RESULT_MARKER}\n| 条件 | 状態 |\n| --- | --- |\n\n\`\`\`json\n${JSON.stringify({ split_pr: splitPr, pr, met })}\n\`\`\`\n`;
+}
+
+/** 分割した PR の表。指紋は結果のコメントを除いて計算する。 */
+function splitRun(input: {
+  comments: string[];
+  splitPr?: unknown;
+  rows: (base: Record<string, unknown>[]) => Record<string, unknown>[];
+  changed?: string[];
+}) {
+  const issueData = issue({ comments: input.comments });
+  const base = table({ issueData }).items.slice(0, 2);
+  const tableData = {
+    ...table({ issueData, items: input.rows(base) }),
+    source_fingerprint: fingerprintOf(
+      issueData.body,
+      input.comments.filter((c) => !c.trimStart().startsWith(RESULT_MARKER)),
+    ),
+    ...(input.splitPr === undefined ? {} : { split_pr: input.splitPr }),
+  };
+  return run({
+    issueData,
+    tableData,
+    ...(input.changed === undefined ? {} : { changed: input.changed }),
+  });
+}
+
+/** 2 行目を later にする。 */
+const laterB = (owner: string) => (base: Record<string, unknown>[]) => [
+  base[0],
+  { ...base[1], status: "later", owner },
+];
+
+test("誤検知しないことの確認: 途中の PR は、計画で後の PR に割り当てた項目を later で通すが Issue は閉じない", () => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_A]],
+        ["pr-2", [ITEM_B]],
+      ]),
+    ],
+    splitPr: "pr-1",
+    rows: laterB("pr-2"),
+  });
+  expect(r.codes).toEqual([]);
+  expect(r.code).toBe(0);
+  expect(r.json?.closable).toBe(false);
+});
+
+test("誤検知しないことの確認: 最後の PR は、前の PR の記録を根拠にした行を通し、Issue を閉じてよい", () => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_A]],
+        ["pr-2", [ITEM_B]],
+      ]),
+      resultComment(PR_1_URL, [ITEM_A]),
+    ],
+    splitPr: "pr-2",
+    rows: (base) => [
+      { ...base[0], strength: "read", evidence: [{ kind: "pr", ref: PR_1_URL }] },
+      { ...base[1], evidence: [IMPL, TEST] },
+    ],
+    changed: ["src/app.js", "test/app.test.js"],
+  });
+  expect(r.codes).toEqual([]);
+  expect(r.code).toBe(0);
+  expect(r.json?.closable).toBe(true);
+  // 前の PR を根拠にした行には、役割の警告を出さない（実装とテストは前の PR で確かめている）。
+  expect(r.json?.warnings).toEqual([]);
+});
+
+test.each<[string, string]>([
+  ["計画で別の PR に割り当てた項目", "pr-3"],
+  ["この PR 自身", "pr-1"],
+])("later の owner が計画と合わなければ落とす: %s", (_label, owner) => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_A]],
+        ["pr-2", [ITEM_B]],
+        ["pr-3", []],
+      ]),
+    ],
+    splitPr: "pr-1",
+    rows: laterB(owner),
+  });
+  expect(r.code).toBe(1);
+  expect(r.codes).toEqual(["later-not-in-plan"]);
+});
+
+test("計画で今の PR に割り当てた項目は later にできない", () => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_A, ITEM_B]],
+        ["pr-2", []],
+      ]),
+    ],
+    splitPr: "pr-1",
+    rows: laterB("pr-2"),
+  });
+  expect(r.codes).toEqual(["later-not-in-plan"]);
+});
+
+test("計画を変えたら、いちばん新しい計画だけを読む", () => {
+  const comments = [
+    plan([
+      ["pr-1", [ITEM_A]],
+      ["pr-2", [ITEM_B]],
+    ]),
+    plan([
+      ["pr-1", [ITEM_A]],
+      ["pr-3", [ITEM_B]],
+    ]),
+  ];
+  const old = splitRun({ comments, splitPr: "pr-1", rows: laterB("pr-2") });
+  expect(old.codes).toEqual(["later-not-in-plan"]);
+  const latest = splitRun({ comments, splitPr: "pr-1", rows: laterB("pr-3") });
+  expect(latest.code).toBe(0);
+});
+
+test("split_pr があるのに計画のコメントが無ければ落とす", () => {
+  const r = splitRun({ comments: ["検査の対象を広げる"], splitPr: "pr-1", rows: laterB("pr-2") });
+  expect(r.code).toBe(1);
+  expect(r.codes).toEqual(expect.arrayContaining(["split-plan-missing", "owner-not-allowed"]));
+});
+
+test.each<[string, unknown]>([
+  ["承認が無い", { prs: [{ name: "pr-1", items: [ITEM_A] }] }],
+  ["prs が空", { approval: { by: "owner", at: "t" }, prs: [] }],
+  [
+    "PR の名前の重複",
+    {
+      approval: { by: "owner", at: "t" },
+      prs: [
+        { name: "pr-1", items: [ITEM_A] },
+        { name: "pr-1", items: [ITEM_B] },
+      ],
+    },
+  ],
+  [
+    "1 つの項目を 2 つの PR に割り当てた",
+    {
+      approval: { by: "owner", at: "t" },
+      prs: [
+        { name: "pr-1", items: [ITEM_A] },
+        { name: "pr-2", items: [ITEM_A] },
+      ],
+    },
+  ],
+  [
+    "items が文字列の配列でない",
+    { approval: { by: "owner", at: "t" }, prs: [{ name: "pr-1", items: [1] }] },
+  ],
+])("読めない計画は落とす: %s", (_label, doc) => {
+  const r = splitRun({ comments: [planComment(doc)], splitPr: "pr-1", rows: laterB("pr-2") });
+  expect(r.code).toBe(1);
+  expect(r.codes).toContain("split-plan-invalid");
+});
+
+test("json のコードブロックの無い計画のコメントは落とす", () => {
+  const r = splitRun({
+    comments: [`${SPLIT_PLAN_MARKER}\n- pr-1: ${ITEM_A}\n- pr-2: ${ITEM_B}\n`],
+    splitPr: "pr-1",
+    rows: laterB("pr-2"),
+  });
+  expect(r.codes).toContain("split-plan-invalid");
+});
+
+test("split_pr が計画の PR に無いか、空なら落とす", () => {
+  const comments = [
+    plan([
+      ["pr-1", [ITEM_A]],
+      ["pr-2", [ITEM_B]],
+    ]),
+  ];
+  expect(splitRun({ comments, splitPr: "pr-9", rows: laterB("pr-2") }).codes).toContain(
+    "split-pr-not-in-plan",
+  );
+  expect(splitRun({ comments, splitPr: "", rows: laterB("pr-2") }).codes).toContain(
+    "split-pr-invalid",
+  );
+});
+
+test("計画の項目に対応する行が無ければ落とす（計画の文言の書き誤り）", () => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_A]],
+        ["pr-2", [ITEM_B, "存在しない項目"]],
+      ]),
+    ],
+    splitPr: "pr-1",
+    rows: laterB("pr-2"),
+  });
+  expect(r.codes).toEqual(["split-plan-item-not-in-table"]);
+});
+
+test("前の PR を根拠にした行は、その PR の記録が無いか、記録がその項目を満たしたとしていなければ落とす", () => {
+  const rows = (base: Record<string, unknown>[]) => [
+    { ...base[0], strength: "read", evidence: [{ kind: "pr", ref: PR_1_URL }] },
+    base[1],
+  ];
+  const planOnly = plan([
+    ["pr-1", [ITEM_A]],
+    ["pr-2", [ITEM_B]],
+  ]);
+  const missing = splitRun({ comments: [planOnly], splitPr: "pr-2", rows });
+  expect(missing.codes).toEqual(["pr-record-missing"]);
+  const other = splitRun({
+    comments: [planOnly, resultComment(PR_1_URL, [ITEM_B])],
+    splitPr: "pr-2",
+    rows,
+  });
+  expect(other.codes).toEqual(["pr-record-not-met"]);
+  const empty = splitRun({
+    comments: [planOnly],
+    splitPr: "pr-2",
+    rows: (base) => [{ ...base[0], evidence: [{ kind: "pr", ref: "" }] }, base[1]],
+  });
+  expect(empty.codes).toContain("evidence-invalid");
+});
+
+test("split_pr の無い表では、計画があっても later を通さない", () => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_A]],
+        ["pr-2", [ITEM_B]],
+      ]),
+    ],
+    rows: laterB("pr-2"),
+  });
+  expect(r.codes).toEqual(["owner-not-allowed"]);
+});
+
+test("計画のコメントは、コメントからの行の引用を探す先に入れない", () => {
+  const r = splitRun({
+    comments: [plan([["pr-1", [ITEM_A, "計画だけにある文言"]]])],
+    rows: (base) => [
+      ...base,
+      {
+        criterion: "計画だけにある文言",
+        source: "comment",
+        quote: "計画だけにある文言",
+        status: "unmet",
+      },
+    ],
+  });
+  expect(r.codes).toEqual(expect.arrayContaining(["quote-not-found"]));
+});
+
+test("表を書いた後に計画を変えたら、古い表として落とす", () => {
+  const issueData = issue({ comments: [plan([["pr-1", [ITEM_A, ITEM_B]]])] });
+  const stale = table({
+    issueData: issue({
+      comments: [
+        plan([
+          ["pr-1", [ITEM_A]],
+          ["pr-2", [ITEM_B]],
+        ]),
+      ],
+    }),
+    items: table().items.slice(0, 2),
+  });
+  const r = run({ issueData, tableData: { ...stale, split_pr: "pr-1" } });
+  expect(r.codes).toContain("stale-issue");
+});
+
+test("前の PR の根拠にこの PR の根拠を足した行は、足した根拠の役割を確かめる", () => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_A]],
+        ["pr-2", [ITEM_B]],
+      ]),
+      resultComment(PR_1_URL, [ITEM_A]),
+    ],
+    splitPr: "pr-2",
+    rows: (base) => [
+      { ...base[0], strength: "read", evidence: [{ kind: "pr", ref: PR_1_URL }, IMPL] },
+      { ...base[1], evidence: [IMPL, TEST] },
+    ],
+    changed: ["src/app.js", "test/app.test.js"],
+  });
+  expect(r.codes).toEqual(["test-missing"]);
+});
+
+test("later の owner は、計画の並びでこの PR より前の PR にできない", () => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_B]],
+        ["pr-2", [ITEM_A]],
+      ]),
+    ],
+    splitPr: "pr-2",
+    rows: laterB("pr-1"),
+  });
+  expect(r.codes).toEqual(["later-not-in-plan"]);
+});
+
+test("split_pr の無い表では、前の PR の根拠を使えない", () => {
+  const r = splitRun({
+    comments: [resultComment(PR_1_URL, [ITEM_A])],
+    rows: (base) => [
+      { ...base[0], strength: "read", evidence: [{ kind: "pr", ref: PR_1_URL }] },
+      base[1],
+    ],
+  });
+  expect(r.codes).toEqual(["pr-evidence-without-split"]);
+});
+
+test("この PR 自身の記録を前の PR の根拠にできない", () => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_A]],
+        ["pr-2", [ITEM_B]],
+      ]),
+      resultComment(PR_1_URL, [ITEM_A], "pr-2"),
+    ],
+    splitPr: "pr-2",
+    rows: (base) => [
+      { ...base[0], strength: "read", evidence: [{ kind: "pr", ref: PR_1_URL }] },
+      { ...base[1], evidence: [IMPL, TEST] },
+    ],
+    changed: ["src/app.js", "test/app.test.js"],
+  });
+  expect(r.codes).toEqual(["pr-record-not-earlier"]);
+});
+
+test("結果のコメントの記録は、先に別の json のコードブロックがあっても読み、同じ PR は最後の記録を使う", () => {
+  const rows = (base: Record<string, unknown>[]) => [
+    { ...base[0], strength: "read", evidence: [{ kind: "pr", ref: PR_1_URL }] },
+    { ...base[1], evidence: [IMPL, TEST] },
+  ];
+  const planAB = plan([
+    ["pr-1", [ITEM_A]],
+    ["pr-2", [ITEM_B]],
+  ]);
+  const withOutput = resultComment(PR_1_URL, [ITEM_A]).replace(
+    "\n\n```json",
+    '\n\n```json\n{"output": 1}\n```\n\n```json',
+  );
+  const ok = splitRun({
+    comments: [planAB, withOutput],
+    splitPr: "pr-2",
+    rows,
+    changed: ["src/app.js", "test/app.test.js"],
+  });
+  expect(ok.codes).toEqual([]);
+  const redone = splitRun({
+    comments: [planAB, resultComment(PR_1_URL, [ITEM_A]), resultComment(PR_1_URL, [])],
+    splitPr: "pr-2",
+    rows,
+    changed: ["src/app.js", "test/app.test.js"],
+  });
+  expect(redone.codes).toEqual(["pr-record-not-met"]);
 });

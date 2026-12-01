@@ -34,11 +34,11 @@ import { isArray } from "./lib/is-array.mjs";
  * ツールのバージョン（原本）。判定の規則や出力の形を変えたら上げる。
  * @type {string}
  */
-export const VERSION = "2";
+export const VERSION = "3";
 
 /**
  * 行の状態の語彙（原本）。met / waived / deferred / later だけが完了の側である。
- * later は同じ流れの後工程が満たす条件（例: parity-replace の完了時点での parity-diff の収束）で、Issue は閉じない。
+ * later は同じ流れの後工程が満たす条件（例: parity-replace の完了時点での parity-diff の収束、分割の計画で後の PR に割り当てた項目）で、Issue は閉じない。
  */
 export const STATUSES = /** @type {const} */ ([
   "met",
@@ -77,6 +77,13 @@ export const ROLES = ["implementation", "test"];
  * （外さないと、結果を投稿しただけで表が古くなる）。
  */
 export const RESULT_MARKER = "<!-- issue-start:acceptance -->";
+
+/**
+ * 1 つの Issue を複数の PR に分けるときの計画のコメントに付ける目印。
+ * 計画は、項目ごとに満たす PR の名前を決める。表の split_pr がこの計画の PR の名前を指すとき、
+ * 計画で後の PR に割り当てた項目だけを later で通す。計画を変えるときはコメントを足し、最新のものだけを読む。
+ */
+export const SPLIT_PLAN_MARKER = "<!-- issue-start:split-plan -->";
 
 /**
  * 空でない文字列か。
@@ -260,23 +267,139 @@ function bodyForFingerprint(body) {
 }
 
 /**
- * Issue のコメントの本文を列挙する（結果を投稿したコメントは除く）。
- * @param {unknown} comments
- * @returns {string[] | null} 型が崩れていれば null
+ * Issue のコメントを、目印で分ける。
+ * conditions は指紋の材料（結果を投稿したコメントを除く）、prose は引用を探すコメント（計画のコメントも除く）、
+ * plans は分割の計画、results は結果を投稿したコメントである。どれも Issue の順に並ぶ。
+ * @typedef {{ conditions: string[], prose: string[], plans: string[], results: string[] }} IssueComments
  */
-function commentBodies(comments) {
-  if (comments === undefined) return [];
+
+/**
+ * Issue のコメントの本文を、目印で分ける。
+ * @param {unknown} comments
+ * @returns {IssueComments | null} 型が崩れていれば null
+ */
+function classifyComments(comments) {
+  /** @type {IssueComments} */
+  const out = { conditions: [], prose: [], plans: [], results: [] };
+  if (comments === undefined) return out;
   if (!isArray(comments)) return null;
-  /** @type {string[]} */
-  const bodies = [];
   for (const c of comments) {
     if (!isObject(c) || typeof c.body !== "string") return null;
     // 目印は本文の先頭だけで見る。目印に言及しただけのコメント（議論・引用）まで外すと、
     // そこに書かれた条件の改訂が指紋にも引用の照合にも入らなくなる。
-    if (c.body.trimStart().startsWith(RESULT_MARKER)) continue;
-    bodies.push(c.body);
+    const head = c.body.trimStart();
+    if (head.startsWith(RESULT_MARKER)) {
+      out.results.push(c.body);
+      continue;
+    }
+    // 計画は指紋に入れる（計画を変えたら表を作り直す）。項目の文言を並べるので、引用を探す先には入れない。
+    out.conditions.push(c.body);
+    if (head.startsWith(SPLIT_PLAN_MARKER)) out.plans.push(c.body);
+    else out.prose.push(c.body);
   }
-  return bodies;
+  return out;
+}
+
+/**
+ * コメントの中の json のコードブロックのうち、accept を満たす最初のオブジェクトを読む。
+ * 結果のコメントは、表の根拠（コマンドの出力など）にも json のコードブロックを持ちうるので、最初のブロックだけを読まない。
+ * @param {string} body
+ * @param {(doc: Record<string, unknown>) => boolean} accept
+ * @returns {Record<string, unknown> | undefined} 当たるブロックが無ければ undefined
+ */
+function jsonBlockOf(body, accept) {
+  const text = body.replace(/\r\n?/g, "\n");
+  for (const m of text.matchAll(/^```json[ \t]*\n([\s\S]*?)\n```[ \t]*$/gm)) {
+    /** @type {unknown} */
+    let doc;
+    try {
+      doc = JSON.parse(m[1]);
+    } catch {
+      continue;
+    }
+    if (isObject(doc) && accept(doc)) return doc;
+  }
+  return undefined;
+}
+
+/**
+ * 分割の計画。names は計画の PR の名前、owners は項目（空白を畳んだ文言）ごとの PR の名前。
+ * @typedef {{ names: Set<string>, owners: Map<string, string> }} SplitPlan
+ */
+
+/**
+ * 計画の PR 1 件を読み、項目を owners に足す。
+ * @param {unknown} pr
+ * @param {SplitPlan} plan
+ * @returns {string | null} 誤りの文。無ければ null
+ */
+function addPlanPr(pr, plan) {
+  if (!isObject(pr) || !nonEmptyString(pr.name)) return "prs の要素に name が無い";
+  if (plan.names.has(pr.name)) return `PR の名前が重複している: ${pr.name}`;
+  plan.names.add(pr.name);
+  if (!isArray(pr.items) || !pr.items.every(nonEmptyString)) {
+    return `${pr.name} の items が空でない文字列の配列でない`;
+  }
+  for (const item of pr.items) {
+    const key = normalizeText(item);
+    // 1 つの項目を 2 つの PR に割り当てると、どちらで満たすかが決まらない。
+    if (plan.owners.has(key)) return `項目が 2 つの PR に割り当てられている: ${key}`;
+    plan.owners.set(key, pr.name);
+  }
+  return null;
+}
+
+/**
+ * 分割の計画のコメントを読む。
+ * @param {string} body
+ * @returns {{ error: string } | { error: null, plan: SplitPlan }}
+ */
+export function readSplitPlan(body) {
+  const doc = jsonBlockOf(body, (d) => d.prs !== undefined);
+  if (doc === undefined)
+    return {
+      error: "計画のコメントに、prs を持つ JSON のオブジェクトを書いた json のコードブロックが無い",
+    };
+  const approval = doc.approval;
+  // 分けると決めるのは利用者である。実装役が独断で後の PR へ回せないよう、承認の記録を求める。
+  if (!isObject(approval) || !nonEmptyString(approval.by) || !nonEmptyString(approval.at)) {
+    return { error: "計画に利用者の承認（approval.by / at）が無い" };
+  }
+  if (!isArray(doc.prs) || doc.prs.length === 0)
+    return { error: "計画の prs が空でない配列でない" };
+  /** @type {SplitPlan} */
+  const plan = { names: new Set(), owners: new Map() };
+  for (const pr of doc.prs) {
+    const error = addPlanPr(pr, plan);
+    if (error !== null) return { error };
+  }
+  return { error: null, plan };
+}
+
+/**
+ * 分割した PR の記録。splitPr は記録の split_pr（計画での名前）、met は満たした項目（空白を畳んだ文言）。
+ * @typedef {{ splitPr: string | null, met: Set<string> }} PrRecord
+ */
+
+/**
+ * 結果を投稿したコメントのうち、分割した PR の記録（json のコードブロックの split_pr・pr・met）を、PR の URL ごとに集める。
+ * 同じ PR の記録が複数あれば、最後のもの（突き合わせをやり直した結果）だけを使う。
+ * 記録の無い結果のコメント（分けない Issue の結果）は読まない。
+ * @param {string[]} results
+ * @returns {Map<string, PrRecord>}
+ */
+function prRecordsOf(results) {
+  /** @type {Map<string, PrRecord>} */
+  const records = new Map();
+  for (const body of results) {
+    const doc = jsonBlockOf(body, (d) => nonEmptyString(d.pr) && isArray(d.met));
+    if (doc === undefined || !nonEmptyString(doc.pr) || !isArray(doc.met)) continue;
+    records.set(doc.pr, {
+      splitPr: nonEmptyString(doc.split_pr) ? doc.split_pr : null,
+      met: new Set(doc.met.filter(nonEmptyString).map(normalizeText)),
+    });
+  }
+  return records;
 }
 
 /**
@@ -299,7 +422,7 @@ export function fingerprintOf(body, comments, title = "") {
  * 根拠 1 件を検査する。
  * @param {unknown} evidence
  * @param {(ref: string) => string | null} checkFile ファイル:行 の実在を確かめ、問題があれば理由を返す
- * @returns {{ kind: "command" | "file" | null, problem: string | null }}
+ * @returns {{ kind: "command" | "file" | "pr" | null, problem: string | null }}
  */
 function checkEvidence(evidence, checkFile) {
   if (!isObject(evidence)) return { kind: null, problem: "根拠がオブジェクトでない" };
@@ -318,6 +441,11 @@ function checkEvidence(evidence, checkFile) {
   if (evidence.kind === "file") {
     if (!nonEmptyString(evidence.ref)) return { kind: "file", problem: "ref が空" };
     return { kind: "file", problem: checkFile(evidence.ref) };
+  }
+  if (evidence.kind === "pr") {
+    // 同じ Issue の前の PR が満たした項目。前の PR の記録との照合は checkPrEvidence が行う。
+    if (!nonEmptyString(evidence.ref)) return { kind: "pr", problem: "ref が空" };
+    return { kind: "pr", problem: null };
   }
   return { kind: null, problem: `kind が語彙外: ${String(evidence.kind)}` };
 }
@@ -369,7 +497,7 @@ export function fileChecker(root, readText) {
  *   body: string,
  *   bodyHTML: string,
  *   title: string,
- *   comments: string[],
+ *   comments: IssueComments,
  * }} IssueParts
  */
 
@@ -387,6 +515,8 @@ export function fileChecker(root, readText) {
  *   decisionIds: Set<string> | null,
  *   allowLater: Set<string>,
  *   inDiff: ((path: string) => boolean) | null,
+ *   split: { current: string, plan: SplitPlan } | null,
+ *   prRecords: Map<string, PrRecord>,
  * }} RowContext
  */
 
@@ -411,7 +541,7 @@ function readIssue(issue, issueHtml) {
     // 別の時点で取った本文と HTML を突き合わせると、項目の列挙が本文と食い違う。
     return { error: "Issue の本文と HTML を取った後に本文が変わった（両方を再取得する）" };
   }
-  const comments = commentBodies(issue.comments);
+  const comments = classifyComments(issue.comments);
   if (comments === null) return { error: "Issue の comments の型が正しくない" };
   return {
     error: null,
@@ -541,6 +671,28 @@ function checkRowSource(raw, row, ctx) {
 }
 
 /**
+ * met の行の根拠を 1 件ずつ確かめ、形の正しい根拠と、根拠の種類を返す。
+ * @param {{ raw: Record<string, unknown>, evidence: unknown[], row: number }} input
+ * @param {RowContext} ctx
+ * @returns {{ valid: Record<string, unknown>[], hasCommand: boolean, hasPr: boolean }}
+ */
+function scanEvidence({ raw, evidence, row }, ctx) {
+  /** @type {Record<string, unknown>[]} */
+  const valid = [];
+  const kinds = new Set();
+  for (const e of evidence) {
+    const { kind, problem } = checkEvidence(e, ctx.checkFile);
+    if (problem !== null) ctx.add("evidence-invalid", row, problem);
+    else if (isObject(e)) {
+      valid.push(e);
+      kinds.add(kind);
+      if (kind === "pr") checkPrEvidence({ ref: e.ref, criterion: raw.criterion, row }, ctx);
+    }
+  }
+  return { valid, hasCommand: kinds.has("command"), hasPr: kinds.has("pr") };
+}
+
+/**
  * met の行の根拠と強さを確かめる。
  * @param {Record<string, unknown>} raw
  * @param {number} row
@@ -550,25 +702,56 @@ function checkMet(raw, row, ctx) {
   const evidence = isArray(raw.evidence) ? raw.evidence : [];
   // 根拠の無い met は「満たしたつもり」と区別できない。
   if (evidence.length === 0) ctx.add("evidence-missing", row, "met なのに根拠（evidence）が無い");
-  let hasCommand = false;
-  /** @type {Record<string, unknown>[]} */
-  const valid = [];
-  for (const e of evidence) {
-    const { kind, problem } = checkEvidence(e, ctx.checkFile);
-    if (problem !== null) ctx.add("evidence-invalid", row, problem);
-    else if (isObject(e)) {
-      valid.push(e);
-      if (kind === "command") hasCommand = true;
-    }
-  }
+  const { valid, hasCommand, hasPr } = scanEvidence({ raw, evidence, row }, ctx);
   // 役割を書いたかは、形の誤った根拠も含めて判定する（誤った根拠だけが役割を持つ行を、役割の無い行と取り違えない）。
-  const roleWritten = evidence.some((e) => isObject(e) && e.role !== undefined);
-  if (evidence.length > 0) checkRoles({ raw, evidence: valid, roleWritten, row }, ctx);
+  // 前の PR の根拠は役割を確かめないので、その根拠に書いた役割は数えない。
+  const roleWritten = evidence.some((e) => isObject(e) && e.kind !== "pr" && e.role !== undefined);
+  // 前の PR だけを根拠にした行は、実装とテストの根拠を前の PR の突き合わせで確かめている（テストはその PR の差分にある）。
+  // この PR の根拠も足した行は、足した根拠の役割を確かめる。
+  const own = valid.filter((e) => e.kind !== "pr");
+  if (evidence.length > 0 && !(hasPr && own.length === 0)) {
+    checkRoles({ raw, evidence: own, roleWritten, row }, ctx);
+  }
   if (typeof raw.strength !== "string" || !STRENGTHS.includes(raw.strength)) {
     ctx.add("strength-invalid", row, `strength が語彙外: ${String(raw.strength)}`);
-  } else if (raw.strength === "measured" && !hasCommand) {
+  } else if (raw.strength === "measured" && !hasCommand && !hasPr) {
     // 実測と名乗るなら結果の記録があるコマンドを 1 件は要る（ファイルを読んだだけでは実測にならない）。
+    // 前の PR が満たした行の実測は、前の PR の突き合わせが確かめている。
     ctx.add("strength-unsupported", row, "strength: measured なのにコマンドの根拠が無い");
+  }
+}
+
+/**
+ * 前の PR を根拠にした行が、その PR の記録（Issue に投稿した結果のコメント）で満たしたとされているかを確かめる。
+ * @param {{ ref: unknown, criterion: unknown, row: number }} input ref は前の PR の URL
+ * @param {RowContext} ctx
+ */
+function checkPrEvidence({ ref, criterion, row }, ctx) {
+  // 前の PR は、分割の計画のある表でだけ根拠にできる。分けない表で使うと、役割とテストの差分の検査を外せてしまう。
+  if (ctx.split === null) {
+    ctx.add(
+      "pr-evidence-without-split",
+      row,
+      `前の PR の根拠（kind: pr）は、split_pr を書いた分割の表でだけ使える: ${String(ref)}`,
+    );
+    return;
+  }
+  const record = ctx.prRecords.get(String(ref));
+  if (record === undefined) {
+    ctx.add("pr-record-missing", row, `前の PR の突き合わせの記録が Issue に無い: ${String(ref)}`);
+  } else if (!isEarlierPr(ctx.split, record.splitPr)) {
+    // この PR 自身の記録（突き合わせをやり直す前の結果）を根拠にすると、この PR の差分にテストが無くても通る。
+    ctx.add(
+      "pr-record-not-earlier",
+      row,
+      `記録の split_pr（${record.splitPr ?? "無い"}）が、計画でこの PR（${ctx.split.current}）より前の PR でない: ${String(ref)}`,
+    );
+  } else if (!nonEmptyString(criterion) || !record.met.has(normalizeText(criterion))) {
+    ctx.add(
+      "pr-record-not-met",
+      row,
+      `前の PR の記録が、この項目を満たしたとしていない: ${String(ref)}`,
+    );
   }
 }
 
@@ -671,15 +854,52 @@ function checkPendingDecision(raw, row, ctx) {
  */
 function checkLater(raw, row, ctx) {
   // 後工程が満たす条件は、どの工程が満たすかを書かなければ誰も満たさない。
-  if (!nonEmptyString(raw.owner))
+  if (!nonEmptyString(raw.owner)) {
     ctx.add("owner-missing", row, "later には満たす後工程（owner）が要る");
+    return;
+  }
   // どの後工程へ回してよいかは呼び出し元が決める（--allow-later）。実装役が「後で」と書いて外せないようにする。
-  else if (!ctx.allowLater.has(raw.owner))
-    ctx.add(
-      "owner-not-allowed",
-      row,
-      `later の owner が呼び出し元の許した後工程に無い: ${raw.owner}`,
-    );
+  if (ctx.allowLater.has(raw.owner)) return;
+  // 分割した PR では、利用者が承認した計画が、どの項目をどの後の PR へ回すかを決める。
+  if (ctx.split !== null) {
+    checkLaterInPlan({ owner: raw.owner, criterion: raw.criterion, row }, ctx.split, ctx.add);
+    return;
+  }
+  ctx.add(
+    "owner-not-allowed",
+    row,
+    `later の owner が呼び出し元の許した後工程に無い: ${raw.owner}`,
+  );
+}
+
+/**
+ * 計画の PR の並び（prs の順）で、name が current より前の PR か。計画に無い名前は前の PR として扱わない。
+ * @param {{ current: string, plan: SplitPlan }} split
+ * @param {string | null} name
+ * @returns {boolean}
+ */
+function isEarlierPr(split, name) {
+  if (name === null || !split.plan.names.has(name)) return false;
+  const order = [...split.plan.names];
+  return order.indexOf(name) < order.indexOf(split.current);
+}
+
+/**
+ * 分割した PR の later の行が、計画でその owner（後の PR）に割り当てた項目かを確かめる。
+ * @param {{ owner: string, criterion: unknown, row: number }} input
+ * @param {{ current: string, plan: SplitPlan }} split
+ * @param {AddFinding} add
+ */
+function checkLaterInPlan({ owner, criterion, row }, split, add) {
+  const assigned = nonEmptyString(criterion)
+    ? split.plan.owners.get(normalizeText(criterion))
+    : undefined;
+  if (assigned === owner && isEarlierPr({ ...split, current: owner }, split.current)) return;
+  add(
+    "later-not-in-plan",
+    row,
+    `計画でこの項目を割り当てた PR は ${assigned ?? "無い"}（この PR は ${split.current}）。later の owner は、計画でこの項目を割り当てた後の PR にする: ${owner}`,
+  );
 }
 
 /**
@@ -760,6 +980,62 @@ function addMissingChecklistItems(remaining, add) {
 }
 
 /**
+ * 表の split_pr（この PR の、計画での名前）と、最新の計画を読む。
+ * @param {unknown} splitPr
+ * @param {string[]} plans 計画のコメント（Issue の順）
+ * @param {AddFinding} add
+ * @returns {{ current: string, plan: SplitPlan } | null} 分けない表か、計画を読めなければ null
+ */
+function readSplit(splitPr, plans, add) {
+  if (splitPr === undefined) return null;
+  if (!nonEmptyString(splitPr)) {
+    add("split-pr-invalid", null, "split_pr が空でない文字列でない");
+    return null;
+  }
+  const latest = plans.at(-1);
+  if (latest === undefined) {
+    add(
+      "split-plan-missing",
+      null,
+      `split_pr があるのに、Issue に分割の計画のコメント（${SPLIT_PLAN_MARKER}）が無い`,
+    );
+    return null;
+  }
+  // 計画を変えるときはコメントを足すので、最新のものだけが今の計画である。
+  const parsed = readSplitPlan(latest);
+  if (parsed.error !== null) {
+    add("split-plan-invalid", null, `最新の分割の計画を読めない: ${parsed.error}`);
+    return null;
+  }
+  if (!parsed.plan.names.has(splitPr)) {
+    add("split-pr-not-in-plan", null, `split_pr が最新の計画の PR に無い: ${splitPr}`);
+    return null;
+  }
+  return { current: splitPr, plan: parsed.plan };
+}
+
+/**
+ * 計画が割り当てた項目のうち、表の行に無いものを finding にする（計画の文言の書き誤りで、項目が誰にも割り当てられないのを防ぐ）。
+ * @param {SplitPlan} plan
+ * @param {unknown[]} items
+ * @param {AddFinding} add
+ */
+function addPlanItemsNotInTable(plan, items, add) {
+  const criteria = new Set(
+    items
+      .filter(isObject)
+      .map((i) => i.criterion)
+      .filter(nonEmptyString)
+      .map(normalizeText),
+  );
+  for (const item of plan.owners.keys()) {
+    if (!criteria.has(item)) {
+      add("split-plan-item-not-in-table", null, `計画の項目に対応する行が無い: ${item}`);
+    }
+  }
+}
+
+/**
  * 件数の初期値。行の数と、本文の項目の数と、状態ごとの行の数を持つ（キーの順は出力の順）。
  * @param {number} itemCount
  * @returns {Record<string, number>}
@@ -783,6 +1059,20 @@ function collector() {
     add: (code, row, message) => {
       list.push({ code, row, message });
     },
+  };
+}
+
+/**
+ * 行の検査が Issue から読む値（引用を探す先と、前の PR の記録）。
+ * @param {IssueParts} issue
+ * @returns {Pick<RowContext, "title" | "normalizedBody" | "normalizedComments" | "prRecords">}
+ */
+function issueTexts(issue) {
+  return {
+    title: issue.title,
+    normalizedBody: normalizeText(issue.body),
+    normalizedComments: issue.comments.prose.map(normalizeText),
+    prRecords: prRecordsOf(issue.comments.results),
   };
 }
 
@@ -819,8 +1109,9 @@ export function checkAcceptance(input) {
   const { list: findings, add } = collector();
   const { list: warnings, add: warn } = collector();
 
-  const expected = fingerprintOf(issue.body, issue.comments, issue.title);
+  const expected = fingerprintOf(issue.body, issue.comments.conditions, issue.title);
   checkTableHeader({ table, expected, head: input.head ?? null }, add);
+  const split = readSplit(table.split_pr, issue.comments.plans, add);
 
   const counts = emptyCounts(items.length);
   // 0 件を「条件が無い」として扱わない。表を書き忘れた状態と同じ出力になる。
@@ -833,16 +1124,16 @@ export function checkAcceptance(input) {
     add,
     warn,
     remaining,
-    title: issue.title,
-    normalizedBody: normalizeText(issue.body),
-    normalizedComments: issue.comments.map(normalizeText),
+    ...issueTexts(issue),
     counts,
     checkFile: input.checkFile,
     decisionIds: input.decisionIds ?? null,
     allowLater: input.allowLater ?? new Set(),
     inDiff: input.inDiff ?? null,
+    split,
   });
   addMissingChecklistItems(remaining, add);
+  if (split !== null) addPlanItemsNotInTable(split.plan, items, add);
 
   return {
     structural: false,
