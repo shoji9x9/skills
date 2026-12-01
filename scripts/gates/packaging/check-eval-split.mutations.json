@@ -1,0 +1,40 @@
+{
+  "$comment": [
+    "check-eval-split.test.ts の検出能力を示す変異の一覧。",
+    "散文コメントで持つと腐るため、データとして持ち scripts/mutation/check-mutation-proof.ts が再実行する。"
+  ],
+  "test_file": "scripts/gates/packaging/check-eval-split.test.ts",
+  "mutations": [
+    {
+      "id": "dependabot-branch-not-skipped",
+      "why": "Dependabot のブランチでも判定に使うケースを求め、雛形を同期する commit を pre-commit が止める",
+      "file": "scripts/gates/packaging/check-eval-split.ts",
+      "find": "if (onDependabotBranch(root)) {",
+      "replace": "if (false) {",
+      "occurrences": 1,
+      "expect_failing": ["Dependabot のブランチ dependabot/ で始まるブランチは確かめずに通す"]
+    },
+    {
+      "id": "dependabot-anywhere-in-name",
+      "why": "名前の途中に dependabot を含むだけの人のブランチも外し、判定に使うケースを求めない",
+      "file": "scripts/gates/packaging/check-eval-split.ts",
+      "find": "return branch.startsWith(DEPENDABOT_BRANCH_PREFIX);",
+      "replace": "return branch.includes(\"dependabot\");",
+      "occurrences": 1,
+      "expect_failing": [
+        "Dependabot のブランチ 名前の途中に dependabot を含むだけのブランチは止める"
+      ]
+    },
+    {
+      "id": "detached-head-treated-as-dependabot",
+      "why": "ブランチの名前が空の detached HEAD を Dependabot のブランチとして外す",
+      "file": "scripts/gates/packaging/check-eval-split.ts",
+      "find": "return branch.startsWith(DEPENDABOT_BRANCH_PREFIX);",
+      "replace": "return (branch || DEPENDABOT_BRANCH_PREFIX).startsWith(DEPENDABOT_BRANCH_PREFIX);",
+      "occurrences": 1,
+      "expect_failing": [
+        "Dependabot のブランチ detached HEAD（CI の checkout）は Dependabot のブランチとして扱わず、止める"
+      ]
+    }
+  ]
+}

@@ -11,9 +11,11 @@
 // | スキルのディレクトリ | ある / 消した / index から外して作業ツリーに残す                                         |
 // | identical-copies   | 正しい / 読めない / stage していない変更がある（形の検査は check-identical-copies.ts の parseGroups が持つ）          |
 // | 引数               | ファイル / 無い / --changed-since <ref> / --changed-since=<ref> / ref が無い / ファイルと併用 / 差分を取れない |
+// | 今のブランチ       | dependabot/ で始まる / feature/ / 名前の途中に dependabot を含む / detached HEAD             |
 import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "vitest";
 import { makeTempDir } from "../../lib/testing/test-tmpdir.ts";
+import { gitAt } from "../../lib/testing/git-at.ts";
 import { CHILD_TIMEOUT_MS } from "../../lib/testing/child-timeout.ts";
 import { gitInit, REPO_ROOT, write } from "../../lib/testing/repo-file.ts";
 import { main, skillsToCheck, splitViolation, wholeFileCopies } from "./check-eval-split.ts";
@@ -140,6 +142,32 @@ describe("evals.json に判定に使うケースがあるか", () => {
     const root = makeRoot({ a: improveOnly });
     git(root, "rm", "-rq", "--cached", "skills/a");
     expect(main(["skills/a/SKILL.md"], root)).toBe(0);
+  });
+});
+
+describe("Dependabot のブランチ", () => {
+  test.each([
+    ["dependabot/ で始まるブランチは確かめずに通す", "dependabot/github_actions/actions-abc", 0],
+    ["feature/ のブランチは、これまでどおり止める", "feature/1-x", 1],
+    ["名前の途中に dependabot を含むだけのブランチは止める", "feature/dependabot-x", 1],
+  ])("%s", (_label, branch, expected) => {
+    const root = makeRoot({ a: improveOnly });
+    git(root, "symbolic-ref", "HEAD", `refs/heads/${branch}`);
+    expect(main(["skills/a/SKILL.md"], root)).toBe(expected);
+  });
+
+  test("Dependabot のブランチでも、引数が無ければ exit 2 にする", () => {
+    const root = makeRoot({ a: improveOnly });
+    git(root, "symbolic-ref", "HEAD", "refs/heads/dependabot/npm_and_yarn/x");
+    expect(main([], root)).toBe(2);
+  });
+
+  test("detached HEAD（CI の checkout）は Dependabot のブランチとして扱わず、止める", () => {
+    const root = makeRoot({ a: improveOnly });
+    const commit = gitAt(root, new Date());
+    commit(["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "base"]);
+    commit(["switch", "-q", "--detach"]);
+    expect(main(["skills/a/SKILL.md"], root)).toBe(1);
   });
 });
 

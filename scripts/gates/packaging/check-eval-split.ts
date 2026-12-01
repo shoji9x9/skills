@@ -11,7 +11,9 @@
 //   - ファイル全体を同じに保つ共通のコピー（scripts/gates/packaging/copies/identical-copies.json の region の無い組）。
 //     1 つを直すと、組のすべてのスキルが変わる。それを理由に複数のスキルを一度に分けさせない。
 //   - 同梱した設定の読み取り（scripts/skill-config/）と外部のコード（scripts/vendor/）。どちらも全スキルか複数のスキルの共通のコピーである。
-//   - Dependabot の PR。CI のステップの条件で外す（.github/workflows/ci.yml）。依存の更新はスキルを直す変更ではない。
+//   - Dependabot の PR。依存の更新はスキルを直す変更ではない。CI はステップの条件（PR の作成者）で外す（.github/workflows/ci.yml）。
+//     pre-commit は PR の作成者を知らないので、このスクリプトが今のブランチの名前（dependabot/ で始まる）で外す。
+//     Dependabot が上げた Action の参照を配布用の雛形に反映する commit を、人が Dependabot のブランチに足すためである。
 //
 // pre-commit は変えたファイルを `check-eval-split.ts <path>...` で渡す。
 // CI は `check-eval-split.ts --changed-since <ref>` で、<ref>...HEAD の差分を渡す。
@@ -95,6 +97,20 @@ export function splitViolation(
   );
 }
 
+/** Dependabot が作るブランチの名前の接頭辞。 */
+const DEPENDABOT_BRANCH_PREFIX = "dependabot/";
+
+/**
+ * 今のブランチが Dependabot のブランチかを返す。detached HEAD（CI の checkout など）は名前が空なので、Dependabot のブランチとして扱わない。
+ * ブランチの名前を取れないときは、外してよいかを決められないので例外にする（main が exit 2 にする）。
+ */
+function onDependabotBranch(root: string): boolean {
+  const branch = runGit(root, ["branch", "--show-current"], {
+    what: "今のブランチの名前を取れない",
+  }).trim();
+  return branch.startsWith(DEPENDABOT_BRANCH_PREFIX);
+}
+
 /** 引数から変えたファイルの一覧を決める。`--changed-since <ref>` は `<ref>...HEAD` の差分を取る。 */
 function changedPaths(root: string, argv: readonly string[]): string[] {
   const { ref, rest } = splitChangedSince(argv.filter((a) => a !== "--"));
@@ -132,8 +148,16 @@ export function main(argv: readonly string[], root = process.cwd()): number {
   let names: string[];
   let violations: string[];
   try {
+    // 引数の誤りは、Dependabot のブランチでも exit 2 にするため、ブランチより先に確かめる。
+    const paths = changedPaths(root, argv);
+    if (onDependabotBranch(root)) {
+      console.log(
+        "eval-split: Dependabot のブランチなので確かめない（CI も Dependabot の PR を外す）",
+      );
+      return 0;
+    }
     const copies = wholeFileCopies(stagedGroups(root));
-    names = skillsToCheck(changedPaths(root, argv), copies);
+    names = skillsToCheck(paths, copies);
     // パスを渡さない ls-files は index のすべてを返すので、変えたスキルが 0 件なら呼ばない。
     const blobs =
       names.length > 0 ? indexBlobs(root, indexPaths(names)) : new Map<string, string>();

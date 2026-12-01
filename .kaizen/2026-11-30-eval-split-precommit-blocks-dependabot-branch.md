@@ -3,8 +3,8 @@ date: 2026-11-30
 type: hook
 priority: high
 confidence: high
-status: pending
-applied-to: []
+status: applied
+applied-to: [scripts/gates/packaging/check-eval-split.ts, docs/skill-development.md]
 session: claude-code
 ---
 
