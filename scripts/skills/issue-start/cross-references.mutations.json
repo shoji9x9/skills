@@ -1,0 +1,27 @@
+{
+  "$comment": [
+    "cross-references.test.ts の検出能力を示す変異の一覧。",
+    "散文コメントで持つと腐るため、データとして持ち scripts/mutation/check-mutation-proof.ts が再実行する。"
+  ],
+  "test_file": "scripts/skills/issue-start/cross-references.test.ts",
+  "mutations": [
+    {
+      "id": "timeline-failure-as-none",
+      "why": "timeline の取得の失敗を参照元なしとして扱う（割り当てた側の Issue を見ないまま範囲を決める）",
+      "file": "skills/issue-start/scripts/cross-references.sh",
+      "find": "\techo \"判定不能: ${repo}#${number} の timeline を取得できない\" >&2\n\texit 1\n",
+      "replace": "\trefs=''\n",
+      "occurrences": 1,
+      "expect_failing": ["timeline の取得に失敗したら、参照元なしとして扱わず exit 1"]
+    },
+    {
+      "id": "url-form-not-matched",
+      "why": "issues/<番号>・pull/<番号> の URL の形で番号に触れた行を選ばない（URL で割り当てた行を見落とす）",
+      "file": "skills/issue-start/scripts/cross-references.sh",
+      "find": "|/(issues|pull)/${number}([^0-9]|\\$)\"",
+      "replace": "\"",
+      "occurrences": 1,
+      "expect_failing": ["本文とコメントから番号を含む行だけを出し、前後に英数字が続く形は選ばない"]
+    }
+  ]
+}

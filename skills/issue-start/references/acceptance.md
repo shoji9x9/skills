@@ -20,11 +20,11 @@ Issue にだけ書かれた条件（「状態を URL で持つ」「失敗した
    コードフェンスや HTML コメントの中の `- [ ]` は数えない。`gh issue view --json` は `bodyHTML` を返さないので、GraphQL で取得する
 
    ```bash
-   gh issue view <番号> --repo <owner>/<repo> --json number,url,title,body,comments > <作業ディレクトリ>/issue.json
-   gh api graphql -f owner=<owner> -f name=<repo> -F number=<番号> \
-     -f query='query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { body bodyHTML } } }' \
-     --jq '.data.repository.issue' > <作業ディレクトリ>/issue-html.json
+   bash <issue-start>/scripts/fetch-issue.sh '<owner>/<repo>' '<番号>' <作業ディレクトリ>
    ```
+
+   同梱の `scripts/fetch-issue.sh` は、`gh issue view --json number,url,title,body,comments` の結果を `issue.json` に書く。
+   GraphQL で取得した `body` と `bodyHTML` は `issue-html.json` に書く。複数の Issue を扱うときは、Issue ごとに別の作業ディレクトリを渡して 1 回ずつ呼ぶ（同じディレクトリに書くと、前の Issue のファイルを上書きする）
 
    2 つの取得の間に本文が編集されると、検査は本文が一致しないとして exit 2 で失敗する（両方を取得し直す）。
    `issue.json`・`issue-html.json` と、置き場所（`--out`）が指定されていないときの表は、作業ツリーの外の一時ディレクトリに置く（リポジトリに commit しない）。
@@ -65,8 +65,8 @@ Issue にだけ書かれた条件（「状態を URL で持つ」「失敗した
      `warnings` は `ok` と終了コードに影響しない
 4. 根拠を取ったバージョンを固定する。commit していない変更が残っていると、HEAD が根拠のバージョンを表さない。そのため、`git status --porcelain` が空のときだけ、`commit` に HEAD の完全な SHA を書く。
    判定はリポジトリ全体に対して行う。サブディレクトリから `.` で絞ると、その外の commit していない変更が見えない。
-   表をリポジトリの中（`--out`）に置く場合は、表自身のパスを除いて判定する
-   （`git -C "$(git rev-parse --show-toplevel)" status --porcelain -- . ':(exclude)<リポジトリのルートからの表のパス>'`）。
+   表をリポジトリの中（`--out`）に置く場合は、表自身のパスを除いて判定する。
+   先に `git rev-parse --show-toplevel` を単独で実行してルートを得てから、`git -C <ルート> status --porcelain -- . ':(exclude)<リポジトリのルートからの表のパス>'` で判定する。
    表は書いた時点で commit していない変更になる。表を commit すると HEAD が進んで `stale-commit` になるので、除かないと突き合わせがいつまでも通らない。
    表を commit した後で検査をやり直すときは、表を書き直して、`commit` をその時点の HEAD にする。
    空でなければ、`--pr` では規約どおり commit してから取る。`--acceptance` は commit しないので、commit していない変更があることを報告して、呼び出し元に返す
@@ -74,13 +74,16 @@ Issue にだけ書かれた条件（「状態を URL で持つ」「失敗した
 
    ```bash
    node <issue-start>/scripts/acceptance-check.mjs --issue <issue.json> --issue-html <issue-html.json> --table <acceptance.json> \
-     --head "$(git rev-parse HEAD)" [--root <ファイル:行 の起点>] [--decisions <pending_decisions を持つ JSON>] \
+     --head <HEAD の完全な SHA> [--root <ファイル:行 の起点>] [--decisions <pending_decisions を持つ JSON>] \
      [--allow-later <後工程名,...>] --changed <差分のファイルの一覧>
    ```
 
+   `--head` と `--root` の値は、`git rev-parse HEAD` と `git rev-parse --show-toplevel` を 1 つずつ単独で実行して得てから渡す。
+   コマンド置換（`--head "$(git rev-parse HEAD)"`）で書くと、worktree に入った後はエージェントの実行環境が呼び出しを拒否することがある。
+
    - `--changed` には、`git -c core.quotepath=off diff --name-only <base>...HEAD` の出力を書いたファイルを渡す（`<base>` は PR の取り込み先のブランチ。PR が無ければリポジトリのデフォルトブランチ）。
      `core.quotepath=off` が無いと、git は日本語などを含むパスを引用符と 8 進数で書き、一覧のパスと根拠のパスが一致しない。
-     一覧のパスは `--root` を起点に解決するので、`--root` にはリポジトリのルートを渡す（`--root "$(git rev-parse --show-toplevel)"`）。
+     一覧のパスは `--root` を起点に解決するので、`--root` にはリポジトリのルート（`git rev-parse --show-toplevel` の出力）を渡す。
      `test` の根拠のファイルは、シンボリックリンクを通さず、実体のパスで書く。
      `test` の根拠のファイルが一覧に無ければ、`test-not-in-diff` で失敗する。既にあるテストを挙げるだけでは通らない。
      `--changed` を渡さなければ差分は確かめず、`warnings` に `test-diff-unchecked` を出す
@@ -132,6 +135,7 @@ Issue にだけ書かれた条件（「状態を URL で持つ」「失敗した
 
    ```bash
    # 検索 API はデフォルトで 30 件で切るので --paginate で全ページをたどる。基準ごとに別の検索を実行する
+   # ラベルや語ごとの検索は、for やシェルの -c にまとめず、1 回ずつ別の呼び出しにする（worktree ではまとめた呼び出しを拒否されることがある）
    # 同じラベル: 変えた Issue のラベルごとに 1 回（種類のラベルは除く）
    gh api -X GET search/issues --paginate \
      -f q='repo:<owner>/<repo> is:issue is:open label:"<ラベル名>"' \

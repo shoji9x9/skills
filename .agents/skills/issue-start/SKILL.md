@@ -148,7 +148,9 @@ issue-start https://github.com/<owner>/<repo>/issues/220 --pr
      `git worktree add` を実行しただけでは、隔離にならない。セッションを移さないと、subagent・
      フォークして動くスキル・バックグラウンドの Bash が、呼び出し元の作業ツリーで動く。
      入った後の Bash は、`git-worktree` の `references/isolation.md`「隔離中の Bash は 1 コマンドずつ素の形で書く」に従い、最初からその形で書く。
-     heredoc・複合コマンド（`;`・`&&`・`for`・パイプ）・コマンド置換を含む処理は、ファイルを書くツールでスクリプトにして絶対パスで実行し、git の操作は単独の呼び出しにする
+     heredoc・複合コマンド（`;`・`&&`・`for`・パイプ）・コマンド置換を含む処理は、ファイルを書くツールでスクリプトにして絶対パスで実行し、git の操作は単独の呼び出しにする。
+     このスキルの手順のうち、担当者の確認・status の設定・履歴の検索・参照元の確認・Issue の取得は、同梱の `scripts/*.sh`（`assignee.sh`・`issue-status.sh`・`base-changes.sh`・`cross-references.sh`・`fetch-issue.sh`）を `bash <絶対パス>` で実行すれば、この形になる。
+     GitHub Enterprise Server では、環境変数 `GH_HOST` にホスト名を入れて実行する。ホストを指定しない `gh` の呼び出し（`gh api user` など）が、そのホストに問い合わせる（`gh help environment` の `GH_HOST`。GitHub Enterprise Server では確かめていない）
    - ブランチを作った後に、Issue の status を In progress にする（step 6 で既存のブランチに入った後も同じ）。
      手順と結果の扱いは [`references/issue-status.md`](references/issue-status.md) で定義する。参照先を読めないときは、設定せずに続けて、そのことを利用者に伝える
 8. **Issue に書かれた影響範囲をそのまま信じず、今の状態に対して確かめ直す**（計画と実装に進む前。すべてのモードで行う）
@@ -159,15 +161,26 @@ issue-start https://github.com/<owner>/<repo>/issues/220 --pr
      createdAt より前に commit されて後からマージされた変更を見逃す。`-- <パス>` を付けると 0 件になりやすい
 
      ```bash
-     git fetch --quiet origin '<ベースブランチ>'
-     tip=$(git rev-list -1 --first-parent --before='<createdAt>' 'origin/<ベースブランチ>')
-     [ -n "$tip" ] || { echo '判定不能: createdAt 時点の先端を特定できない（履歴が浅い可能性）'; exit 1; }
-     git --no-pager log --oneline "$tip..origin/<ベースブランチ>"   # 対象が絞れるなら末尾に -- <パス>
+     bash <このスキルのディレクトリ>/scripts/base-changes.sh '<ベースブランチ>' '<createdAt>'   # 対象が絞れるなら末尾に <パス>...
      ```
 
-   - 0 件を「ずれが無い」根拠にしない。`tip` が空のときや、`git fetch` が失敗したときは、合格として扱わず判定できないものとして扱う。
+     同梱の [`scripts/base-changes.sh`](scripts/base-changes.sh) が、fetch・createdAt の時点の先端の特定・範囲の `git log` を 1 回の呼び出しで行う。
+     終了コード 1 は判定できないこと（fetch の失敗・先端を特定できない）を、2 は引数の誤りを表す
+
+   - 0 件を「ずれが無い」根拠にしない。スクリプトが 1 で終わったとき（`tip` が空・`git fetch` の失敗）は、合格として扱わず判定できないものとして扱う。
      深い fetch（`--unshallow` など）を試すか、利用者に確認する。
      書かれたパスが在るかは、`git ls-files -- '<パス>'` で直接確かめる
+   - 着手した Issue を参照する Issue と PR（閉じたものも）を挙げ、着手した Issue の番号に作業を割り当てた行が無いかを確かめる。
+     作業の割り当ては、割り当てた側の Issue にだけ書かれることがある（「#<番号 1>・#<番号 2> で扱う: A と B」のような一覧）。着手した Issue の本文とコメントだけを読むと、その割り当てに気付けない
+
+     ```bash
+     bash <このスキルのディレクトリ>/scripts/cross-references.sh '<owner>/<repo>' '<番号>'
+     ```
+
+     同梱の [`scripts/cross-references.sh`](scripts/cross-references.sh) は、着手した Issue の timeline の `cross-referenced` から参照元を集め、参照元ごとに、本文とコメントのうち番号を含む行を出す。
+     出した行は候補なので、割り当てかどうかは読んで決める。`（番号を含む行が無い）` と出た参照元は、本文とコメントを読む。
+     着手した Issue に書かれていない作業が割り当てられていれば、範囲の拡大として下の分類で扱う。
+     終了コード 1 は取得の失敗で、参照元なしとして扱わない
    - 突き合わせでずれが見つかったら、分類して扱う
      - 縮小（別の PR で解決済み、対象が削除済み）: 残っている作業だけを対象にする。すべて解決済みなら、実装せずに Issue を閉じるかを相談する
      - 拡大（書かれた範囲の外に影響する、書かれたパスが無い）: 影響範囲を決め直し、Issue の更新や分割を相談する
