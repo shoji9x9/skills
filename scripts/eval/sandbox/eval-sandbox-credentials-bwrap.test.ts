@@ -184,7 +184,7 @@ echo "cwd=$PWD"
     }
   });
 
-  test("--verify の stage 5 は、使い捨ての $HOME で 5 つとも ok を出し、stage 6 はホストのプロセスが見えないことを示す", () => {
+  test("--verify の stage 5 は、使い捨ての $HOME で 5 つとも ok を出し、stage 6 はホストのプロセスが見えないこと、stage 7 は別のセッションにいることを示す", () => {
     const { home, runtimeDir } = makeRealHome("verify");
     const result = spawnSync(sourceScript, ["--verify", "MARKER-NOT-PLANTED-1008"], {
       timeout: CHILD_TIMEOUT_MS,
@@ -221,6 +221,7 @@ echo "cwd=$PWD"
     expect(result.stdout).toContain("stage6 positive control (own /proc entry): readable (ok)");
     expect(result.stdout).toContain("stage6 host PID namespace: separate (ok)");
     expect(result.stdout).toMatch(/^stage6 host process \d+: hidden \(ok\)$/mu);
+    expect(result.stdout).toContain("stage7 own session: separate (ok)");
   });
 });
 

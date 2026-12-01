@@ -67,7 +67,7 @@ ${FAKE_BWRAP_PROBE}printf '%s\\n' "$@" >"${capturedArgs}"
 // 起動の前の確認（CLI が見えるか）の呼び出しは記録せず、FAKE_BWRAP_HIDDEN（改行区切り）に
 // 挙げたパスを除いて「見える」と答える。何が隠れるかを測るのは、本物の bwrap のテストである。
 // FAKE_BWRAP_MODE=exec-credentials では、--verify の stage 5 の呼び出しだけを、隠さずにホストの上で実行する。
-// FAKE_BWRAP_MODE=exec-processes では、stage 6 の呼び出しだけを同じように実行する（ホストの上なので、PID 名前空間は分かれない）。
+// FAKE_BWRAP_MODE=exec-processes では、stage 6 と 7 の呼び出しだけを同じように実行する（ホストの上なので、PID 名前空間とセッションは分かれない）。
 // --setenv と --unsetenv は反映する。FAKE_BWRAP_LEAK_ENV に挙げた名前は 1 を入れて渡し（許可リストの外の変数が run に渡った状態）、
 // FAKE_BWRAP_DROP_ENV に挙げた名前は外す（渡すはずの変数が欠けた状態）。
 // FAKE_BWRAP_SET_ENV に挙げた NAME=VALUE は、eval-sandbox.sh が --setenv で渡した値の後に足して上書きする。

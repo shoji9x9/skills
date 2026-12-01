@@ -57,6 +57,7 @@
 # readable, the runtime dir is empty, and every host variable outside the environment
 # allowlist is unset while every allowlisted one is still set. (6) The run reads its
 # own /proc entry while this script's process and PID namespace stay invisible.
+# (7) The run is in a session of its own, so it has no controlling terminal to inject input into.
 #
 # Repo-internal tooling; not bundled in any distributed skill.
 set -euo pipefail
@@ -134,7 +135,12 @@ command -v bwrap >/dev/null 2>&1 || {
 # $HOME. Those two are refused only while bwrap puts the run in a user namespace of
 # its own (an unprivileged bwrap); a setuid bwrap does not, and then the run reads
 # them. With its own /proc, the run sees no host process whatever bwrap's mode is.
-args=(--dev-bind / / --unshare-pid --proc /proc --die-with-parent)
+# The run also gets a session of its own (Issue #1190). In the operator's session it keeps
+# the controlling terminal, and /dev/tty is reachable through the host /dev, so a run could
+# queue input into the operator's shell with the TIOCSTI ioctl where the kernel allows it
+# (before 6.2, or with dev.tty.legacy_tiocsti=1). The run never reads a terminal: the
+# harness gives it </dev/null.
+args=(--dev-bind / / --unshare-pid --proc /proc --die-with-parent --new-session)
 [ "${vendor}" = "codex" ] && args+=(--setenv CODEX_HOME "${codex_home}")
 
 scratch_state="$(mktemp)"
@@ -961,6 +967,12 @@ exit $rc'
 	# names the missing --unshare-pid. A process inside may hold the same pid number, so
 	# an entry whose comm differs passes; one whose comm cannot be read fails, because
 	# it cannot be told apart from this shell. Neither value is a secret, so --setenv may carry them.
+	# Stage 7 runs in the same call: the session (Issue #1190). Inside the PID namespace a
+	# session led outside it reads as 0, and on the host it reads as this shell's session,
+	# so both mean the run was not put in a session of its own. The session number is compared
+	# only in the host PID namespace: inside a namespace of its own, the run's session reads as
+	# a namespace-local number (1 when bwrap calls setsid), which may equal this shell's session
+	# by chance, for example in a container whose init leads session 1.
 	# shellcheck disable=SC2016 # deliberate: the variables expand inside the sandboxed shell
 	processes_script='set -u; rc=0
 printf "stage6 positive control (own /proc entry): "
@@ -974,15 +986,28 @@ if [ ! -e "/proc/$HOST_PID" ]; then echo "hidden (ok)"
 elif ! comm="$(cat "/proc/$HOST_PID/comm" 2>/dev/null)"; then echo "UNVERIFIABLE (FAIL: the entry exists but its comm is unreadable)"; rc=1
 elif [ "$comm" = "$HOST_COMM" ]; then echo "VISIBLE (FAIL)"; rc=1
 else echo "hidden (ok; the pid belongs to $comm inside)"; fi
+printf "stage7 own session: "
+if ! read -r stat </proc/self/stat; then echo "UNVERIFIABLE (FAIL: /proc/self/stat is unreadable)"; rc=1
+else
+  set -- ${stat##*) }
+  if [ "${4:-0}" = 0 ] || { [ "$pidns" = "$HOST_PIDNS" ] && [ "$4" = "$HOST_SID" ]; }; then echo "SHARED (FAIL: the run stays in the session of this script, which may hold a controlling terminal)"; rc=1
+  else echo "separate (ok)"; fi
+fi
 exit $rc'
 	# Read on the host first: an empty value would match nothing inside and pass both lines.
 	host_pidns="$(readlink /proc/self/ns/pid 2>/dev/null || true)"
 	host_comm="$(cat "/proc/$$/comm" 2>/dev/null || true)"
-	if [ -z "${host_pidns}" ] || [ -z "${host_comm}" ]; then
-		echo "stage6 host values: UNREADABLE (FAIL: this shell's PID namespace or comm cannot be read, so hiding is unproven)"
+	host_sid=""
+	if read -r host_stat <"/proc/$$/stat" 2>/dev/null; then
+		# The fields after the comm: state ppid pgrp session ...
+		read -r -a host_fields <<<"${host_stat##*) }"
+		host_sid="${host_fields[3]:-}"
+	fi
+	if [ -z "${host_pidns}" ] || [ -z "${host_comm}" ] || [ -z "${host_sid}" ]; then
+		echo "stage6/7 host values: UNREADABLE (FAIL: this shell's PID namespace, comm or session cannot be read, so hiding is unproven)"
 		rc=1
 	else
-		run_bwrap "${args[@]}" --setenv HOST_PID "$$" \
+		run_bwrap "${args[@]}" --setenv HOST_PID "$$" --setenv HOST_SID "${host_sid}" \
 			--setenv HOST_PIDNS "${host_pidns}" --setenv HOST_COMM "${host_comm}" \
 			--chdir / -- /bin/bash -c "${processes_script}" || rc=$?
 	fi
