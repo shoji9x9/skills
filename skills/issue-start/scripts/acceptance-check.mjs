@@ -301,18 +301,25 @@ function classifyComments(comments) {
 }
 
 /**
- * コメントの中の最初の json のコードブロックを読む。
+ * コメントの中の json のコードブロックのうち、accept を満たす最初のオブジェクトを読む。
+ * 結果のコメントは、表の根拠（コマンドの出力など）にも json のコードブロックを持ちうるので、最初のブロックだけを読まない。
  * @param {string} body
- * @returns {unknown} ブロックが無いか JSON として読めなければ undefined
+ * @param {(doc: Record<string, unknown>) => boolean} accept
+ * @returns {Record<string, unknown> | undefined} 当たるブロックが無ければ undefined
  */
-function jsonBlockOf(body) {
-  const m = body.replace(/\r\n?/g, "\n").match(/^```json[ \t]*\n([\s\S]*?)\n```[ \t]*$/m);
-  if (!m) return undefined;
-  try {
-    return JSON.parse(m[1]);
-  } catch {
-    return undefined;
+function jsonBlockOf(body, accept) {
+  const text = body.replace(/\r\n?/g, "\n");
+  for (const m of text.matchAll(/^```json[ \t]*\n([\s\S]*?)\n```[ \t]*$/gm)) {
+    /** @type {unknown} */
+    let doc;
+    try {
+      doc = JSON.parse(m[1]);
+    } catch {
+      continue;
+    }
+    if (isObject(doc) && accept(doc)) return doc;
   }
+  return undefined;
 }
 
 /**
@@ -348,9 +355,11 @@ function addPlanPr(pr, plan) {
  * @returns {{ error: string } | { error: null, plan: SplitPlan }}
  */
 export function readSplitPlan(body) {
-  const doc = jsonBlockOf(body);
-  if (!isObject(doc))
-    return { error: "計画のコメントに、JSON のオブジェクトを書いた json のコードブロックが無い" };
+  const doc = jsonBlockOf(body, (d) => d.prs !== undefined);
+  if (doc === undefined)
+    return {
+      error: "計画のコメントに、prs を持つ JSON のオブジェクトを書いた json のコードブロックが無い",
+    };
   const approval = doc.approval;
   // 分けると決めるのは利用者である。実装役が独断で後の PR へ回せないよう、承認の記録を求める。
   if (!isObject(approval) || !nonEmptyString(approval.by) || !nonEmptyString(approval.at)) {
@@ -368,20 +377,27 @@ export function readSplitPlan(body) {
 }
 
 /**
- * 結果を投稿したコメントのうち、分割した PR の記録（json のコードブロックの pr と met）を、PR の URL ごとに集める。
+ * 分割した PR の記録。splitPr は記録の split_pr（計画での名前）、met は満たした項目（空白を畳んだ文言）。
+ * @typedef {{ splitPr: string | null, met: Set<string> }} PrRecord
+ */
+
+/**
+ * 結果を投稿したコメントのうち、分割した PR の記録（json のコードブロックの split_pr・pr・met）を、PR の URL ごとに集める。
+ * 同じ PR の記録が複数あれば、最後のもの（突き合わせをやり直した結果）だけを使う。
  * 記録の無い結果のコメント（分けない Issue の結果）は読まない。
  * @param {string[]} results
- * @returns {Map<string, Set<string>>} PR の URL ごとの、満たした項目（空白を畳んだ文言）
+ * @returns {Map<string, PrRecord>}
  */
 function prRecordsOf(results) {
-  /** @type {Map<string, Set<string>>} */
+  /** @type {Map<string, PrRecord>} */
   const records = new Map();
   for (const body of results) {
-    const doc = jsonBlockOf(body);
-    if (!isObject(doc) || !nonEmptyString(doc.pr) || !isArray(doc.met)) continue;
-    const met = records.get(doc.pr) ?? new Set();
-    for (const item of doc.met.filter(nonEmptyString)) met.add(normalizeText(item));
-    records.set(doc.pr, met);
+    const doc = jsonBlockOf(body, (d) => nonEmptyString(d.pr) && isArray(d.met));
+    if (doc === undefined || !nonEmptyString(doc.pr) || !isArray(doc.met)) continue;
+    records.set(doc.pr, {
+      splitPr: nonEmptyString(doc.split_pr) ? doc.split_pr : null,
+      met: new Set(doc.met.filter(nonEmptyString).map(normalizeText)),
+    });
   }
   return records;
 }
@@ -500,7 +516,7 @@ export function fileChecker(root, readText) {
  *   allowLater: Set<string>,
  *   inDiff: ((path: string) => boolean) | null,
  *   split: { current: string, plan: SplitPlan } | null,
- *   prRecords: Map<string, Set<string>>,
+ *   prRecords: Map<string, PrRecord>,
  * }} RowContext
  */
 
@@ -688,7 +704,8 @@ function checkMet(raw, row, ctx) {
   if (evidence.length === 0) ctx.add("evidence-missing", row, "met なのに根拠（evidence）が無い");
   const { valid, hasCommand, hasPr } = scanEvidence({ raw, evidence, row }, ctx);
   // 役割を書いたかは、形の誤った根拠も含めて判定する（誤った根拠だけが役割を持つ行を、役割の無い行と取り違えない）。
-  const roleWritten = evidence.some((e) => isObject(e) && e.role !== undefined);
+  // 前の PR の根拠は役割を確かめないので、その根拠に書いた役割は数えない。
+  const roleWritten = evidence.some((e) => isObject(e) && e.kind !== "pr" && e.role !== undefined);
   // 前の PR だけを根拠にした行は、実装とテストの根拠を前の PR の突き合わせで確かめている（テストはその PR の差分にある）。
   // この PR の根拠も足した行は、足した根拠の役割を確かめる。
   const own = valid.filter((e) => e.kind !== "pr");
@@ -710,10 +727,26 @@ function checkMet(raw, row, ctx) {
  * @param {RowContext} ctx
  */
 function checkPrEvidence({ ref, criterion, row }, ctx) {
-  const met = ctx.prRecords.get(String(ref));
-  if (met === undefined) {
+  // 前の PR は、分割の計画のある表でだけ根拠にできる。分けない表で使うと、役割とテストの差分の検査を外せてしまう。
+  if (ctx.split === null) {
+    ctx.add(
+      "pr-evidence-without-split",
+      row,
+      `前の PR の根拠（kind: pr）は、split_pr を書いた分割の表でだけ使える: ${String(ref)}`,
+    );
+    return;
+  }
+  const record = ctx.prRecords.get(String(ref));
+  if (record === undefined) {
     ctx.add("pr-record-missing", row, `前の PR の突き合わせの記録が Issue に無い: ${String(ref)}`);
-  } else if (!nonEmptyString(criterion) || !met.has(normalizeText(criterion))) {
+  } else if (!isEarlierPr(ctx.split, record.splitPr)) {
+    // この PR 自身の記録（突き合わせをやり直す前の結果）を根拠にすると、この PR の差分にテストが無くても通る。
+    ctx.add(
+      "pr-record-not-earlier",
+      row,
+      `記録の split_pr（${record.splitPr ?? "無い"}）が、計画でこの PR（${ctx.split.current}）より前の PR でない: ${String(ref)}`,
+    );
+  } else if (!nonEmptyString(criterion) || !record.met.has(normalizeText(criterion))) {
     ctx.add(
       "pr-record-not-met",
       row,
@@ -840,6 +873,18 @@ function checkLater(raw, row, ctx) {
 }
 
 /**
+ * 計画の PR の並び（prs の順）で、name が current より前の PR か。計画に無い名前は前の PR として扱わない。
+ * @param {{ current: string, plan: SplitPlan }} split
+ * @param {string | null} name
+ * @returns {boolean}
+ */
+function isEarlierPr(split, name) {
+  if (name === null || !split.plan.names.has(name)) return false;
+  const order = [...split.plan.names];
+  return order.indexOf(name) < order.indexOf(split.current);
+}
+
+/**
  * 分割した PR の later の行が、計画でその owner（後の PR）に割り当てた項目かを確かめる。
  * @param {{ owner: string, criterion: unknown, row: number }} input
  * @param {{ current: string, plan: SplitPlan }} split
@@ -849,7 +894,7 @@ function checkLaterInPlan({ owner, criterion, row }, split, add) {
   const assigned = nonEmptyString(criterion)
     ? split.plan.owners.get(normalizeText(criterion))
     : undefined;
-  if (owner !== split.current && assigned === owner) return;
+  if (assigned === owner && isEarlierPr({ ...split, current: owner }, split.current)) return;
   add(
     "later-not-in-plan",
     row,

@@ -120,7 +120,11 @@
         "計画を変えたら、いちばん新しい計画だけを読む",
         "誤検知しないことの確認: 最後の PR は、前の PR の記録を根拠にした行を通し、Issue を閉じてよい",
         "誤検知しないことの確認: 途中の PR は、計画で後の PR に割り当てた項目を later で通すが Issue は閉じない",
-        "前の PR の根拠にこの PR の根拠を足した行は、足した根拠の役割を確かめる"
+        "前の PR の根拠にこの PR の根拠を足した行は、足した根拠の役割を確かめる",
+        "later の owner は、計画の並びでこの PR より前の PR にできない",
+        "split_pr の無い表では、前の PR の根拠を使えない",
+        "この PR 自身の記録を前の PR の根拠にできない",
+        "結果のコメントの記録は、先に別の json のコードブロックがあっても読み、同じ PR は最後の記録を使う"
       ]
     },
     {
@@ -205,14 +209,15 @@
       "id": "split-later-owner-unchecked",
       "why": "分割した PR の later を、計画の割り当てと照合せずに通す",
       "file": "skills/issue-start/scripts/acceptance-check.mjs",
-      "find": "  if (owner !== split.current && assigned === owner) return;",
+      "find": "  if (assigned === owner && isEarlierPr({ ...split, current: owner }, split.current)) return;",
       "replace": "  if (true) return;",
       "occurrences": 1,
       "expect_failing": [
         "later の owner が計画と合わなければ落とす: 計画で別の PR に割り当てた項目",
         "later の owner が計画と合わなければ落とす: この PR 自身",
         "計画で今の PR に割り当てた項目は later にできない",
-        "計画を変えたら、いちばん新しい計画だけを読む"
+        "計画を変えたら、いちばん新しい計画だけを読む",
+        "later の owner は、計画の並びでこの PR より前の PR にできない"
       ]
     },
     {
@@ -228,11 +233,13 @@
       "id": "pr-record-unchecked",
       "why": "前の PR を根拠にした行を、その PR の記録と照合せずに通す",
       "file": "skills/issue-start/scripts/acceptance-check.mjs",
-      "find": "  const met = ctx.prRecords.get(String(ref));",
-      "replace": "  if (true) return;\n  const met = ctx.prRecords.get(String(ref));",
+      "find": "  const record = ctx.prRecords.get(String(ref));",
+      "replace": "  if (true) return;\n  const record = ctx.prRecords.get(String(ref));",
       "occurrences": 1,
       "expect_failing": [
-        "前の PR を根拠にした行は、その PR の記録が無いか、記録がその項目を満たしたとしていなければ落とす"
+        "前の PR を根拠にした行は、その PR の記録が無いか、記録がその項目を満たしたとしていなければ落とす",
+        "この PR 自身の記録を前の PR の根拠にできない",
+        "結果のコメントの記録は、先に別の json のコードブロックがあっても読み、同じ PR は最後の記録を使う"
       ]
     },
     {
@@ -252,6 +259,24 @@
       "replace": "  if (evidence.length > 0 && !hasPr) {",
       "occurrences": 1,
       "expect_failing": ["前の PR の根拠にこの PR の根拠を足した行は、足した根拠の役割を確かめる"]
+    },
+    {
+      "id": "pr-evidence-allowed-without-split",
+      "why": "分割の計画の無い表でも、前の PR の根拠で役割とテストの差分の検査を外せる",
+      "file": "skills/issue-start/scripts/acceptance-check.mjs",
+      "find": "  if (ctx.split === null) {\n    ctx.add(\n      \"pr-evidence-without-split\",",
+      "replace": "  if (false) {\n    ctx.add(\n      \"pr-evidence-without-split\",",
+      "occurrences": 1,
+      "expect_failing": ["split_pr の無い表では、前の PR の根拠を使えない"]
+    },
+    {
+      "id": "pr-record-order-unchecked",
+      "why": "この PR 自身や後の PR の記録を、前の PR の根拠として通す",
+      "file": "skills/issue-start/scripts/acceptance-check.mjs",
+      "find": "  } else if (!isEarlierPr(ctx.split, record.splitPr)) {",
+      "replace": "  } else if (false) {",
+      "occurrences": 1,
+      "expect_failing": ["この PR 自身の記録を前の PR の根拠にできない"]
     }
   ]
 }

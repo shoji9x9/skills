@@ -747,8 +747,8 @@ function plan(prs: [string, string[]][]) {
 }
 
 /** 前の PR が Issue に投稿した結果のコメント。 */
-function resultComment(pr: string, met: string[]) {
-  return `${RESULT_MARKER}\n| 条件 | 状態 |\n| --- | --- |\n\n\`\`\`json\n${JSON.stringify({ split_pr: "pr-1", pr, met })}\n\`\`\`\n`;
+function resultComment(pr: string, met: string[], splitPr = "pr-1") {
+  return `${RESULT_MARKER}\n| 条件 | 状態 |\n| --- | --- |\n\n\`\`\`json\n${JSON.stringify({ split_pr: splitPr, pr, met })}\n\`\`\`\n`;
 }
 
 /** 分割した PR の表。指紋は結果のコメントを除いて計算する。 */
@@ -1035,4 +1035,77 @@ test("前の PR の根拠にこの PR の根拠を足した行は、足した根
     changed: ["src/app.js", "test/app.test.js"],
   });
   expect(r.codes).toEqual(["test-missing"]);
+});
+
+test("later の owner は、計画の並びでこの PR より前の PR にできない", () => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_B]],
+        ["pr-2", [ITEM_A]],
+      ]),
+    ],
+    splitPr: "pr-2",
+    rows: laterB("pr-1"),
+  });
+  expect(r.codes).toEqual(["later-not-in-plan"]);
+});
+
+test("split_pr の無い表では、前の PR の根拠を使えない", () => {
+  const r = splitRun({
+    comments: [resultComment(PR_1_URL, [ITEM_A])],
+    rows: (base) => [
+      { ...base[0], strength: "read", evidence: [{ kind: "pr", ref: PR_1_URL }] },
+      base[1],
+    ],
+  });
+  expect(r.codes).toEqual(["pr-evidence-without-split"]);
+});
+
+test("この PR 自身の記録を前の PR の根拠にできない", () => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_A]],
+        ["pr-2", [ITEM_B]],
+      ]),
+      resultComment(PR_1_URL, [ITEM_A], "pr-2"),
+    ],
+    splitPr: "pr-2",
+    rows: (base) => [
+      { ...base[0], strength: "read", evidence: [{ kind: "pr", ref: PR_1_URL }] },
+      { ...base[1], evidence: [IMPL, TEST] },
+    ],
+    changed: ["src/app.js", "test/app.test.js"],
+  });
+  expect(r.codes).toEqual(["pr-record-not-earlier"]);
+});
+
+test("結果のコメントの記録は、先に別の json のコードブロックがあっても読み、同じ PR は最後の記録を使う", () => {
+  const rows = (base: Record<string, unknown>[]) => [
+    { ...base[0], strength: "read", evidence: [{ kind: "pr", ref: PR_1_URL }] },
+    { ...base[1], evidence: [IMPL, TEST] },
+  ];
+  const planAB = plan([
+    ["pr-1", [ITEM_A]],
+    ["pr-2", [ITEM_B]],
+  ]);
+  const withOutput = resultComment(PR_1_URL, [ITEM_A]).replace(
+    "\n\n```json",
+    '\n\n```json\n{"output": 1}\n```\n\n```json',
+  );
+  const ok = splitRun({
+    comments: [planAB, withOutput],
+    splitPr: "pr-2",
+    rows,
+    changed: ["src/app.js", "test/app.test.js"],
+  });
+  expect(ok.codes).toEqual([]);
+  const redone = splitRun({
+    comments: [planAB, resultComment(PR_1_URL, [ITEM_A]), resultComment(PR_1_URL, [])],
+    splitPr: "pr-2",
+    rows,
+    changed: ["src/app.js", "test/app.test.js"],
+  });
+  expect(redone.codes).toEqual(["pr-record-not-met"]);
 });

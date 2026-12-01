@@ -192,7 +192,7 @@ Issue にだけ書かれた条件（「状態を URL で持つ」「失敗した
 分けると決めるのが着手したときでも、進めるうちでも、同じ手順で扱う。
 
 1. 分割の計画を作り、利用者の承認を得る（[`user-confirmation.md`](user-confirmation.md) の手順）。
-   計画は、PR の名前（`pr-1`・`pr-2` など）ごとに、その PR で満たす項目を並べる。項目の文言は、表の行の `criterion` と同じにする（チェックリストの項目は、検査の出力の `checklist_items` の文言）。
+   計画は、PR の名前（`pr-1`・`pr-2` など）ごとに、その PR で満たす項目を並べる。PR は merge する順に並べる（検査は、この順で前の PR と後の PR を決める）。項目の文言は、表の行の `criterion` と同じにする（チェックリストの項目は、検査の出力の `checklist_items` の文言）。
    進めるうちに分けると決めたときは、作っている PR を、まだ merge していない最初の PR にする。merge した PR の項目は、その PR に割り当てたまま残す。
    計画は分けることの決定なので、`waived` や `deferred` と同じく、実装役が自分だけで決めない
 2. 承認を得たら、計画を Issue にコメントする。本文の先頭に目印 `<!-- issue-start:split-plan -->` を入れ、`json` のコードブロックに次の形で書く。
@@ -213,12 +213,13 @@ Issue にだけ書かれた条件（「状態を URL で持つ」「失敗した
 3. 各 PR の表に、`split_pr` としてその PR の計画での名前を書く。行は次のようにする
    - 計画でこの PR に割り当てた項目: 分けないときと同じ（`met` など）
    - 計画で後の PR に割り当てた項目: `later` にし、`owner` に割り当てた PR の名前を書く。`--allow-later` は要らない。
-     計画と違う PR や、この PR 自身の名前を書くと `later-not-in-plan` になる
+     計画と違う PR や、この PR 自身か計画の `prs` の並びでこの PR より前の PR の名前を書くと `later-not-in-plan` になる
    - 前の PR（merge したもの）が満たした項目: `met` にし、根拠に `{ "kind": "pr", "ref": "<前の PR の URL>" }` を書く。
      書く前に、`gh pr view <URL> --json state` で `MERGED` を確かめる（検査は PR の状態を見ない）。
      検査は、前の PR の記録（手順 4）がその項目を満たしたとしているかを確かめる。実装とテストの根拠は前の PR で確かめたので、役割（`role`）とテストの差分は問わない
 4. 結果を Issue に残すとき（上の「手順」の 7）は、表のコメントに、この PR の記録を `json` のコードブロックで足す。
-   PR を作った後に投稿するので、PR の URL を書ける。`met` には、この PR が `met` にした行の `criterion` をそのまま並べる（前の PR を根拠にした行は除く）
+   PR を作った後に投稿するので、PR の URL を書ける。`met` には、この PR が `met` にした行の `criterion` をそのまま並べる（前の PR を根拠にした行は除く）。
+   検査は、`pr` と `met` を持つ最初の `json` のコードブロックを記録として読む。同じ PR の記録が複数あれば、最後のコメントの記録だけを使う
 
    ```json
    { "split_pr": "pr-1", "pr": "<この PR の URL>", "met": ["<項目の文言>"] }
@@ -238,4 +239,6 @@ Issue にだけ書かれた条件（「状態を URL で持つ」「失敗した
 | `split-pr-invalid`・`split-pr-not-in-plan` | `split_pr` が空か、最新の計画の PR に無い |
 | `split-plan-item-not-in-table` | 計画の項目に対応する行が無い（計画の文言の書き誤り） |
 | `later-not-in-plan` | `later` の `owner` が、計画でその項目を割り当てた後の PR でない |
+| `pr-evidence-without-split` | `split_pr` の無い表で `kind: pr` の根拠を使った |
 | `pr-record-missing`・`pr-record-not-met` | `kind: pr` の根拠の PR の記録が Issue に無いか、記録がその項目を満たしたとしていない |
+| `pr-record-not-earlier` | 記録の `split_pr` が、計画の `prs` の並びでこの PR より前の PR でない（この PR 自身の記録を含む） |
