@@ -196,6 +196,8 @@ issue-start https://github.com/<owner>/<repo>/issues/220 --pr
     **検査が exit 0 になるまで push しない。** テストやリントが通っても、受け入れ条件を満たしたことにはならない。
     満たせない条件を自分で外さず、利用者に確認する（`waived` と `deferred` には利用者の承認が要る）。承認は [`references/user-confirmation.md`](references/user-confirmation.md) の手順で求める。
     検査の出力の `closable` が `false` なら、PR の本文で Issue を閉じない（`Refs #<番号>` と書く）。
+    1 つの Issue を複数の PR に分けるときは、着手したときに決めても進めるうちに決めても、分割の計画の承認を利用者に求め、計画を Issue にコメントしてから突き合わせる。
+    途中の PR では、計画で後の PR に割り当てた項目だけを `later` にできる。手順は [`references/acceptance.md`](references/acceptance.md) の「1 つの Issue を複数の PR に分けるとき」で定義する。
     **受け入れ条件を変えた（`waived` や `deferred` にした、コメントで改訂した）なら、似た Issue を見直すかを利用者に確かめる。**
     手順は同じ [`references/acceptance.md`](references/acceptance.md) の「受け入れ条件を変えたとき」で定義する。他の Issue は、承認を得てから変える
 11. **push する直前に、リモートの PR のベースブランチが進んでいないかを確かめる**（`--pr` だけ）
@@ -234,6 +236,7 @@ issue-start https://github.com/<owner>/<repo>/issues/220 --pr
 
 - Issue に自分以外の担当者が付いている。または、割り当てた後に読み直したら自分以外も付いていた（[`references/assignee.md`](references/assignee.md)）
 - 要件の範囲があいまいである
+- 1 つの Issue を複数の PR に分ける（分割の計画の承認。計画を変えるときも同じ。[`references/acceptance.md`](references/acceptance.md)「1 つの Issue を複数の PR に分けるとき」）
 - 挙動の選択肢が複数あり、実装に大きく影響する
 - 既存のブランチが複数あり、どれを使うべきか判断できない
 - `--plan` で詳しい計画を立てる前提が足りない（`--branch-only` では計画を立てないので、この条件は当たらない）

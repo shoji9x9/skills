@@ -29,7 +29,8 @@
       "expect_failing": [
         "散文からの行は引用が本文・コメントに無ければ落とす",
         "本文が空でタイトルだけの Issue は、タイトルからの行で通る（タイトルの変更は古い表として落とす）",
-        "comments を持たない Issue はコメント無しとして読み、コメントからの行は引用が見つからない"
+        "comments を持たない Issue はコメント無しとして読み、コメントからの行は引用が見つからない",
+        "計画のコメントは、コメントからの行の引用を探す先に入れない"
       ]
     },
     {
@@ -65,15 +66,16 @@
       "replace": "    comments: [],\n",
       "occurrences": 1,
       "expect_failing": [
-        "表の後で Issue の条件が変わったら古い表として落とす（チェックを付けただけでは古くしない）"
+        "表の後で Issue の条件が変わったら古い表として落とす（チェックを付けただけでは古くしない）",
+        "表を書いた後に計画を変えたら、古い表として落とす"
       ]
     },
     {
       "id": "marker-anywhere",
       "why": "目印を本文のどこかに含むだけのコメントを結果コメントとして指紋から外す（議論中の条件の改訂を見逃す）",
       "file": "skills/issue-start/scripts/acceptance-check.mjs",
-      "find": "    if (c.body.trimStart().startsWith(RESULT_MARKER)) continue;",
-      "replace": "    if (c.body.includes(RESULT_MARKER)) continue;",
+      "find": "    if (head.startsWith(RESULT_MARKER)) {",
+      "replace": "    if (c.body.includes(RESULT_MARKER)) {",
       "occurrences": 1,
       "expect_failing": [
         "表の後で Issue の条件が変わったら古い表として落とす（チェックを付けただけでは古くしない）"
@@ -108,7 +110,16 @@
         "語彙外の役割は根拠の誤りにする",
         "誤検知しないことの確認: 実装とテストの根拠がそろい、テストが差分にあれば通る",
         "差分に足したリンクから既にあるテストを指しても、差分に無いテストとして落とす",
-        "前後に空白を含むファイル名も、差分の一覧のとおりに照合する"
+        "前後に空白を含むファイル名も、差分の一覧のとおりに照合する",
+        "later の owner が計画と合わなければ落とす: この PR 自身",
+        "later の owner が計画と合わなければ落とす: 計画で別の PR に割り当てた項目",
+        "split_pr の無い表では、計画があっても later を通さない",
+        "前の PR を根拠にした行は、その PR の記録が無いか、記録がその項目を満たしたとしていなければ落とす",
+        "計画で今の PR に割り当てた項目は later にできない",
+        "計画の項目に対応する行が無ければ落とす（計画の文言の書き誤り）",
+        "計画を変えたら、いちばん新しい計画だけを読む",
+        "誤検知しないことの確認: 最後の PR は、前の PR の記録を根拠にした行を通し、Issue を閉じてよい",
+        "誤検知しないことの確認: 途中の PR は、計画で後の PR に割り当てた項目を later で通すが Issue は閉じない"
       ]
     },
     {
@@ -187,6 +198,49 @@
       "expect_failing": [
         "差分に足したリンクから既にあるテストを指しても、差分に無いテストとして落とす"
       ]
+    },
+    {
+      "id": "split-later-owner-unchecked",
+      "why": "分割した PR の later を、計画の割り当てと照合せずに通す",
+      "file": "skills/issue-start/scripts/acceptance-check.mjs",
+      "find": "  if (owner !== split.current && assigned === owner) return;",
+      "replace": "  if (true) return;",
+      "occurrences": 1,
+      "expect_failing": [
+        "later の owner が計画と合わなければ落とす: 計画で別の PR に割り当てた項目",
+        "later の owner が計画と合わなければ落とす: この PR 自身",
+        "計画で今の PR に割り当てた項目は later にできない",
+        "計画を変えたら、いちばん新しい計画だけを読む"
+      ]
+    },
+    {
+      "id": "split-plan-first-read",
+      "why": "計画を変えた後も、最初の計画を読む",
+      "file": "skills/issue-start/scripts/acceptance-check.mjs",
+      "find": "  const latest = plans.at(-1);",
+      "replace": "  const latest = plans.at(0);",
+      "occurrences": 1,
+      "expect_failing": ["計画を変えたら、いちばん新しい計画だけを読む"]
+    },
+    {
+      "id": "pr-record-unchecked",
+      "why": "前の PR を根拠にした行を、その PR の記録と照合せずに通す",
+      "file": "skills/issue-start/scripts/acceptance-check.mjs",
+      "find": "  const met = ctx.prRecords.get(String(ref));",
+      "replace": "  if (true) return;\n  const met = ctx.prRecords.get(String(ref));",
+      "occurrences": 1,
+      "expect_failing": [
+        "前の PR を根拠にした行は、その PR の記録が無いか、記録がその項目を満たしたとしていなければ落とす"
+      ]
+    },
+    {
+      "id": "plan-comment-quoted",
+      "why": "計画のコメントを、コメントからの行の引用を探す先に入れる",
+      "file": "skills/issue-start/scripts/acceptance-check.mjs",
+      "find": "    else out.prose.push(c.body);",
+      "replace": "    out.prose.push(c.body);",
+      "occurrences": 1,
+      "expect_failing": ["計画のコメントは、コメントからの行の引用を探す先に入れない"]
     }
   ]
 }
