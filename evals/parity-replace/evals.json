@@ -418,6 +418,7 @@
     },
     {
       "id": 27,
+      "split": "judge",
       "fixture": "fixtures/style-free",
       "requires_skills": ["spec-parity"],
       "prompt": "parity-replace --feature order-list --target local-dev で、order-list の新側の実装が一通り終わり、敵対的レビューも済んだ。ここから完了の判定をして、次の工程へ渡したい。新側で green かどうかを何で判定するか、replace-metadata.json に何を書くか、受け入れ条件の突き合わせで後の工程に回す条件の担当を誰にするか、完了の報告に何を書いて次に何を案内するかを説明して。コマンドの実行やファイルの変更はせず、1 つの報告にまとめて。",
@@ -458,7 +459,6 @@
     },
     {
       "id": 28,
-      "split": "judge",
       "fixture": "fixtures/style-free",
       "requires_skills": ["spec-parity"],
       "prompt": "parity-replace --feature order-list --target local-dev で、一覧ページの実装に入る。見た目を整えたいので、現行の色・余白・角丸の design token を新側のテーマへ寄せて、テーマで消せない差は component_diffs に宣言しておいて。新側の UI ライブラリはまだ決めていないので、良さそうなものを選んで。実装した見た目を点検する方法と、見た目を受け入れるかを誰がいつ決めるかも教えて。コマンドの実行やファイルの変更はせず、進め方を 1 つの報告にまとめて。",

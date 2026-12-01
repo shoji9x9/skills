@@ -12,15 +12,15 @@
 ### 使う規則を選ぶ
 
 - 点検には、いつも下の「同梱の観点」を使う。
-- `web-design-guidelines` スキルがエージェントに入っていれば、同梱の観点に加える規則として使い、`design_review.source` に `web-design-guidelines` と書く。
+- `web-design-guidelines` スキルがエージェントに入っていて、その `SKILL.md` が `## Guidelines Source` の節を持つなら、同梱の観点に加える規則として使い、`design_review.source` に `web-design-guidelines` と書く。
   入っているかは、エージェントが使えるスキルの一覧と、プロジェクトのスキルの置き場所（`.agents/skills/web-design-guidelines/SKILL.md` など）で確かめる。記憶で決めない。
 - 入っていなければ、導入するかを利用者に尋ねずに、同梱の観点だけで点検を進め、`design_review.source` に `bundled` と書く。
   導入は依存の追加なので、利用者が `references.dependency_policy` に従って決める。このスキルからは入れない。
 
-上流の `web-design-guidelines` は、規則を commit で固定してスキルの中の `references/command.md` に同梱し、その出所を `SKILL.md` の `## Guidelines Source` の節に書いている（<https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/SKILL.md#guidelines-source>）。
+`SKILL.md` に `## Guidelines Source` の節を持つ `web-design-guidelines` は、規則を commit で固定してスキルの中の `references/command.md` に同梱し、その出所を節に書く（<https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/SKILL.md#guidelines-source>）。
 
 - 使ったときは、その節の `Source:` の URL と SHA-256 を `design_review.rules_note` に書く。インストール済みの `references/command.md` の SHA-256 が節の値と違えば、違うことも書く。
-- その節が無いバージョンは、規則を毎回ネットワークから取得して結果を固定できないので使わない。同梱の観点だけで点検し、`gh skill update` で更新すれば使えることを報告に書く。
+- その節が無いバージョンは、規則を毎回ネットワークから取得して結果を固定できないので使わない。同梱の観点だけで点検して `design_review.source` に `bundled` と書き、`gh skill update` で更新すれば使えることを報告に書く。
 
 このスキルは、指摘を `ファイル:行` の形で出す。点検の対象は、機能の画面を作る新側のソース（部品・スタイル・マークアップ）である。
 
@@ -52,6 +52,8 @@
 3. 位置を測る。要素の箱ではなく、文字やアイコンが描かれた範囲で測る。
    ブラウザで、文字は `Range` の `getBoundingClientRect()`、アイコンは描いた図形の範囲で左端を取る。箱で測ると、余白（padding）の違う部品を誤って指摘にする。
 4. 期待値と実測値を比べる。文字の形による左右の余白の違いがあるので、差が 1px 以内なら揃っているとして扱い、1px を超えたら指摘にする。
+   `Range` で測る範囲は字形そのものではなく文字送りの箱なので、大きな文字（見出しなど）では字形の左右の余白が 1px を超えることがある。
+   大きな文字で差が数 px のときは、撮った画面で字形の左端を目で確かめてから指摘にする。
 
 例を挙げる。表のヘッダーと各行のラベルが同じ列の左端に揃う設計で、幅 1280px・注文が 3 件ある状態の一覧ページを測る。
 ヘッダー「注文番号」の文字の左端が x=24px、各行のラベルの文字の左端が x=32px なら、指摘の `summary` に次のように書く。
