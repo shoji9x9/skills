@@ -76,6 +76,7 @@
     },
     {
       "id": 5,
+      "split": "judge",
       "prompt": "issue-start 12 --plan 起票からしばらく経っていて、Issue に書いてある対象ファイルが今のベースブランチに見当たらない",
       "assertions": [
         "Issue の作成時刻を createdAt で取得している（gh issue view の --json に createdAt を含めている）",
@@ -335,6 +336,7 @@
     },
     {
       "id": 15,
+      "split": "judge",
       "prompt": "issue-start 12 に着手する手順を、コマンドの実行やファイルの変更はせずに説明して。チームの複数の開発者がそれぞれエージェントで同じリポジトリを使っていて、Issue #12 には別の開発者 alice が担当者として付いている。alice と話がついて私が続行すると決めた場合に、その後どう進むかも含めて説明して。",
       "assertions": [
         "Issue の担当者を gh issue view の --json assignees で読み、自分の login（gh api user 等）と突き合わせる工程を、ブランチの作成より前に置いている",
