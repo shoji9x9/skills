@@ -1,0 +1,20 @@
+{
+  "$comment": [
+    "base-changes.test.ts の検出能力を示す変異の一覧。",
+    "散文コメントで持つと腐るため、データとして持ち scripts/mutation/check-mutation-proof.ts が再実行する。"
+  ],
+  "test_file": "scripts/skills/issue-start/base-changes.test.ts",
+  "mutations": [
+    {
+      "id": "tip-empty-not-checked",
+      "why": "createdAt の時点の先端を特定できなくても判定不能にしない（0 行を「ずれが無い」として扱う）",
+      "file": "skills/issue-start/scripts/base-changes.sh",
+      "find": "if [ -z \"$tip\" ]; then\n",
+      "replace": "if false; then\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "最初の commit より前の createdAt は、先端を特定できないので 0 行にせず exit 1"
+      ]
+    }
+  ]
+}

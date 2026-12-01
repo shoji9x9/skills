@@ -1,0 +1,42 @@
+{
+  "$comment": [
+    "assignee.test.ts の検出能力を示す変異の一覧。",
+    "散文コメントで持つと腐るため、データとして持ち scripts/mutation/check-mutation-proof.ts が再実行する。"
+  ],
+  "test_file": "scripts/skills/issue-start/assignee.test.ts",
+  "mutations": [
+    {
+      "id": "before-assign-others-ignored",
+      "why": "割り当てる前に自分以外が付いていても止めない（他の人が着手した Issue に自分も割り当てて進める）",
+      "file": "skills/issue-start/scripts/assignee.sh",
+      "find": "if [ -n \"$others\" ]; then\n\techo \"others=$others\"\n\techo \"自分以外の担当者が付いている",
+      "replace": "if false; then\n\techo \"others=$others\"\n\techo \"自分以外の担当者が付いている",
+      "occurrences": 1,
+      "expect_failing": [
+        "割り当てる前に自分以外（[\"alice\"]）が付いていたら、割り当てずに exit 2",
+        "割り当てる前に自分以外（[\"bob\",\"alice\"]）が付いていたら、割り当てずに exit 2",
+        "割り当てる前に自分以外（[\"bobby\"]）が付いていたら、割り当てずに exit 2",
+        "割り当てる前に自分以外（[\"alice\",\"carol\"]）が付いていたら、割り当てずに exit 2",
+        "--ack で渡していない login は、ack があっても止める"
+      ]
+    },
+    {
+      "id": "after-assign-others-ignored",
+      "why": "割り当てた後に自分以外も付いていても止めない（同時に割り当てた 2 人が両方とも進める）",
+      "file": "skills/issue-start/scripts/assignee.sh",
+      "find": "if [ -n \"$others\" ]; then\n\techo \"others=$others\"\n\techo \"割り当てた後に",
+      "replace": "if false; then\n\techo \"others=$others\"\n\techo \"割り当てた後に",
+      "occurrences": 1,
+      "expect_failing": ["割り当てた後に自分以外も付いていたら exit 3（自分は外さない）"]
+    },
+    {
+      "id": "reread-not-checked",
+      "why": "読み直しで自分が付いたかを確かめない（権限が無く割り当てが成立していないのに着手する）",
+      "file": "skills/issue-start/scripts/assignee.sh",
+      "find": "if ! has_me \"$assignees\"; then\n\techo \"判定不能: 割り当てが成立していない",
+      "replace": "if false; then\n\techo \"判定不能: 割り当てが成立していない",
+      "occurrences": 1,
+      "expect_failing": ["割り当ての終了コードが 0 でも、読み直して自分が付いていなければ exit 1"]
+    }
+  ]
+}

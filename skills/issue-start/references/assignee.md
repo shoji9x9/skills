@@ -11,54 +11,34 @@ step 8 の現状の確認より前に行うので、後で実装済みと分か�
 
 ## 手順
 
+同梱の `scripts/assignee.sh` を実行する。スキルのディレクトリに置いたまま、`bash <絶対パス>` で起動する。
+
 ```bash
-# 1 の確認で利用者が続行を選んだら、1 で示した login を改行区切りで入れて最初から実行し直す（既定は空）
-acked=''
-me=$(gh api user --jq .login </dev/null)
-[ -n "$me" ] || { echo '判定不能: 自分の login を取得できない（ユーザーでないトークンの可能性）' >&2; exit 1; }
-# me と acked を除いた担当者を返す（全行が除かれた grep の終了コード 1 は該当なしなので吸収する。pipefail 下でも落ちない）
-others_of() {
-  printf '%s\n' "$1" | { grep -vxF -- "$me" || true; } \
-    | if [ -n "$acked" ]; then { grep -vxF -f <(printf '%s\n' "$acked") || true; }; else cat; fi | sed '/^$/d'
-}
-
-# 1. 担当者を確かめる
-assignees=$(gh issue view <番号> --repo <owner>/<repo> --json assignees --jq '.assignees[].login' </dev/null) \
-  || { echo '判定不能: 担当者を取得できない' >&2; exit 1; }
-others=$(others_of "$assignees")
-if [ -n "$others" ]; then
-  # 割り当てずにここで止まり、利用者に確認する（続行が選ばれたら、示した login を acked に入れて実行し直す）
-  echo "自分以外の担当者が付いている: $(printf '%s' "$others" | tr '\n' ',')" >&2
-  exit 2
-fi
-
-# 2. 自分が付いていなければ割り当てる
-if ! printf '%s\n' "$assignees" | grep -qxF -- "$me"; then
-  gh issue edit <番号> --repo <owner>/<repo> --add-assignee @me </dev/null
-fi
-
-# 3. 読み直す
-assignees=$(gh issue view <番号> --repo <owner>/<repo> --json assignees --jq '.assignees[].login' </dev/null) \
-  || { echo '判定不能: 担当者を読み直せない' >&2; exit 1; }
-printf '%s\n' "$assignees" | grep -qxF -- "$me" \
-  || { echo '割り当てが成立していない（権限不足等）' >&2; exit 1; }
-others=$(others_of "$assignees")
-# others が空でなければ（acked で承知済みの login は除いてある）、止まって自分を外すかを利用者に確認する
+bash <このスキルのディレクトリ>/scripts/assignee.sh '<owner>/<repo>' '<番号>'
 ```
 
-| 観測 | 扱い |
-| --- | --- |
-| 1 で `others` が空でない | 他の開発者が着手している可能性がある。割り当てず、ブランチも作らずに止まる。担当者の login を示して、続けるか中止するかを利用者に確認する |
-| 1 で自分だけが付いている | 2 を飛ばして、3 に進む（`--add-assignee` は何度送っても同じ結果になるが、送らない） |
-| 3 で自分が付いていない | 割り当てができていない（権限が足りないなど）。`gh issue edit` の終了コードが 0 でも合格として扱わず、止まって利用者に確認する |
-| 3 で `others` が空でない | 2 人が同時に 2 を通った。止まって担当者の login を示し、自分を外すか（`gh issue edit <番号> --repo <owner>/<repo> --remove-assignee @me`）を利用者に確認する。外すかどうかを自分で決めない |
-| 3 で自分だけが付いている | 着手してよい。step 5 の残り（同じ番号のブランチの確認）に進む |
+スクリプトは次の 3 つを順に行う。
 
-- **取得の失敗を「担当者なし」として扱わない。** `me` が空のときや、`gh issue view` が 0 以外で終わったときは、判定できないとして止まる。空の担当者の一覧と区別できないからである。
-- `me` を取得できないのは、ユーザーでないトークン（GitHub App のインストールトークンや、Actions の `GITHUB_TOKEN`）で認証している場合が多い。
+1. 担当者を確かめる。自分の login を `gh api user` で、担当者を `gh issue view --json assignees` で取得し、自分以外が付いていれば割り当てずに止まる
+2. 自分が付いていなければ、`gh issue edit --add-assignee @me` で割り当てる
+3. 担当者を読み直し、自分が付いたことと、自分以外が付いていないことを確かめる
+
+1 の確認で利用者が続行を選んだら、示した login を `--ack <login>` で渡して（複数なら繰り返して）、最初から実行し直す。
+`--ack` で渡した login は、1 と 3 の「自分以外」から除く。
+
+| 終了コード | 観測 | 扱い |
+| --- | --- | --- |
+| 2 | 1 で自分以外が付いていた。stdout の `others=` に login を出す | 他の開発者が着手している可能性がある。割り当てず、ブランチも作らずに止まる。担当者の login を示して、続けるか中止するかを利用者に確認する |
+| 1 | 自分の login か担当者を取得できない。または、3 で自分が付いていない（権限が足りないなど） | 判定できないとして止まり、stderr の理由を示して利用者に確認する。`gh issue edit` の終了コードが 0 でも、3 で自分が付いていなければ合格として扱わない |
+| 3 | 3 で自分以外も付いていた。stdout の `others=` に login を出す | 2 人が同時に割り当てた。止まって担当者の login を示し、自分を外すか（`gh issue edit <番号> --repo <owner>/<repo> --remove-assignee @me`）を利用者に確認する。外すかどうかを自分で決めない |
+| 0 | 自分だけが付いている（1 で既に付いていたら、2 の割り当ては送らない） | 着手してよい。step 5 の残り（同じ番号のブランチの確認）に進む |
+| 64 | 引数の誤り | 引数を直して実行し直す |
+
+- **取得の失敗を「担当者なし」として扱わない。** スクリプトは、自分の login が空のときや、`gh issue view` が 0 以外で終わったときに 1 で終わる。空の担当者の一覧と区別できないからである。
+- 自分の login を取得できないのは、ユーザーでないトークン（GitHub App のインストールトークンや、Actions の `GITHUB_TOKEN`）で認証している場合が多い。
   [Endpoints available for GitHub App installation access tokens](https://docs.github.com/en/rest/authentication/endpoints-available-for-github-app-installation-access-tokens) に `GET /user` は無い。
   この環境では担当者による排他が成り立たない。担当者の確認を飛ばして続けるか、中止するかを利用者に確認する（無人の実行では、その Issue を止めて理由を残す）。
 - 利用者が 1 の確認で続けると選んだ場合も、自分を割り当てて 3 で読み直す（この後に確認する相手に、自分が着手したことを知らせるため）。
-  1 で示した login を `acked` に入れて最初から実行し直すと、1 と 3 はその login を除いて判定する。
+  1 で示した login を `--ack` で渡して最初から実行し直すと、1 と 3 はその login を除いて判定する。
   3 で止まるのは、承知済みの担当者以外が増えていたときだけになり、同じ確認を繰り返さない。
 - 利用者に確認できない呼び出し元（無人の実行）は、確認の代わりにその Issue を止め、理由と担当者の login を残す。自分を外す操作は、無人では行わない。
