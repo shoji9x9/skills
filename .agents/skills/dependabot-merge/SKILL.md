@@ -257,6 +257,7 @@ gh api graphql --paginate -f query='query($endCursor: String) {
 - 中身も、手で足した commit が無い状態から、そのコマンドで同じものを作れる。
   手で足した commit より前の、Dependabot の最後の commit を一時的な worktree（`git worktree add --detach <dir> <oid>`）に取り出し、そこでコマンドを実行する。
   `git add -A` の後に `git diff --cached --stat <PR の head>` が空になれば当たる。確かめたら `git worktree remove --force <dir>` で消す。
+  消す前に、取り出した commit の oid と差分が空だった結果を控えておく。例外を使うときの PR コメント（下の手順 4）に書く。
   作業中のツリーで確かめると、残った変更が後の手順の checkout と競合する。
   PR の head で実行し直すだけでは確かめられない。既にある出力を入力に使うコマンド（Gradle の `--update-locks` で一部の依存だけを更新する、など）は、手で固定した値を保つからである
   （[Gradle の Dependency Locking](https://docs.gradle.org/current/userguide/dependency_locking.html#sec:updating-lock-state-entries-selectively)）。
@@ -275,7 +276,7 @@ merge commit（親が 2 つ以上ある commit）は例外に当たらないも�
 4. 例外を使ったことを PR のコメントに記録する（「判断の記録（PR コメント）」の方法で投稿する）。
    recreate させた理由（base に遅れた、など）、作り直したコマンドとそれを書いた文書、作り直したファイルを書く。
    あわせて、手で足した commit を消してよいと判断した根拠を書く。
-   値は、例外の判定のときに控えておく。recreate の後は手で足した commit が head から消え、worktree も消しているので、後から取り直せない。
+   値は、例外の判定のときに控えておく。recreate の後は手で足した commit が head から消え、worktree も消しているので、後から再取得できない。
    - 手で足した commit の oid と、それぞれが変えたファイル。どのファイルもコマンドの出力だったこと
    - worktree に取り出した Dependabot の最後の commit の oid と、そこで作り直した結果が PR の head と差分なしだったこと
 
