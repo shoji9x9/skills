@@ -352,7 +352,8 @@ jobs:
           effort: ${{ steps.settings.outputs.effort }}
 
       # `node-version` を省くと setup-node は何も入れず、ランナーの既定 Node に依存する。
-      # Copilot CLI は Node 22 以上を要求するので明示する。Codex CLI を直接実行するときも、codex-action と同じ Node 24 を使う。メジャーは、その条件を満たす LTS の 24 にする。
+      # Copilot CLI は Node 22 以上を要求するので明示する。メジャーは、その条件を満たす LTS の 24 にする。
+      # Codex CLI を直接実行するときも、codex-action と同じ Node 24 を使う。
       # `check-latest` が false（デフォルト）だと、setup-node はランナーのキャッシュに 24.x があればそれを使う。
       # その場合、ランナーのイメージが更新されるまで、公開済みのセキュリティリリースより古い Node で
       # Copilot CLI を動かし、Copilot の API へ接続する。
@@ -397,7 +398,8 @@ jobs:
           EFFORT: ${{ steps.settings.outputs.effort }}
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
-          npm install -g "@openai/codex"
+          # install は secret を外した環境で実行する。パッケージの install のスクリプトに secret を渡さない。
+          env -u CODEX_ACCESS_TOKEN -u AWS_BEARER_TOKEN_BEDROCK npm install -g "@openai/codex"
           if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
             if [ "$(sysctl -n kernel.unprivileged_userns_clone 2>/dev/null || true)" = 0 ]; then
               sudo sysctl -w kernel.unprivileged_userns_clone=1

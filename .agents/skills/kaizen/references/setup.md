@@ -812,7 +812,7 @@ codex の資格情報は、`kaizen.jsonc` の `schedule_codex_auth` で選ぶ。
 |-----------------------|-------------------|---------------|
 | `api-key`（デフォルト） | `OPENAI_API_KEY` | なし |
 | `access-token` | `CODEX_ACCESS_TOKEN`（ChatGPT Business と Enterprise の [Codex access token](https://learn.chatgpt.com/docs/enterprise/access-tokens)） | なし |
-| `bedrock` | `AWS_BEARER_TOKEN_BEDROCK`（[Amazon Bedrock](https://learn.chatgpt.com/docs/amazon-bedrock) の API key） | `schedule_bedrock_region`（`us-east-1` など）。無ければ設定を解決するステップが exit 1 で止まる |
+| `bedrock` | `AWS_BEARER_TOKEN_BEDROCK`（[Amazon Bedrock](https://learn.chatgpt.com/docs/amazon-bedrock) の API key） | `schedule_bedrock_region`（`us-east-1` など）。無ければ設定を解決するステップが exit 1 で止まる。`schedule_model` には、同じ文書が挙げる Bedrock のモデル ID を書く（省いたときに Codex がどのモデルを選ぶかは確かめていない） |
 
 - `openai/codex-action` は、`openai-api-key` の入力が空だと起動の途中で失敗する（v1.14 で確かめた）。そのため、`access-token` と `bedrock` では、ワークフローが npm で Codex CLI を入れて `codex exec` を直接実行する。
 - API key のときは、codex-action が key を Codex のプロセスに持たせずに中継する。`access-token` と `bedrock` では、secret を環境変数で渡すので、Codex のプロセスが secret を持つ。

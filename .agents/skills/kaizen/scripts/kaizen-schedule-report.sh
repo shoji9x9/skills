@@ -336,8 +336,10 @@ resolve_config() {
 			warn "bedrock_region=${bedrock_region} は codex_auth=${codex_kind} では使わないので無視する"
 			bedrock_region=""
 		fi
-	elif [ "$(kaizen_config_source schedule_codex_auth || true)" != default ] ||
-		[ -n "$(kaizen_config_value schedule_bedrock_region || true)" ]; then
+	elif [ -z "${config_unloadable}" ] && {
+		[ "$(kaizen_config_source schedule_codex_auth || true)" != default ] ||
+			[ -n "$(kaizen_config_value schedule_bedrock_region || true)" ]
+	}; then
 		warn "schedule_codex_auth と schedule_bedrock_region は agent=${agent} では使わないので無視する（対応は codex のみ）"
 	fi
 
