@@ -1017,3 +1017,22 @@ test("表を書いた後に計画を変えたら、古い表として落とす",
   const r = run({ issueData, tableData: { ...stale, split_pr: "pr-1" } });
   expect(r.codes).toContain("stale-issue");
 });
+
+test("前の PR の根拠にこの PR の根拠を足した行は、足した根拠の役割を確かめる", () => {
+  const r = splitRun({
+    comments: [
+      plan([
+        ["pr-1", [ITEM_A]],
+        ["pr-2", [ITEM_B]],
+      ]),
+      resultComment(PR_1_URL, [ITEM_A]),
+    ],
+    splitPr: "pr-2",
+    rows: (base) => [
+      { ...base[0], strength: "read", evidence: [{ kind: "pr", ref: PR_1_URL }, IMPL] },
+      { ...base[1], evidence: [IMPL, TEST] },
+    ],
+    changed: ["src/app.js", "test/app.test.js"],
+  });
+  expect(r.codes).toEqual(["test-missing"]);
+});

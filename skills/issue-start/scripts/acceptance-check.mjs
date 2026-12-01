@@ -689,8 +689,12 @@ function checkMet(raw, row, ctx) {
   const { valid, hasCommand, hasPr } = scanEvidence({ raw, evidence, row }, ctx);
   // 役割を書いたかは、形の誤った根拠も含めて判定する（誤った根拠だけが役割を持つ行を、役割の無い行と取り違えない）。
   const roleWritten = evidence.some((e) => isObject(e) && e.role !== undefined);
-  // 前の PR が満たした行は、実装とテストの根拠を前の PR の突き合わせで確かめている（テストはその PR の差分にある）。
-  if (evidence.length > 0 && !hasPr) checkRoles({ raw, evidence: valid, roleWritten, row }, ctx);
+  // 前の PR だけを根拠にした行は、実装とテストの根拠を前の PR の突き合わせで確かめている（テストはその PR の差分にある）。
+  // この PR の根拠も足した行は、足した根拠の役割を確かめる。
+  const own = valid.filter((e) => e.kind !== "pr");
+  if (evidence.length > 0 && !(hasPr && own.length === 0)) {
+    checkRoles({ raw, evidence: own, roleWritten, row }, ctx);
+  }
   if (typeof raw.strength !== "string" || !STRENGTHS.includes(raw.strength)) {
     ctx.add("strength-invalid", row, `strength が語彙外: ${String(raw.strength)}`);
   } else if (raw.strength === "measured" && !hasCommand && !hasPr) {
@@ -817,19 +821,22 @@ function checkPendingDecision(raw, row, ctx) {
  */
 function checkLater(raw, row, ctx) {
   // 後工程が満たす条件は、どの工程が満たすかを書かなければ誰も満たさない。
-  if (!nonEmptyString(raw.owner))
+  if (!nonEmptyString(raw.owner)) {
     ctx.add("owner-missing", row, "later には満たす後工程（owner）が要る");
+    return;
+  }
   // どの後工程へ回してよいかは呼び出し元が決める（--allow-later）。実装役が「後で」と書いて外せないようにする。
-  else if (ctx.allowLater.has(raw.owner)) return;
+  if (ctx.allowLater.has(raw.owner)) return;
   // 分割した PR では、利用者が承認した計画が、どの項目をどの後の PR へ回すかを決める。
-  else if (ctx.split !== null)
+  if (ctx.split !== null) {
     checkLaterInPlan({ owner: raw.owner, criterion: raw.criterion, row }, ctx.split, ctx.add);
-  else
-    ctx.add(
-      "owner-not-allowed",
-      row,
-      `later の owner が呼び出し元の許した後工程に無い: ${raw.owner}`,
-    );
+    return;
+  }
+  ctx.add(
+    "owner-not-allowed",
+    row,
+    `later の owner が呼び出し元の許した後工程に無い: ${raw.owner}`,
+  );
 }
 
 /**
