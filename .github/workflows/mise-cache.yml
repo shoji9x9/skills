@@ -1,0 +1,48 @@
+name: mise cache
+
+# PR の CI が読む mise のキャッシュを、main に作る（Issue #1193）。
+# PR の run が保存したキャッシュは、その PR の ref からしか読めない。ほかの PR が読めるのは、デフォルトブランチのキャッシュだけである
+# （https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache）。
+# CI は main への push で実行しないので（ci.yml）、main にキャッシュが無いと、PR の最初の run で全ジョブが mise のツールを一斉にダウンロードする。
+# そのダウンロードは途中で切れることがあり、mise は checksum が lock と合わずに失敗する。mise は checksum の失敗を再試行しない。
+#
+# キーは、mise の設定ファイル（mise.toml・mise.lock）のハッシュと、30 日ごとに変わる期間の番号で決まる（jdx/mise-action の
+# DEFAULT_CACHE_KEY_TEMPLATE と cache_max_age_days）。設定が変わったときは push で、期間や runner のイメージが変わったときは毎日の
+# 定期実行で作る。週次のワークフロー（outdated.yml など）も同じキーで保存するが、それだけでは次の週次の run まで最大 6 日、main に無い。
+# キーが一致するよう、mise-action の入力は ci.yml と同じ（指定なし）にし、runner も ci.yml と同じにする。
+# 同じキーのキャッシュが既にあれば、mise-action は保存しない。
+on:
+  push:
+    branches: [main]
+    paths:
+      - mise.toml
+      - mise.lock
+      - .github/workflows/mise-cache.yml
+  schedule:
+    # 毎日 09:30 JST（00:30 UTC）。期間は UTC の 0 時に変わる。週次の処理の一覧と、時刻を決めるときの決まりは docs/weekly-schedule.md にある。
+    - cron: "30 0 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  mise-cache:
+    name: Save mise cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0

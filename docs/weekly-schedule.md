@@ -22,6 +22,12 @@ GitHub Actions の `schedule` と Dependabot で毎週動く処理の、曜日�
 | --- | --- | --- | --- |
 | 毎月 1 日 | 09:30（00:30） | 点検 | `check-pricing-drift.yml`（[`pricing-drift.md`](pricing-drift.md)） |
 
+毎日の処理は、時刻だけで決める。
+
+| 頻度 | JST（UTC） | 系統 | 処理 |
+| --- | --- | --- | --- |
+| 毎日 | 09:30（00:30） | CI のキャッシュ | `mise-cache.yml`（PR の CI が読む mise のキャッシュを main に作る） |
+
 月曜には、人の対応が要る依存の処理を集める。
 `mutation-proof.yml` の全件の実行は、依存のバージョンを上げて検査が変わった宣言を確かめるためのものなので、月曜に依存の PR をマージした後の火曜に置く。
 `prose-lint.yml` は、PR で変えたファイルだけを見る文章のチェックを全件に当てる。全件の測定の系統なので、`mutation-proof.yml` と同じ時刻に置く。
