@@ -244,22 +244,26 @@ describe("設定解決（層・デフォルト値への置き換え）", () => {
   // | claude | bedrock                            | あり         | 両方を空にして警告                       |
   // | -      | 不正                                | 不正          | exit 1（スキーマ）                       |
   test.each([
-    ["", "api-key", ""],
-    [', "schedule_codex_auth": "access-token"', "access-token", ""],
-    [
-      ', "schedule_codex_auth": "bedrock", "schedule_bedrock_region": "us-east-1"',
-      "bedrock",
-      "us-east-1",
-    ],
-  ])("agent が codex なら、資格情報の種類（追加のキー %j）を出す", (extra, auth, region) => {
-    const config = `{ "schedule_agent": "codex"${extra} }\n`;
-    withProject({ notes: { a: {} }, config }, (p) => {
-      const { status, settings } = run(p, ["config"]);
-      expect(status).toBe(0);
-      expect(settings.codex_auth).toBe(auth);
-      expect(settings.bedrock_region).toBe(region);
-    });
-  });
+    { extra: "", want: { codex_auth: "api-key", bedrock_region: "", codex_runner: "action" } },
+    {
+      extra: ', "schedule_codex_auth": "access-token"',
+      want: { codex_auth: "access-token", bedrock_region: "", codex_runner: "cli" },
+    },
+    {
+      extra: ', "schedule_codex_auth": "bedrock", "schedule_bedrock_region": "us-east-1"',
+      want: { codex_auth: "bedrock", bedrock_region: "us-east-1", codex_runner: "cli" },
+    },
+  ])(
+    "agent が codex なら、資格情報の種類（追加のキー $extra）と起動の形を出す",
+    ({ extra, want }) => {
+      const config = `{ "schedule_agent": "codex"${extra} }\n`;
+      withProject({ notes: { a: {} }, config }, (p) => {
+        const { status, settings } = run(p, ["config"]);
+        expect(status).toBe(0);
+        expect(settings).toMatchObject(want);
+      });
+    },
+  );
 
   test("bedrock なのにリージョンが無ければ、exit 1 で止めて理由を出す", () => {
     const config = '{ "schedule_agent": "codex", "schedule_codex_auth": "bedrock" }\n';
@@ -290,6 +294,7 @@ describe("設定解決（層・デフォルト値への置き換え）", () => {
       expect(status).toBe(0);
       expect(settings.codex_auth).toBe("");
       expect(settings.bedrock_region).toBe("");
+      expect(settings.codex_runner).toBe("");
       expect(stderr).toContain("agent=claude では使わない");
     });
   });

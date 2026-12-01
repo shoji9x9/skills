@@ -77,7 +77,6 @@ jobs:
       agent: ${{ steps.settings.outputs.agent }}
       model: ${{ steps.settings.outputs.model }}
       effort: ${{ steps.settings.outputs.effort }}
-      codex_auth: ${{ steps.settings.outputs.codex_auth }}
       pending_count: ${{ steps.settings.outputs.pending_count }}
       script: ${{ steps.locate.outputs.script }}
       lib: ${{ steps.locate.outputs.lib }}
@@ -340,7 +339,7 @@ jobs:
       # そのため、この 2 つは後の「Run Codex CLI」で Codex CLI を直接実行する。
       - name: Run Codex
         id: run-codex
-        if: steps.cred.outputs.present == 'true' && steps.settings.outputs.agent == 'codex' && steps.settings.outputs.codex_auth == 'api-key' && steps.codex-profile.outcome == 'success'
+        if: steps.cred.outputs.present == 'true' && steps.settings.outputs.codex_runner == 'action' && steps.codex-profile.outcome == 'success'
         continue-on-error: true
         uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
         with:
@@ -365,7 +364,7 @@ jobs:
         if: >-
           steps.cred.outputs.present == 'true' &&
           (steps.settings.outputs.agent == 'copilot' ||
-          (steps.settings.outputs.agent == 'codex' && steps.settings.outputs.codex_auth != 'api-key'))
+          steps.settings.outputs.codex_runner == 'cli')
         continue-on-error: true
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -387,7 +386,7 @@ jobs:
       # Codex CLI のバージョンは固定しない。codex-action も、codex-version を渡さなければ最新を入れる。
       - name: Run Codex CLI
         id: run-codex-cli
-        if: steps.cred.outputs.present == 'true' && steps.settings.outputs.agent == 'codex' && steps.settings.outputs.codex_auth != 'api-key' && steps.codex-profile.outcome == 'success'
+        if: steps.cred.outputs.present == 'true' && steps.settings.outputs.codex_runner == 'cli' && steps.codex-profile.outcome == 'success'
         continue-on-error: true
         env:
           CODEX_HOME: ${{ runner.temp }}/codex-home

@@ -346,6 +346,13 @@ resolve_config() {
 	resolved_model=${model}
 	resolved_effort=${effort}
 	resolved_codex_kind=${codex_kind}
+	# 起動の形。codex-action は openai-api-key が空だと起動の途中で失敗するので、api-key 以外は CLI を直接実行する。
+	# workflow はこの値だけを見て起動するステップを選ぶ（資格情報の種類を if に書き並べない）。
+	case "${codex_kind}" in
+	"") resolved_codex_runner="" ;;
+	api-key) resolved_codex_runner=action ;;
+	*) resolved_codex_runner=cli ;;
+	esac
 	resolved_bedrock_region=${bedrock_region}
 }
 
@@ -377,6 +384,7 @@ cmd_config() {
 	printf 'effort=%s\n' "${resolved_effort}"
 	printf 'codex_auth=%s\n' "${resolved_codex_kind}"
 	printf 'bedrock_region=%s\n' "${resolved_bedrock_region}"
+	printf 'codex_runner=%s\n' "${resolved_codex_runner}"
 	printf 'pending_count=%s\n' "${count}"
 }
 

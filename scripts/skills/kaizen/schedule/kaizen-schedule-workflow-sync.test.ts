@@ -335,11 +335,11 @@ describe("エージェントが読める範囲を、リポジトリの中に限�
   test("Codex は、資格情報の種類ごとに 1 つのステップで起動し、選んだ資格情報の secret だけを渡す", () => {
     const action = one((s) => /codex-action/.test(s.uses ?? ""), "codex-action のステップ");
     const cli = one((s) => CODEX_CLI_LINE.test(s.run ?? ""), "Codex CLI のステップ");
-    expect(action.if).toContain("steps.settings.outputs.codex_auth == 'api-key'");
-    expect(cli.if).toContain("steps.settings.outputs.codex_auth != 'api-key'");
+    // 起動の形（codex_runner）は、設定を解決するスクリプトが資格情報の種類から決める。
+    expect(action.if).toContain("steps.settings.outputs.codex_runner == 'action'");
+    expect(cli.if).toContain("steps.settings.outputs.codex_runner == 'cli'");
     for (const step of [action, cli]) {
       expect(step.if).toContain("steps.codex-profile.outcome == 'success'");
-      expect(step.if).toContain("steps.settings.outputs.agent == 'codex'");
     }
     expect(String(action.with?.["openai-api-key"])).toBe("${{ secrets.OPENAI_API_KEY }}");
     expect(cli.env?.CODEX_ACCESS_TOKEN).toBe(
