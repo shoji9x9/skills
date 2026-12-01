@@ -584,6 +584,9 @@ fixture の検査も strict のままにする。型が足りない fixture は�
 | branch 名を `feature/<issue番号>-<英語の短い説明>` にする（`AGENTS.md`「ブランチ運用」） | `issue-start` と `issue-batch` が `gh issue develop` で名前を決めて作る。PR の head の branch で規約に合わないのは、週次のセルフ点検の自動の PR（規約が例外として決めた `self-review/fixes-...`）と、Dependabot が作る PR のほかは、計測のための一時的な branch（`probe/`・`measure/`・`tmp/`）だけである。チェックは、例外の一覧を持たないと、それらも止めてしまう |
 | `package-lock.json` を作らない（`AGENTS.md`「技術スタック」） | 作った記録が無い。作ると新しいファイルとして commit の差分に出るので、レビューで気付ける |
 | `.agents/rules/doc-altitude.md` の Tier の表と `scripts/gates/docs/doc-tiers.json` を同じ内容に保つ | 食い違った記録が無い。表の文書の列（private skill の説明など）は JSON の glob と字面が違い、突き合わせに書き方ごとの分岐が要る |
+| 配布スキルの curl で、変数の値を `--data-urlencode` で送る（`.agents/rules/curl-data-urlencode.md`） | 誤った記録は `box` スキルの 1 件だけである。curl の値の渡し方（`-d`・`--data`・`-G`・URL のクエリ・`@file`）は書き方が多く、チェックは書き方ごとの分岐が要る |
+| `scripts/` と `scripts/gates/` の直下にファイルを置かない（`AGENTS.md`「ディレクトリ構造」） | 置いた記録が無い。置くと新しいファイルとして commit の差分に出るので、レビューで気付ける |
+| 外向きの操作の本文をファイルで渡す（`gh pr` と `gh issue` は `--body-file`、`gh api` は `-F body=@<path>` か `--input`。`AGENTS.md`「外向きの操作と破壊的な操作」） | 誤った記録は 2 件である。`gh api` に `--body-file` を渡した 1 件は、その場で失敗したので気付けた。本文を stdin で渡した 1 件は、空の本文で Issue が作られたが、エージェントが作った Issue を確かめて気付いた。コマンドの文字列で判定する Hook は、引用の中の文章（commit message・`grep` の引数）も止める |
 
 ### 同梱するパッケージの更新
 
