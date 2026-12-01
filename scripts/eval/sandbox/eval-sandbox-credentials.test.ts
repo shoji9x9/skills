@@ -207,6 +207,14 @@ describe.concurrent("runtime dir と CLI の場所", () => {
     expect(flagValues(bwrapArgs, "--proc")).toEqual(["/proc"]);
   });
 
+  // Issue #1190。操作者のセッションに残ると、run は制御端末に TIOCSTI で入力を送れる場合がある。
+  test("run に、セッションを別に持たせる", async () => {
+    const { result, bwrapArgs } = await sandbox(["--version"]);
+    expect(result.status, result.stderr).toBe(0);
+    if (bwrapArgs === null) throw new Error("bwrap が呼ばれていない");
+    expect(bwrapArgs).toContain("--new-session");
+  });
+
   test("stage 6 は、ホストの上で実行されると、PID 名前空間とホストのプロセスが見えるので失敗にする", async () => {
     const { result } = await sandbox(["--verify", "MARKER"], {
       env: { FAKE_BWRAP_MODE: "exec-processes" },
@@ -215,6 +223,18 @@ describe.concurrent("runtime dir と CLI の場所", () => {
     expect(result.stdout).toContain("stage6 positive control (own /proc entry): readable (ok)");
     expect(result.stdout).toContain("stage6 host PID namespace: SHARED (FAIL)");
     expect(result.stdout).toMatch(/^stage6 host process \d+: VISIBLE \(FAIL\)$/mu);
+  });
+
+  test("stage 7 は、ホストの上で実行されると、eval-sandbox.sh と同じセッションなので失敗にする", async () => {
+    // セッションの番号は、ホストと同じ PID 名前空間にいるときだけ比べるので、PID 名前空間の値は上書きしない。
+    // stage 6 の名前空間の行も失敗するので、stage 7 の判定は行の出力で確かめる。
+    const { result } = await sandbox(["--verify", "MARKER"], {
+      env: { FAKE_BWRAP_MODE: "exec-processes" },
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toContain(
+      "stage7 own session: SHARED (FAIL: the run stays in the session of this script, which may hold a controlling terminal)",
+    );
   });
 
   // PID 名前空間だけを分けてホストの /proc を見せる構成では、名前空間の行は ok になる。プロセスの行が失敗にする。
@@ -247,15 +267,17 @@ describe.concurrent("runtime dir と CLI の場所", () => {
   });
 
   test("stage 6 は、同じ番号の項目の comm が eval-sandbox.sh と違えば、run の中の別のプロセスとして通す", async () => {
-    // ホストの上で実行するので、PID 名前空間の値も別のものに上書きし、stage 6 のすべての行を ok にする。
+    // ホストの上で実行するので、PID 名前空間の値を別のものに上書きし、stage 6 と 7 のすべての行を ok にする。
+    // PID 名前空間が別なら stage 7 はセッションの番号を比べないが、念のため番号も別のものにする。
     // ほかの stage はスタブが実行しないので、終了コードはこの stage の判定で決まる。
     const { result } = await sandbox(["--verify", "MARKER"], {
       env: {
         FAKE_BWRAP_MODE: "exec-processes",
-        FAKE_BWRAP_SET_ENV: "HOST_COMM=not-this-shell HOST_PIDNS=pid:[0]",
+        FAKE_BWRAP_SET_ENV: "HOST_COMM=not-this-shell HOST_PIDNS=pid:[0] HOST_SID=-1",
       },
     });
     expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("stage7 own session: separate (ok)");
     expect(result.stdout).toContain("stage6 host PID namespace: separate (ok)");
     expect(result.stdout).toMatch(
       /^stage6 host process \d+: hidden \(ok; the pid belongs to .+ inside\)$/mu,
