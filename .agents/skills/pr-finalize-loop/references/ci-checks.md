@@ -23,7 +23,8 @@ gh pr checks <番号> --repo <owner>/<repo> --watch --fail-fast
 
   結果を「failed」「pending」「未登録」に分けて扱い、pending にまとめない。
 
-  - `bucket` が `fail` か `cancel` の行がある: CI の失敗が確定しているので、待たずに「CI 失敗ログの取得」に進む。
+  - `bucket` が `fail` の行がある: CI の失敗が確定しているので、待たずに「CI 失敗ログの取得」に進む。
+    `cancel` の行は、取り消しの理由で失敗か待つかが変わるので、「取り消されたジョブの理由を区別する」で分けてから扱う。
     `mergeStateStatus` が変わるのを待つことで代わりにしない。必須チェックが失敗した PR は `BLOCKED` のままで `CLEAN` や `UNSTABLE` にならないので、CI が失敗していると、反復のたびにポーリングの上限まで時間を使ってしまう。
   - `pending` が残っている: 「CI の完了を待つ」の上限の中で確かめ直す。
   - すべてが pending でなく、`fail` も `cancel` も無い: CI が完了して成功したとみなす。補助として、`gh pr view <番号> --repo <owner>/<repo> --json mergeStateStatus` が `CLEAN` か `UNSTABLE` であることも確かめられる。
@@ -37,14 +38,48 @@ gh pr checks <番号> --repo <owner>/<repo> --watch --fail-fast
 
 ```bash
 gh pr checks <番号> --repo <owner>/<repo> --json name,state,bucket,link \
-  --jq '.[] | select(.bucket=="fail")'
+  --jq '.[] | select(.bucket=="fail" or .bucket=="cancel")'
 gh run view <run-id> --repo <owner>/<repo> --log-failed   # 失敗ジョブのログだけ表示
 ```
 
 - `bucket` は、`state` を `pass`・`fail`・`pending`・`skipping`・`cancel` に分類した値である。
   `fail` には `FAILURE` と `ERROR` だけでなく、`TIMED_OUT`・`ACTION_REQUIRED`・`STARTUP_FAILURE` も入るので、`state` を直接並べるより失敗を取りこぼさない。
-  キャンセルも拾うなら、`or .bucket=="cancel"` を足す。
+  ただし、GitHub Actions のジョブが `timeout-minutes` を超えたときの結論は `TIMED_OUT` ではなく `CANCELLED` で、`cancel` に入る。
+  `concurrency` の `cancel-in-progress` で新しい run に取り消されたジョブも、同じ `cancel` に入る。
+  `cancel` の行は、下の「取り消されたジョブの理由を区別する」で、失敗に数えるかを決める。
 - `link` から run-id を取り、`--log-failed` で失敗したステップのログに絞る。原因はコードの事実と照らして判断し、推測で広い範囲を書き換えない。
+- `--log-failed` は、結論が `failure` のジョブのログだけを出し、取り消されたジョブのログを出さない。
+  時間の上限で取り消されたジョブだけが失敗した run では、何も出さずに exit 0 で終わる。
+  同じ run に `failure` のジョブ（matrix のジョブをまとめるジョブなど）があれば、そのジョブのログだけを出す。
+  どちらの場合も、取り消されたジョブのログは下の `--job` で取得する。
+
+### 取り消されたジョブの理由を区別する
+
+`cancel` の行は、ジョブの check-run の注記（annotation）で、取り消された理由を区別する。
+注記を読まずに新しい push による取り消しとみなすと、時間の上限で取り消されたジョブを待ち続け、反復ごとに上限の時間を失う。
+`link`（`.../actions/runs/<run-id>/job/<job-id>`）の `<job-id>` は、check-run の ID と同じである。
+
+```bash
+gh api "repos/<owner>/<repo>/check-runs/<job-id>/annotations" --jq '.[] | [.annotation_level, .message] | @tsv'
+```
+
+| 注記の文 | 取り消した理由 | 扱い |
+| --- | --- | --- |
+| `The job has exceeded the maximum execution time of <時間>` | ジョブの `timeout-minutes` を超えた | CI の失敗に数え、`SKILL.md` の手順 3 で直す |
+| `Canceling since a higher priority waiting request for <concurrency の group> exists` | 同じ group の新しい run に取り消された | 失敗に数えない。PR の HEAD の CI を待つ |
+| どちらも無い、または注記を取得できない | 判定できない | 失敗にも成功にも数えず、待ち続けない |
+
+- 時間の上限で取り消されたジョブのログは、`gh run view --job <job-id> --repo <owner>/<repo> --log` で取得する。
+  このログはステップの名前が `UNKNOWN STEP` になることがあるので、`##[error]The operation was canceled.` の直前の出力で、上限に達したときの処理を確かめる。
+  上限を上げるか、遅くなった処理を速くするかは、run の所要時間とワークフローの `timeout-minutes` を比べて決める。
+- 新しい run に取り消されたときは、取り消された run の `headSha`（`gh run view <run-id> --json headSha`）が PR の HEAD と同じかを確かめる。
+  違えば古い HEAD の run なので、HEAD の CI を「CI の完了を待つ」で待つ。
+  同じなら、同じ HEAD の新しい run（同じワークフロー）が `gh api "repos/<owner>/<repo>/actions/runs?head_sha=<HEAD の SHA>"` にあるかを確かめ、あればその完了を待つ。
+  無ければ、取り消しの後に run が作られていないので、判定できないものとして扱う。
+- 判定できないときは、run の URL・ジョブの名前・取得した注記（取得に失敗したらそのエラー）を書いて、「行き詰まり」として止まる。
+  再実行するかは利用者が決める。
+- 注記の文は、github.com と GitHub Enterprise Cloud のジョブで実測して確かめたもので、公式のドキュメントには無い。
+  どちらの理由で取り消したジョブにも、`The operation was canceled.` の注記が付く。この注記だけでは理由を区別できない。
 - 直す前に、下の「PR と関係が無く、ベースブランチで直っている失敗」に当たるかを確かめる。
 
 ## PR と関係が無く、ベースブランチで直っている失敗
