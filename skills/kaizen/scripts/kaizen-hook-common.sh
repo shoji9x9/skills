@@ -488,7 +488,8 @@ kaizen_config_defaults() {
 		forget_max_priority=medium \
 		schedule_enabled=false \
 		schedule_mode=notify \
-		schedule_agent=claude
+		schedule_agent=claude \
+		schedule_codex_auth=api-key
 }
 
 # 旧い置き場所と、使わなくなった環境変数を挙げる（1 行 1 件）。

@@ -63,7 +63,10 @@
         "設定解決（層・デフォルト値への置き換え） 設定ファイルがあるのに node が無ければ止め、無ければ node なしで opt-in の判定まで進む",
         "設定ファイルを読めない場合 設定ファイルがパーミッションで読めないときは exit 1 で止める",
         "採った層を出すのは config だけ issue も設定を読めないときは exit 1 で止める",
-        "採った層を出すのは config だけ prompt も設定を読めないときは exit 1 で止める"
+        "採った層を出すのは config だけ prompt も設定を読めないときは exit 1 で止める",
+        "設定解決（層・デフォルト値への置き換え） 不正な資格情報の設定 { \"schedule_codex_auth\": \"oauth\" } は exit 1 で止める",
+        "設定解決（層・デフォルト値への置き換え） 不正な資格情報の設定 { \"schedule_bedrock_region\": \"us-east-1\\\"x\" } は exit 1 で止める",
+        "設定解決（層・デフォルト値への置き換え） 不正な資格情報の設定 { \"schedule_bedrock_region\": \"US-EAST-1\" } は exit 1 で止める"
       ]
     },
     {
@@ -99,6 +102,17 @@
       "occurrences": 2,
       "expect_failing": [
         "pending の数え方と並び 食い違いの判断待ちの学びにだけ、Issue の表と prompt の一覧で印を付ける"
+      ]
+    },
+    {
+      "id": "SR-BEDROCK-REGION-NOT-REQUIRED",
+      "why": "bedrock でリージョンが無くても止めない（Codex がリージョンの無い接続先で起動し、資格情報があっても毎週失敗する）",
+      "file": "skills/kaizen/scripts/kaizen-schedule-report.sh",
+      "find": "\t\tif [ \"${codex_kind}\" = bedrock ] && [ -z \"${bedrock_region}\" ]; then",
+      "replace": "\t\tif false && [ \"${codex_kind}\" = bedrock ] && [ -z \"${bedrock_region}\" ]; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "設定解決（層・デフォルト値への置き換え） bedrock なのにリージョンが無ければ、exit 1 で止めて理由を出す"
       ]
     }
   ]

@@ -25,7 +25,7 @@ function loaded(dir: string) {
       [
         '. "$1"',
         "kaizen_config_load || { printf 'ERR=%s\\n' \"$kaizen_config_error\"; exit 1; }",
-        'for k in $(kaizen_config_defaults | sed "s/=.*//") schedule_model schedule_effort; do',
+        'for k in $(kaizen_config_defaults | sed "s/=.*//") schedule_model schedule_effort schedule_bedrock_region; do',
         '  v=$(kaizen_config_value "$k") && printf "%s=%s@%s\\n" "$k" "$v" "$(kaizen_config_source "$k")"',
         "done",
         "true",
