@@ -67,7 +67,7 @@ e2e が入っていることも確かめる。確かめ方の原本は `spec-par
   解決した URL は、`PARITY_NEW_UI_URL`・`PARITY_NEW_API_URL` で e2e に渡す（解決の決まりの原本は `replace-strategy` の `references/project-config.md`「URL の引き渡し」）。
 - Playwright の `testIgnore` と `suite.current_only` は確かめない。
   e2e のスイートの現行だけで動くテスト（横のはみ出し・故障注入）は、テストの本体の `test.skip()` で、決まった環境変数を渡した実行でだけ動く（`spec-parity` の `references/suite-authoring.md`「置き場所」）。
-  green を確かめる実行には、`PARITY_OVERFLOW_CAPTURE`・`PARITY_STRENGTH`・`PARITY_RUNTIME_CAPTURE` を渡さない。渡すと、`spec-parity` の記録の置き場所に書き込む。
+  green を確かめる実行には、`PARITY_OVERFLOW_CAPTURE`・`PARITY_STRENGTH` を渡さない。渡すと、`spec-parity` の記録の置き場所に書き込む。
 
 ### 手順 6（見た目）
 

@@ -1,0 +1,61 @@
+{
+  "$comment": [
+    "applog-records.test.ts の検出能力を示す変異の一覧（Issue #1207）。",
+    "どれも、判定できない appLog から作った記録を、0 件の記録や欠けの無い記録として書いてしまう判定である。",
+    "テスト名を変えたら expect_failing も直す（実在しない名前は基準の実行で検出して exit 2）。"
+  ],
+  "test_file": "scripts/skills/spec-parity/applog-records.test.ts",
+  "mutations": [
+    {
+      "id": "al-limit-off",
+      "why": "e2e が行を捨てたかもしれない試行の記録を、欠けの無い記録として書く",
+      "file": "skills/spec-parity/scripts/applog-records.mjs",
+      "find": "  if (loud >= APP_LOG_LIMIT)\n",
+      "replace": "  if (false)\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "判定できないテストは記録を書かない エラーと警告の行が 200 行に達したテストは書かない",
+        "判定できないテストは記録を書かない リトライのどれかの試行が上限に達したテストは書かない",
+        "判定できないテストは記録を書かない スキップしたテストは、読めない行があっても空の記録を書く（runtime-errors.mjs は数えない）",
+        "CLI 判定できないテストがあれば、ほかのテストの記録を書いて exit 1"
+      ]
+    },
+    {
+      "id": "al-limit-boundary",
+      "why": "上限にちょうど達した試行（後の行を捨てたかもしれない）を、欠けの無い記録として書く",
+      "file": "skills/spec-parity/scripts/applog-records.mjs",
+      "find": "  if (loud >= APP_LOG_LIMIT)\n",
+      "replace": "  if (loud > APP_LOG_LIMIT)\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "判定できないテストは記録を書かない エラーと警告の行が 200 行に達したテストは書かない",
+        "判定できないテストは記録を書かない リトライのどれかの試行が上限に達したテストは書かない",
+        "判定できないテストは記録を書かない スキップしたテストは、読めない行があっても空の記録を書く（runtime-errors.mjs は数えない）",
+        "CLI 判定できないテストがあれば、ほかのテストの記録を書いて exit 1"
+      ]
+    },
+    {
+      "id": "al-clipped-off",
+      "why": "状態コードの途中で切られた http-error を、requestfailed として書く",
+      "file": "skills/spec-parity/scripts/applog-records.mjs",
+      "find": "  if (isClipped(text)) return null;\n",
+      "replace": "  if (false) return null;\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "判定できないテストは記録を書かない 切られて状態コードか URL を読めない network の行があるテストは書かない"
+      ]
+    },
+    {
+      "id": "al-version-off",
+      "why": "appLog を出さない古い e2e の結果を、エラーが 0 件の記録として書く",
+      "file": "skills/spec-parity/scripts/applog-records.mjs",
+      "find": "  if (!supportsAppLog(runner.version))\n",
+      "replace": "  if (false)\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "CLI 読めない入力（古い e2e の結果）は、何も書かずに exit 2",
+        "CLI 読めない入力（runner の無い結果）は、何も書かずに exit 2"
+      ]
+    }
+  ]
+}

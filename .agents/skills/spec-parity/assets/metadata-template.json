@@ -33,12 +33,11 @@
     "runner": "e2e",
     "config": "<e2e の設定のパス（例: e2e.config.ts）>",
     "dir": "<スイートのディレクトリ（例: tests/<slug>/）>",
-    "helpers": "<部品のディレクトリ（例: tests/parity/。sides.ts・test.ts・runtime-errors-reporter.ts・runtime-errors-init.js）>",
+    "helpers": "<部品のディレクトリ（例: tests/parity/。sides.ts・test.ts）>",
     "current_green": "<現行でスイートが通ったか（真偽値）。通った結果を .replace/parity/<slug>/suite-report.json に保存してから true にする>",
     "report": ".replace/parity/<slug>/suite-report.json",
     "runtime_errors": {
-      "init_script": "<init script のパス（例: tests/parity/runtime-errors-init.js）>",
-      "reporter": "<reporter のパス（例: tests/parity/runtime-errors-reporter.ts）>"
+      "capture": "appLog"
     },
     "overflow": "<横のはみ出しを測るテストのパス（例: tests/<slug>/overflow.e2e.ts）>",
     "strength": "<故障注入のテストのディレクトリ（例: tests/<slug>/strength/）>",

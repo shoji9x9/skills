@@ -69,14 +69,6 @@
       "reason": "利用者のリポジトリにコピーして e2e で実行する雛形で、このリポジトリでは e2e を実行に使わず読み込まない（実ブラウザを起動する）"
     },
     {
-      "path": "skills/spec-parity/assets/runtime-errors-init.template.mjs",
-      "reason": "利用者のリポジトリにコピーし、e2e がページの中で実行する init script の雛形で、このリポジトリでは読み込まない（実ブラウザで実行する）"
-    },
-    {
-      "path": "skills/spec-parity/assets/runtime-errors-reporter.template.ts",
-      "reason": "利用者のリポジトリにコピーして e2e の reporter として読み込む雛形で、このリポジトリでは e2e を実行に使わず読み込まない"
-    },
-    {
       "path": "skills/spec-parity/assets/strength.e2e.template.ts",
       "reason": "利用者のリポジトリにコピーして e2e で実行する雛形で、このリポジトリでは e2e を実行に使わず読み込まない（実ブラウザを起動する）"
     },

@@ -32,8 +32,7 @@
     "current_green": true,
     "report": ".replace/parity/order-list/suite-report.json",
     "runtime_errors": {
-      "init_script": "tests/parity/runtime-errors-init.js",
-      "reporter": "tests/parity/runtime-errors-reporter.ts"
+      "capture": "appLog"
     },
     "overflow": "tests/order-list/overflow.e2e.ts",
     "strength": "tests/order-list/strength/"

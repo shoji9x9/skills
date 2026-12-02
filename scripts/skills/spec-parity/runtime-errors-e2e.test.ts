@@ -1,12 +1,13 @@
 // spec-parity verify が、現行に無かった操作中のエラーを検出することの回帰テスト（Issue #565）。
 //
-// spec-parity は、parity-suite と同じ中身の runtime-errors.mjs を同梱し、e2e の init script と reporter の雛形が書く記録を読ませる。
-// ここでは、その記録の形（e2e の結果の状態を Playwright の語彙に読み替えたもの・init script が採るイベントの形）で、
+// spec-parity は、parity-suite と同じ中身の runtime-errors.mjs を同梱し、e2e の結果の JSON の appLog から
+// applog-records.mjs が作った記録を読ませる（Issue #1207）。
+// ここでは、e2e の結果の JSON（appLog の行の形は @e2e-dev/web 0.16.1 が書くもの）から記録を作り、
 // 「エラーを足した新側を検出する」「現行にもあるエラーを検出しない」を確かめる。
 // さらに、compare が書いた結果を convergence-check が読んで判定するまでをつなぐ。
-// e2e と @e2e-dev/web で採った記録から、init script の 4 種類のイベントと img・script の 404 の例を作った。
 
 import { describe, expect, test } from "vitest";
+import { main as applogRecords } from "../../../skills/spec-parity/scripts/applog-records.mjs";
 import { main as convergence } from "../../../skills/spec-parity/scripts/convergence-check.mjs";
 import { main as runtimeErrors } from "../../../skills/spec-parity/scripts/runtime-errors.mjs";
 import { parseJsonAs } from "../../lib/parse-as.ts";
@@ -32,7 +33,6 @@ const common = (origin: string): Event[] => [
     url: `${origin}/api/missing/123`,
     status: 404,
   },
-  // img の 404 は、init script が http-error の 1 件にまとめる（要素の error は状態コードが取れなかったときだけ requestfailed にする）
   {
     page: `${origin}/orders`,
     kind: "http-error",
@@ -57,24 +57,73 @@ const NEW_ONLY: Event[] = [
 const runDir = (side: "current" | "new", n: number) =>
   side === "current" ? `${SLUG_DIR}/runtime-errors/run-${n}` : `${NEW_DIR}/runtime-errors/run-${n}`;
 
-// reporter の雛形が書く記録。雛形はテストの識別子のハッシュをファイル名にする（ここでは識別子を 16 進にした名前）
-function putRecord(
+// appLog の 1 行。@e2e-dev/web が書く形（console は出した場所を、例外はスタックの 1 行を末尾に付ける）にする
+function appLine(e: Event) {
+  if (e.kind === "console-error")
+    return {
+      source: "console",
+      level: "error",
+      text: `${e.text} (at ${e.page}/app.js:3)`,
+      step: 0,
+    };
+  if (e.kind === "pageerror")
+    return {
+      source: "error",
+      level: "error",
+      text: `${e.text} at load (${e.page}/app.js:1:2)`,
+      step: 0,
+    };
+  const tail =
+    e.kind === "http-error" ? ` ${String(e.status)}${e.text ? ` ${e.text}` : ""}` : ` ${e.text}`;
+  return {
+    source: "network",
+    level: "error",
+    text: `${String(e.method)} ${String(e.url)}${tail}`,
+    step: 0,
+  };
+}
+
+// e2e の結果の JSON を置き、applog-records.mjs で記録を作る。status は e2e の語彙で渡す
+function putRun(
   fs: Fs,
   at: { side: "current" | "new"; n: number },
-  rec: { test: string; status: string; events: Event[] },
-) {
+  recs: { test: string; status: string; events: Event[] }[],
+): number {
   const { side, n } = at;
-  fs.put(`${runDir(side, n)}/${Buffer.from(rec.test).toString("hex")}.json`, {
-    version: "1",
-    side,
-    slug: "orders",
-    target: side === "new" ? "stg" : null,
-    run: n,
-    test: rec.test,
-    status: rec.status,
-    retry: 0,
-    events: rec.events,
+  const path = `.e2e/report-${side}-${n}.json`;
+  fs.put(path, {
+    schemaVersion: "report-1",
+    run: {
+      runner: { name: "e2e", version: "0.24.0" },
+      serialGroups: [],
+      results: recs.map((r) => {
+        const [file, ...titlePath] = r.test.split(" › ");
+        const location = r.events[0]?.page ?? "http://127.0.0.1:4101/orders";
+        return {
+          file,
+          titlePath,
+          targetId: side,
+          selected: true,
+          status: r.status,
+          serialGroupId: null,
+          attempts: [
+            {
+              index: 0,
+              steps: [{ index: 0, screen: { location } }],
+              // 何も記録しなかった試行は、e2e が appLog を省く
+              ...(r.events.length > 0 ? { appLog: r.events.map(appLine) } : {}),
+            },
+          ],
+        };
+      }),
+    },
   });
+  const { io } = fs.io();
+  const target = side === "new" ? ["--target", "stg"] : [];
+  return applogRecords(
+    ["--report", path, "--side", side, "--slug", "orders", "--run", String(n), ...target],
+    { ...io, mkdir: () => {} },
+  );
 }
 
 function withReadDir(fs: Fs) {
@@ -90,16 +139,11 @@ function withReadDir(fs: Fs) {
 function baseline(): Fs {
   const fs = convergedFs();
   for (const n of [1, 2]) {
-    putRecord(
-      fs,
-      { side: "current", n },
-      {
-        test: LIST,
-        status: "passed",
-        events: common("http://127.0.0.1:4101"),
-      },
-    );
-    putRecord(fs, { side: "current", n }, { test: EDIT, status: "passed", events: [] });
+    const code = putRun(fs, { side: "current", n }, [
+      { test: LIST, status: "passed", events: common("http://127.0.0.1:4101") },
+      { test: EDIT, status: "passed", events: [] },
+    ]);
+    expect(code).toBe(0);
   }
   const { io } = withReadDir(fs);
   const code = runtimeErrors(
@@ -126,8 +170,11 @@ function compareNew(
   { status = "passed", tree = TREE }: { status?: string; tree?: string | null } = {},
 ) {
   for (const n of [1, 2]) {
-    putRecord(fs, { side: "new", n }, { test: LIST, status, events });
-    putRecord(fs, { side: "new", n }, { test: EDIT, status: "passed", events: [] });
+    const written = putRun(fs, { side: "new", n }, [
+      { test: LIST, status, events },
+      { test: EDIT, status: "passed", events: [] },
+    ]);
+    if (written !== 0) return { code: written, out: { stdout: "", stderr: "" } };
   }
   const { io, out } = withReadDir(fs);
   const code = runtimeErrors(
@@ -189,7 +236,7 @@ describe("e2e の記録での操作中のエラーの比較", () => {
 
   test("e2e の timed-out を読み替えた timedOut は、新側で通らなかったテストとして差し戻す", () => {
     const fs = baseline();
-    const r = compareNew(fs, common("http://127.0.0.1:4102"), { status: "timedOut" });
+    const r = compareNew(fs, common("http://127.0.0.1:4102"), { status: "timed-out" });
     expect(r.code).toBe(1);
     expect(converge(fs).reasons).toContainEqual({
       category: "send-back",
@@ -198,9 +245,12 @@ describe("e2e の記録での操作中のエラーの比較", () => {
     });
   });
 
-  test("e2e の状態の語彙のまま（timed-out）書いた記録は、compare が読まずに exit 2", () => {
+  test("e2e の語彙に無い状態の結果は、applog-records.mjs が記録を作らずに exit 2", () => {
     const fs = baseline();
-    expect(compareNew(fs, [], { status: "timed-out" }).code).toBe(2);
+    expect(compareNew(fs, [], { status: "timedOut" }).code).toBe(2);
+    expect([...fs.files.keys()].some((k) => k.startsWith(`${NEW_DIR}/runtime-errors/`))).toBe(
+      false,
+    );
   });
 
   // 項目 4（Issue #995）: 比較の結果を、記録を採った新側のバージョンと突き合わせる

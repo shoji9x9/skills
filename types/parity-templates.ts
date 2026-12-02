@@ -11,4 +11,3 @@ declare module "*/lib/interactions";
 // e2e と @e2e-dev/web の型は devDependencies から読む。部品は型を固定しない（import したものは any になる）。
 declare module "*/parity/sides.ts";
 declare module "*/parity/test.ts";
-declare module "*/parity/runtime-errors-reporter.ts";
