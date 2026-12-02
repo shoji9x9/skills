@@ -47,7 +47,8 @@
         "履歴を持たない前のバージョンの基準で floors を変えても、追記しなければ落ちる",
         "floors を消しても、追記しなければ落ちる",
         "初めて書く performance でも、履歴が無ければ落ちる",
-        "key を持たない json-arrays でも pinned_values で単独の値を固定できる"
+        "key を持たない json-arrays でも pinned_values で単独の値を固定できる",
+        "arrays が空でも pinned_values があれば、単独の値だけを固定する項目として読む"
       ]
     },
     {

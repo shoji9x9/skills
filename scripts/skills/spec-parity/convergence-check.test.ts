@@ -1350,6 +1350,9 @@ describe("同梱の雛形をそのまま使った記録", () => {
     const r = run(fs);
     expect(r.code).toBe(1);
     const checks = new Set(kinds(r).map(([, check]) => check));
-    expect(checks).toEqual(new Set(["runtime_errors", "design_review", "human_review"]));
+    // 雛形の unverified の理由（<...>）は書いていないものとして扱い、性能の基準が無いので performance を求める
+    expect(checks).toEqual(
+      new Set(["runtime_errors", "design_review", "human_review", "unverified"]),
+    );
   });
 });

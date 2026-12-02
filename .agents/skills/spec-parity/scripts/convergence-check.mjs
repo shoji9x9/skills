@@ -10,7 +10,11 @@
 //   6. 判断待ち: 未解決の保留（pending_decisions）が無い
 //   7. 未測定: metadata.json の unmeasured に blocking が残っていない。承認の無い accepted も blocking として扱う。
 //
-// parity-diff と同じ条件で未測定を判定する。未検証の一覧（unverified）に、性能（performance）が理由付きで載っているかも確かめる。
+// parity-diff と同じ条件で未測定を判定する。
+// 性能は、現側の基準（perf-metadata.json の performance.declared が true）があるときだけ判定に入れる。
+// 新側の採取（verify-metadata.json の performance.new_samples）を、同梱の perf-stats.mjs compare で比べ直して通ることを求める。
+// 採取は、比べた後に変わっていないこと（new_samples_sha256）と、new.tree のバージョンで採ったこと（採取の tree）も確かめる。
+// 基準が無いときは、未検証の一覧（unverified）に性能（performance）が理由付きで載っているかを確かめる。
 // 新側のバージョンは new.tree（.replace/ を除いた新側のソースのツリーのハッシュ）で照合する。new.commit は人が追うための値で、照合に使わない。
 // 取り方の原本は replace-strategy の references/project-config.md「新側のバージョンの記録」である。
 // 1〜5 の記録は、verify-metadata.json の new.tree と同じバージョンのものでなければ、古い記録として数える。tree を持たない記録も古い記録である。
@@ -33,7 +37,7 @@
 // 終了コード: 0 ＝ 収束、1 ＝ 収束していない（理由は reasons。category が send-back なら parity-replace へ差し戻す）、
 // 2 ＝ 使い方の誤り・前提の欠落・読めない入力（判定していない）。
 
-import { basename, join, resolve } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import { isArray } from "./lib/is-array.mjs";
 import { isCliEntry } from "./lib/cli.mjs";
 import { selectedResults } from "./lib/e2e-report.mjs";
@@ -50,6 +54,8 @@ import {
 } from "./lib/read-json.mjs";
 import { judgeOverflow, readDeclaration, readMeasurements } from "./overflow-check.mjs";
 import { judgeStrength, readPlan, readStrengthReport } from "./strength-check.mjs";
+import { compare as comparePerf, samplesFingerprint } from "./perf-stats.mjs";
+import { capturePairs } from "./perf-records.mjs";
 import {
   VERSION as RUNTIME_ERRORS_VERSION,
   approvalLogged,
@@ -57,10 +63,7 @@ import {
 } from "./runtime-errors.mjs";
 
 /** ツールのバージョン。判定規則と出力の形を変えたら上げる。 */
-export const VERSION = "2";
-
-/** 未検証の一覧に必ず載せる項目。性能は、比較の採取が Playwright を前提にしているので spec-parity では確かめない。 */
-const ALWAYS_UNVERIFIED = ["performance"];
+export const VERSION = "3";
 
 /**
  * 収束しない理由。category は次の 3 つである。
@@ -577,7 +580,8 @@ export function judgeUnverified(list, required, reasons) {
   for (const [i, u] of list.entries()) {
     if (!isPlainObject(u) || !nonEmptyString(u.item) || !nonEmptyString(u.reason))
       throw new UsageError(`unverified[${i}] に item か reason が無い`);
-    items.add(u.item);
+    // 雛形の値（<...>）のままの理由は、書いていないものとして扱う
+    if (isFilled(u.reason)) items.add(u.item);
   }
   for (const item of required) {
     if (!items.has(item))
@@ -776,7 +780,7 @@ function checkVerifyClean(head) {
 
 /**
  * 収束を判定する。
- * @param {{ slugDir: string, target: string, metadata: unknown, strengthPlan: unknown, strengthReport: unknown, replaceMetadata: unknown, verify: unknown, currentReport: unknown, newReport: unknown, measurements: unknown }} input
+ * @param {{ slugDir: string, target: string, metadata: unknown, strengthPlan: unknown, strengthReport: unknown, replaceMetadata: unknown, verify: unknown, currentReport: unknown, newReport: unknown, measurements: unknown, perf?: { metadata: unknown, current: unknown, next: unknown } }} input - perf を省くと、性能の基準が無いものとして扱う
  */
 export function judgeConvergence(input) {
   const metadata = checkSuiteMetadata(input.metadata, input.slugDir);
@@ -794,18 +798,15 @@ export function judgeConvergence(input) {
   const approvalLog = readApprovals(v.approvals);
   const approvals = approvalLog.entries;
   const overflow = judgeOverflowRecord({ metadata, input, tree }, reasons);
-  const baseline = isPlainObject(metadata.runtime_errors) ? metadata.runtime_errors : {};
-  const runtimeErrors = judgeRuntimeErrors(baseline, v.runtime_errors, {
-    tree,
-    approvals,
+  const { runtimeErrors, performance, required } = judgeBaselines(
+    { metadata, input, v, tree, approvals },
     reasons,
-  });
-  const required =
-    baseline.declared === true ? ALWAYS_UNVERIFIED : [...ALWAYS_UNVERIFIED, "runtime_errors"];
+  );
   const checks = {
     suite,
     overflow,
     runtime_errors: runtimeErrors,
+    performance,
     design_review: judgeDesignReview(v.design_review, { tree, approvals, reasons }),
     human_review: judgeHumanReview(v.human_review, { tree, approvals, reasons }),
     unverified: judgeUnverified(v.unverified, required, reasons),
@@ -825,6 +826,139 @@ export function judgeConvergence(input) {
     reasons: reasons.list,
     checks,
   };
+}
+
+/**
+ * 現行の基準と比べる 2 つ（操作中のエラーと性能）を判定し、基準が無いために未検証の一覧に求める項目を返す。
+ * @param {{ metadata: Record<string, unknown>, input: { target: string, perf?: { metadata: unknown, current: unknown, next: unknown } }, v: Record<string, unknown>, tree: string, approvals: Record<string, unknown>[] }} ctx
+ * @param {Reasons} reasons
+ */
+function judgeBaselines({ metadata, input, v, tree, approvals }, reasons) {
+  const baseline = isPlainObject(metadata.runtime_errors) ? metadata.runtime_errors : {};
+  const runtimeErrors = judgeRuntimeErrors(baseline, v.runtime_errors, {
+    tree,
+    approvals,
+    reasons,
+  });
+  const performance = judgePerformance(
+    {
+      perf: input.perf ?? { metadata: null, current: null, next: null },
+      // 基準が無い機能では組の定義を読まない（capture_conditions の不備で、性能と関係なく止めない）
+      capture: () => capturePairs(metadata).capture,
+      record: v.performance,
+      tree,
+      target: input.target,
+    },
+    reasons,
+  );
+  const required = [
+    ...(performance.baseline ? [] : ["performance"]),
+    ...(baseline.declared === true ? [] : ["runtime_errors"]),
+  ];
+  return { runtimeErrors, performance, required };
+}
+
+/**
+ * 読んだ採取の指紋。perf-stats.mjs の samplesFingerprint は JSON の文字列から指紋を取るので、文字列に戻して渡す。
+ * @param {unknown} doc
+ * @returns {string}
+ */
+function samplesSha(doc) {
+  return samplesFingerprint(JSON.stringify(doc));
+}
+
+/**
+ * 現側の性能の基準があるか（perf-metadata.json の performance.declared が true）。
+ * @param {unknown} perfMetadata
+ * @returns {perfMetadata is Record<string, unknown> & { performance: Record<string, unknown> }}
+ */
+export function hasPerfBaseline(perfMetadata) {
+  return (
+    isPlainObject(perfMetadata) &&
+    isPlainObject(perfMetadata.performance) &&
+    perfMetadata.performance.declared === true
+  );
+}
+
+/**
+ * 性能を、新側の採取から比べ直して判定する。現側の基準が無ければ判定せず、未検証の一覧に載せることを求める（baseline: false）。
+ * 保存された ok は信じない。perf-stats.mjs compare を同じ入力で実行し直す。
+ * capture は metadata.json の capture_conditions から作った組の定義で、基準の組（perf-metadata.json の capture_conditions）と違えば採り直す。
+ * @param {{ perf: { metadata: unknown, current: unknown, next: unknown }, capture: () => unknown, record: unknown, tree: string, target: string }} ctx
+ * @param {Reasons} reasons
+ */
+export function judgePerformance({ perf, capture, record, tree, target }, reasons) {
+  if (!hasPerfBaseline(perf.metadata)) return { baseline: false, judged: false };
+  if (JSON.stringify(perf.metadata.capture_conditions) !== JSON.stringify(capture()))
+    reasons.add(
+      "remeasure",
+      "performance",
+      "metadata.json の capture_conditions（ページと幅）が、性能の基準を採った組と違う（現行の性能を採り直してから新側を比べる）",
+    );
+  if (!isPlainObject(record)) {
+    reasons.add(
+      "remeasure",
+      "performance",
+      "新側の性能の比較の結果が無い（perf-records.mjs で採取を作り、perf-stats.mjs compare --write で verify-metadata.json に書く）",
+    );
+    return { baseline: true, judged: false };
+  }
+  if (perf.next === null) {
+    reasons.add(
+      "remeasure",
+      "performance",
+      `新側の採取（${String(record.new_samples)}）が無いか読めない`,
+    );
+    return { baseline: true, judged: false };
+  }
+  if (samplesSha(perf.next) !== record.new_samples_sha256)
+    reasons.add(
+      "remeasure",
+      "performance",
+      "比べた後に新側の採取が変わった（perf-stats.mjs compare --write をやり直す）",
+    );
+  sameTree(reasons, "performance", {
+    actual: isPlainObject(perf.next) ? perf.next.tree : undefined,
+    expected: tree,
+  });
+  const result = rerunPerfCompare(perf.metadata, { ...perf, target }, reasons);
+  if (result === null) return { baseline: true, judged: false };
+  for (const r of result.regressed)
+    reasons.add(
+      "send-back",
+      "performance",
+      `性能の悪化: ${String(r.page)} ${String(r.viewport)} ${String(r.metric)}`,
+    );
+  if (!result.ok && result.regressed.length === 0)
+    reasons.add(
+      "remeasure",
+      "performance",
+      `性能を判定できない組か環境の違いがある（${JSON.stringify(result.counts)}。環境の違い: ${result.environment_differences.join(", ") || "なし"}）`,
+    );
+  return { baseline: true, judged: true, ok: result.ok, counts: result.counts };
+}
+
+/**
+ * perf-stats.mjs compare を実行し直す。基準か採取の形の誤りは、採り直しの理由にする。
+ * @param {Record<string, unknown>} metadata - perf-metadata.json
+ * @param {{ current: unknown, next: unknown, target: string }} perf
+ * @param {Reasons} reasons
+ */
+function rerunPerfCompare(metadata, { current, next, target }, reasons) {
+  try {
+    return comparePerf(metadata, next, {
+      currentSamplesSha256: current === null ? null : samplesSha(current),
+      currentSamplesDoc: current,
+      target,
+    });
+  } catch (e) {
+    reasons.add(
+      "remeasure",
+      "performance",
+      `性能の基準か新側の採取を比べられない（${e instanceof Error ? e.message : String(e)}）`,
+    );
+    return null;
+  }
 }
 
 /**
@@ -939,7 +1073,46 @@ function loadInput({ dir, target }, io, onVerify) {
     measurements: io.exists(resolve(io.cwd, measurementsPath))
       ? readJsonFile(measurementsPath, io)
       : null,
+    perf: loadPerf(dir, verify, io),
   };
+}
+
+/**
+ * 性能の判定に使うファイルを読む。perf-metadata.json が無ければ、基準が無いものとして扱う。
+ * 採取のパスは、perf-stats.mjs と同じくリポジトリのルートからの相対パスである（convergence-check もルートで実行する）。
+ * 採取を読めないときは null にし、判定で採り直しの理由にする。
+ * @param {string} dir
+ * @param {unknown} verify
+ * @param {import("./lib/read-json.mjs").JudgeIo} io
+ * @returns {{ metadata: unknown, current: unknown, next: unknown }}
+ */
+function loadPerf(dir, verify, io) {
+  const metaPath = join(dir, "perf-metadata.json");
+  if (!io.exists(resolve(io.cwd, metaPath))) return { metadata: null, current: null, next: null };
+  const metadata = readJsonFile(metaPath, io);
+  const perf = isPlainObject(metadata) ? metadata.performance : null;
+  const record = isPlainObject(verify) ? verify.performance : null;
+  return {
+    metadata,
+    current: optionalJson(isPlainObject(perf) ? perf.samples : null, io),
+    next: optionalJson(isPlainObject(record) ? record.new_samples : null, io),
+  };
+}
+
+/**
+ * パスが文字列で、ファイルがあれば読む。無いか読めなければ null。
+ * @param {unknown} path
+ * @param {import("./lib/read-json.mjs").JudgeIo} io
+ */
+function optionalJson(path, io) {
+  // perf-stats.mjs と同じく、リポジトリの外の JSON（絶対パスと ..）を採取として読まない
+  if (!nonEmptyString(path) || isAbsolute(path) || path.split(/[\\/]/u).includes("..")) return null;
+  if (!io.exists(resolve(io.cwd, path))) return null;
+  try {
+    return readJsonFile(path, io);
+  } catch {
+    return null;
+  }
 }
 
 /**

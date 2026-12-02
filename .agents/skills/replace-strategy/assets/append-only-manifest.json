@@ -127,6 +127,20 @@
       "source": "parity-suite の references/coverage.md「未測定を機械可読にする」、references/baseline.md「性能のベースラインとノイズ基準値」"
     },
     {
+      "id": "spec-parity-perf-floors",
+      "pattern": ".replace/parity/*/perf-metadata.json",
+      "unit": "json-arrays",
+      "arrays": [],
+      "pinned_values": [
+        {
+          "paths": ["performance.floors", "performance.relative_floors"],
+          "history": "performance.floor_history"
+        }
+      ],
+      "requirement": "spec-parity の性能の基準。許容幅の下限（performance.floors・relative_floors）は採取から導けない利用者の決定なので、performance.floor_history への追記を伴うとき（perf-stats.mjs summarize --write が下限を変えたときに追記する）だけ変えてよい",
+      "source": "spec-parity の references/performance.md、parity-suite の references/baseline.md「性能のベースラインとノイズ基準値」"
+    },
+    {
       "id": "spec-parity-approvals",
       "pattern": ".replace/parity/*/new/*/verify-metadata.json",
       "unit": "json-arrays",

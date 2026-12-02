@@ -30,7 +30,7 @@
 - 選んだ理由: <利用者が挙げた理由>
 - 画面のある機能の進め方: <reproduce なら parity-suite → parity-replace → parity-diff | free なら spec-parity suite → parity-replace → spec-parity verify>
 - 共通部品を画面より先に作る方針（parity-component）: <採る | 採らない | free なので使わない>
-- free で確かめないもの: <見た目の一致・性能の比較（reproduce なら「なし」と書く）>
+- free で確かめないもの: <見た目の一致（reproduce なら「なし」と書く）>
 
 ## ゴールデンデータセットの方針
 

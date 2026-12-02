@@ -1,0 +1,94 @@
+{
+  "$comment": [
+    "perf-records.test.ts の検出能力を示す変異の一覧（Issue #1208）。",
+    "どれも、そろっていない記録や前の実行の記録を混ぜた採取を、比べてよい採取として書いてしまう判定である。",
+    "テスト名を変えたら expect_failing も直す（実在しない名前は基準の実行で検出して exit 2）。"
+  ],
+  "test_file": "scripts/skills/spec-parity/perf-records.test.ts",
+  "mutations": [
+    {
+      "id": "pr-window-off",
+      "why": "前の実行の記録が残っていても、今回の採取に混ぜる",
+      "file": "skills/spec-parity/scripts/perf-records.mjs",
+      "find": "    if (r.started < window.start || r.finished > window.end)\n",
+      "replace": "    if (false)\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "perf-records.mjs が採取を書かない場合 前の実行の記録が残っている（結果の JSON の実行の外の時刻）"
+      ]
+    },
+    {
+      "id": "pr-overlap-off",
+      "why": "並列に読み込んで互いを遅くした記録を、直列の採取として書く",
+      "file": "skills/spec-parity/scripts/perf-records.mjs",
+      "find": "    if (sorted[i].started < sorted[i - 1].finished)\n",
+      "replace": "    if (false)\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "perf-records.mjs が採取を書かない場合 読み込みの時刻が重なる（並列に実行した）"
+      ]
+    },
+    {
+      "id": "pr-fingerprint-off",
+      "why": "環境の違う記録を 1 つの採取にまとめる",
+      "file": "skills/spec-parity/scripts/perf-records.mjs",
+      "find": "  if (prints.size > 1)\n",
+      "replace": "  if (false)\n",
+      "occurrences": 1,
+      "expect_failing": ["perf-records.mjs が採取を書かない場合 記録によって環境が違う"]
+    },
+    {
+      "id": "pr-retry-off",
+      "why": "再試行で 2 回読み込んだ結果を、1 回の読み込みとして数える",
+      "file": "skills/spec-parity/scripts/perf-records.mjs",
+      "find": "  if (!isArray(r.attempts) || r.attempts.length !== 1)\n",
+      "replace": "  if (!isArray(r.attempts))\n",
+      "occurrences": 1,
+      "expect_failing": ["perf-records.mjs が採取を書かない場合 再試行した結果がある"]
+    },
+    {
+      "id": "pr-count-off",
+      "why": "記録が欠けた組を、そろった組として書く",
+      "file": "skills/spec-parity/scripts/perf-records.mjs",
+      "find": "    if (mine.length !== count) {\n",
+      "replace": "    if (mine.length === 0) {\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "perf-records.mjs が採取を書かない場合 記録の数が通った回数と違う（1 件消えた）"
+      ]
+    },
+    {
+      "id": "pr-warmup-off",
+      "why": "ウォームアップの 1 回を捨てずに採取に入れる",
+      "file": "skills/spec-parity/scripts/perf-records.mjs",
+      "find": "mine.slice(1).entries()",
+      "replace": "mine.slice(0, count - 1).entries()",
+      "occurrences": 1,
+      "expect_failing": [
+        "perf-records.mjs の採取 現側: 最初の 1 回を捨てて組ごとに runs 回を並べ、perf-metadata.json に組の定義を書く"
+      ]
+    },
+    {
+      "id": "pr-min-runs-boundary",
+      "why": "ウォームアップを除いて 5 回に満たない採取を書く",
+      "file": "skills/spec-parity/scripts/perf-records.mjs",
+      "find": "  if (count - 1 < MIN_RUNS) {\n",
+      "replace": "  if (count < MIN_RUNS) {\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "perf-records.mjs が採取を書かない場合 ウォームアップを除いた回数が 5 より少ない"
+      ]
+    },
+    {
+      "id": "pr-stale-off",
+      "why": "前の幅で採った記録を、形の誤りとして止めるか、今回の採取に混ぜる",
+      "file": "skills/spec-parity/scripts/perf-records.mjs",
+      "find": "  return hit ? null : \"capture_conditions に無い組\";\n",
+      "replace": "  return null;\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "perf-records.mjs が採取を書かない場合 前の幅で採った記録が残っている（capture_conditions に無い組）"
+      ]
+    }
+  ]
+}

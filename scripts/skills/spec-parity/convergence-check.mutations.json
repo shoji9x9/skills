@@ -151,7 +151,8 @@
       "occurrences": 1,
       "expect_failing": [
         "未検証の一覧と判断待ち 未検証の一覧に performance が無ければ exit 1",
-        "操作中のエラー 現側で記録しなかった機能で、未検証の一覧に runtime_errors が無ければ exit 1"
+        "操作中のエラー 現側で記録しなかった機能で、未検証の一覧に runtime_errors が無ければ exit 1",
+        "同梱の雛形をそのまま使った記録 new.tree と new.dirty だけを埋め、ほかを雛形の値のまま残すと、承認とやり直しを理由に exit 1"
       ]
     },
     {

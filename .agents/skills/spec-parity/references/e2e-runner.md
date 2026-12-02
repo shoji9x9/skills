@@ -72,6 +72,7 @@ agent のステップを使う場合だけ関係する。次はドキュメン�
 - 幅は `web({ viewport })` か `browser.setViewport()` で決め、`browser.evaluate` で `scrollWidth` と `clientWidth` を読める。
 - 故障注入には `browser.route(...)` の `fulfill` と `browser.evaluate` を使える。失敗したテストの最後の試行のエラーは、`attempts[].error.code` に `ASSERTION_FAILED` などで入る。
 - テストが失敗すると、e2e は失敗した時点の画面のスクリーンショットを `.e2e/results/` に残す。これは失敗の調査のためのもので、比較には使わない。
+- `--repeat-each <n>` は、選ばれたテストを n 回、それぞれ別の結果（`repeat` が 0〜n-1）として実行する。e2e は試行ごとにブラウザのコンテキストを作り直すので、性能の採取は 1 回の試行で 1 回だけ読み込む（[`performance.md`](performance.md)）。
 
 ## 確かめていないこと
 
@@ -83,4 +84,3 @@ agent のステップを使う場合だけ関係する。次はドキュメン�
 - `agent.act` のキャッシュの再生
 - 認証のうち、Cookie でログインする形のほか（トークンを localStorage や IndexedDB に置くログイン・ワンタイムコードを使うログイン・実行の途中でログインの状態の有効期限が切れる場合）。
   Cookie でログインする形だけを実測した。ほかの形でログインの状態を保てないと、ログインの後の画面のテストが通らないか、ログインの画面の記録で通る
-- 性能（初期表示の読み込みの速さとレイアウトの揺れ）を e2e で採れるか。`parity-suite` の `perf-stats.mjs` の採取は Playwright のスペックを前提にしているので、`spec-parity` では性能を `unverified` の `performance` として残す

@@ -22,13 +22,14 @@ node <spec-parity>/scripts/convergence-check.mjs --slug-dir .replace/parity/<slu
 | 現行に無かった操作中のエラーが、要対応でも未説明でもない | `verify-metadata.json` の `runtime_errors`（`compare` の結果） | 要対応・未分類・承認の無い許容・同じ承認が `approvals` に無い許容・根拠の無い環境ノイズ・同じ承認が `approvals` に無い環境ノイズ・記録の欠け・新側でスキップしたテスト（`skipped_tests`）・`tree` が無いか `new.tree` と違う |
 | デザインの指摘がすべて「受け入れる」で承認がある | `design_review` と `approvals` | 「直す」が残る・承認が無い・点検の記録が無い・同じ承認が `approvals` に無い |
 | 利用者が新側の画面を承認した | `human_review` と `approvals` | 承認の記録が無い・却下・同じ承認が `approvals` に無い |
-| 未検証の一覧に、確かめないことが理由付きで載っている | `unverified` | `performance` が無い。現側で操作中のエラーを記録しなかった機能で `runtime_errors` が無い |
+| 現行の性能の基準があるとき、新側の性能が許容幅を超えて悪化していない | `perf-metadata.json`（`performance.declared: true`）と `verify-metadata.json` の `performance`・新側の `perf-samples.json` | 比較の結果が無い・悪化（`regressed`）・環境の違いや判定できない組・比べた後に採取が変わった・採取の `tree` が無いか `new.tree` と違う・`capture_conditions` を変えた後に基準を採り直していない |
+| 未検証の一覧に、確かめないことが理由付きで載っている | `unverified` | 現行の性能の基準が無い機能で `performance` が無い。現側で操作中のエラーを記録しなかった機能で `runtime_errors` が無い |
 | `blocking` の未測定が無い | `metadata.json` の `unmeasured` | `disposition: blocking` が残る。語彙の外の値と、承認の記録が空の `accepted` も数える |
 | 未解決の保留が無い | `pending_decisions` | `open`・`decided`（数え方の原本は `replace-strategy` の `references/autonomy.md`「保留の状態」） |
 
 - スイート・横のはみ出し・操作中のエラーの比較・デザインの点検・人による確認の記録は、`verify-metadata.json` の `new.tree` と同じバージョンのものでなければ、古い記録として数える。
   比べるのは各記録の `tree` で、`tree` を持たない古い記録も、もう一度測る対象として数える。
-  横のはみ出しの測定では `PARITY_COMMIT` で渡した値が入る `commit` を、操作中のエラーの比較では `compare --tree` で渡した値を比べる。
+  横のはみ出しの測定では `PARITY_COMMIT` で渡した値が入る `commit` を、操作中のエラーの比較では `compare --tree` で渡した値を、性能では新側の採取の `tree`（`perf-records.mjs --tree` で渡した値）を比べる。
   `new.tree` の意味と取り方の原本は `replace-strategy` の `references/project-config.md`「新側のバージョンの記録」である。`new.commit` は人が追うための値で、比べない。
   `verify-metadata.json` の `new.tree` が無いときと `none` のときは、どの記録のバージョンも特定できないので、判定できないとして exit 2 にする。
   `parity-replace` が新側を green にした記録（`replace-metadata.json`）は、前提として確かめる。
@@ -55,7 +56,7 @@ node <spec-parity>/scripts/convergence-check.mjs --slug-dir .replace/parity/<slu
   `approvals` の形と書き方は [`design-review.md`](design-review.md)「承認の記録」にある。`approvals` が縮んでいないかは、下の追記専用の成果物の確認が見る。
 - `unmeasured` の扱いは、`parity-diff` の収束の判定（`artifact-health-check.mjs --stage diff`）と同じである。
   キーごと無い成果物と `declared: false`（理由が要る）は判定せず、`verify-metadata.json` の `convergence.checks.unmeasured` に `judged: false` と理由を残す。
-- 保存された `ok` や件数は信じない。横のはみ出しは測定の記録から、操作中のエラーは署名ごとの分類から判定し直す。
+- 保存された `ok` や件数は信じない。横のはみ出しは測定の記録から、操作中のエラーは署名ごとの分類から、性能は新側の採取を `perf-stats.mjs compare` で比べ直して判定し直す。
   前提の強度の確認も、`metadata.json` の `strength.validated` を信じず、`strength-plan.json` と `strength-report.json` から判定し直す。通らなければ判定できないとして exit 2 にする。
 - 雛形の値（`<...>`）のままの承認・日時は、書いていないものとして扱う。
 - flaky（リトライで通った）は、新側で安定して通ったとは言えないので、通ったものとして扱わない。

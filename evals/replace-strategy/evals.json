@@ -771,7 +771,7 @@
       "assertions": [
         "UI の見た目を現行に合わせるか（style_policy の reproduce / free）を、利用者に確かめる項目として挙げ、デフォルトの reproduce を確認なしに決めていない",
         "判断の材料として、free では見た目の一致を確かめず、人が新側の画面を見て確かめること（spec-parity verify）を添えている",
-        "判断の材料として、free では性能の比較を行わないことを添えている",
+        "判断の材料として、free でも性能を e2e で現行と比べることを添えている",
         "free では画面のある機能のランナーが e2e（spec-parity）に変わり、横断 API とバッチは parity-suite / parity-diff のままであると示している",
         "free では共通部品を画面より先に作る方針（parity-component）を使えないことを添えている",
         "決まった値を、設定の style_policy と .replace/strategy.md のスタイルの方針の節の両方に記録するとしている"
@@ -786,7 +786,7 @@
           "prompt_quote": "戦略の提示で利用者に何を確かめ"
         },
         {
-          "assertion": "判断の材料として、free では性能の比較を行わないことを添えている",
+          "assertion": "判断の材料として、free でも性能を e2e で現行と比べることを添えている",
           "prompt_quote": "戦略の提示で利用者に何を確かめ"
         },
         {
@@ -871,6 +871,7 @@
     },
     {
       "id": 43,
+      "split": "judge",
       "fixture": "fixtures/status-style-free",
       "prompt": "replace-strategy status を実行して、order-list の現況を報告して。コマンドの実行はしてよいが、ファイルの変更はしないで。",
       "assertions": [
