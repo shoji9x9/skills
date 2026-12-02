@@ -17,7 +17,8 @@
  * 回数は e2e の --repeat-each で決める。e2e は試行ごとにブラウザのコンテキストを作り直すので、各回はキャッシュの無い状態で読み込む。
  * 1 回目はウォームアップとして、spec-parity に同梱した perf-records.mjs が捨てる。
  * 判定はしない。記録を集めて採取（perf-samples.json）にするのは perf-records.mjs で、比べるのは同梱の perf-stats.mjs である。
- * 採るのは PARITY_PERF_CAPTURE=1 の実行だけで、それ以外の実行（スイートの green の確認）ではテストを 1 つだけ作ってスキップする。
+ * 採るのは PARITY_PERF_CAPTURE=1 の実行だけで、それ以外の実行（スイートの green の確認）ではテストを作らない。
+ * スイートのほかのテストと一緒に実行すれば、このファイルにテストが無くても e2e は失敗しない（e2e 0.24.0 で確かめた）。
  *
  * 環境変数は次のとおりである。
  *   PARITY_PERF_CAPTURE   … "1" の実行でだけ採る。
@@ -240,8 +241,4 @@ if (process.env.PARITY_PERF_CAPTURE === "1") {
       });
     }
   }
-} else {
-  test("性能の採取", () => {
-    test.skip(true, "PARITY_PERF_CAPTURE=1 の実行でだけ採る");
-  });
 }
