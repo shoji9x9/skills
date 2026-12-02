@@ -15,6 +15,9 @@ e2e には 1 つのテストの中でコンテキストを作り直す方法が�
 
 - 組は、`metadata.json` の `capture_conditions` のページ × 幅（[`overflow.md`](overflow.md) で記録した、現行が保証している幅）である。測った記録からは作らない。
   `perf-stats.mjs` の組の名前は、ページの path と「<幅>x<高さ>」にする。`perf-records.mjs` が、この組の定義を `perf-metadata.json` の `capture_conditions` に書く。
+- ログインが要るページは、雛形の `SESSION_ROLE` に、スイートの `test.setup` で保存したロール名を書く（[`suite-authoring.md`](suite-authoring.md)「認証」）。
+  e2e は、選んだテストが使うセッションの setup を、別のファイルにあっても実行する。
+  雛形は、開いたページの path と query が測るはずのページと違えば（ログインの画面へ移されたなど）、テストを失敗させて記録を書かない。
 - 1 回目はウォームアップとして捨てる。`--repeat-each` は 6 以上にする（ウォームアップを除いて 5 回以上）。デフォルトは 11（10 回）にする。
 - `perf-records.mjs` は、次のどれかに当たると採取を書かずに exit 1 にする。採り直す。
   - 組のテストが、どの repeat でも 1 回の試行で `passed` になっていない（`--retries=0` で採る）。組によって回数が違う

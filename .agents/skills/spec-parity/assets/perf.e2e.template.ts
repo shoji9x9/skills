@@ -40,12 +40,18 @@ import { test } from "../parity/test.ts";
 // perf-records.mjs の RUN_VERSION と同じ値にする
 const PERF_RUN_VERSION = "1";
 
+// TODO: ログインが要るページを測るなら、スイートの test.setup で保存したロール名を書く（spec-parity の references/suite-authoring.md「認証」）。
+// e2e は、選んだテストが使うセッションの setup を、別のファイルにあっても実行する。ロールを書かないと、ログインの画面を測ることになる
+// （そのときは下の到達の確認でテストが失敗し、記録を書かない）。
+const SESSION_ROLE: string | null = null;
+
 type Viewport = { width: number; height: number };
 type Shift = { at: number; value: number };
 // ページの中で読んだ値。cls はずれの一覧から Node の側でまとめる
 type PageReading = { lcp: number | null; shifts: Shift[]; tbt: number; ttfb: number };
 // ページの中で読んだ、コンテキストの設定。違えば別の内容や描画を測るので、perf-stats.mjs が両側で突き合わせる
 type PageContext = {
+  location: string;
   userAgent: string;
   devicePixelRatio: number;
   language: string;
@@ -147,6 +153,7 @@ function readInPage(settle: number): Promise<PageReading> {
 // ページの中で実行する。evaluate に渡すので、この関数の外の名前を参照しない（引数は使わない）
 function readContext(_unused: number): PageContext {
   return {
+    location: location.href,
     userAgent: navigator.userAgent,
     devicePixelRatio: window.devicePixelRatio,
     language: navigator.language,
@@ -181,64 +188,84 @@ function writeRun(dir: string, doc: Record<string, unknown>): void {
   renameSync(tmp, out);
 }
 
+// 開いたページが測るはずのページか（ログインの画面などへ移されていないか）。path と query で比べる
+function reached(href: string, page: string): boolean {
+  const got = new URL(href);
+  const want = new URL(page, got.origin);
+  return `${got.pathname}${got.search}`.endsWith(`${want.pathname}${want.search}`);
+}
+
+// 記録のうち、ページと機械から読んだ値。機械の指紋が読めない環境（cpus() が空を返すコンテナなど）では、比べられる記録を書けないので失敗させる
+function measured(reading: PageReading, context: PageContext): Record<string, unknown> {
+  const cpuList = cpus();
+  const cpuModel = cpuList[0]?.model;
+  if (!cpuModel) throw new Error("CPU の情報を読めない（os.cpus() が空）ので、性能を比べられない");
+  return {
+    values: {
+      lcp: reading.lcp,
+      cls: sessionWindowCls(reading.shifts),
+      tbt: reading.tbt,
+      ttfb: reading.ttfb,
+    },
+    context: {
+      user_agent: context.userAgent,
+      device_pixel_ratio: context.devicePixelRatio,
+      language: context.language,
+      timezone: context.timezone,
+    },
+    runner: { platform: platform(), arch: arch(), cpu_model: cpuModel, cpu_count: cpuList.length },
+  };
+}
+
+// 1 組を 1 回測って記録を書くテストの本体
+function measure(
+  ctx: { slug: string; root: string; settle: number },
+  pair: { page: string; viewport: Viewport },
+) {
+  return async ({ app, browser }: Fx) => {
+    const { slug, root, settle } = ctx;
+    const { page, viewport } = pair;
+    const side = sideOf(app.baseUrl);
+    const target = side === "new" ? requireName("PARITY_NEW_TARGET") : null;
+    const dir = target === null ? join(root, "perf-runs") : join(root, "new", target, "perf-runs");
+    await browser.setViewport(viewport);
+    const startedAt = Date.now();
+    await app.open(page);
+    const reading = await browser.evaluate(readInPage, settle);
+    const context = await browser.evaluate(readContext, 0);
+    const finishedAt = Date.now();
+    if (!reached(context.location, page))
+      throw new Error(
+        `測るはずの ${page} ではなく ${context.location} を開いた（ログインが要るなら SESSION_ROLE を書く）`,
+      );
+    writeRun(dir, {
+      version: PERF_RUN_VERSION,
+      side,
+      slug,
+      target,
+      page,
+      viewport,
+      started_at_ms: startedAt,
+      finished_at_ms: finishedAt,
+      settle_ms: settle,
+      ...measured(reading, context),
+      target_placement: placement(app.baseUrl),
+    });
+  };
+}
+
 if (process.env.PARITY_PERF_CAPTURE === "1") {
   const slug = requireName("PARITY_SLUG");
   const root = join(process.env.PARITY_REPO_ROOT ?? process.cwd(), ".replace", "parity", slug);
-  const settle = settleMs();
+  const ctx = { slug, root, settle: settleMs() };
   const { pages, viewports } = declaration(root);
   for (const viewport of viewports) {
     for (const page of pages) {
       // テストの名前は perf-records.mjs が結果の JSON の中の組を探すのに使う。形を変えない
-      test(`性能の採取 ${page} ${viewport.width}x${viewport.height}`, async ({
-        app,
-        browser,
-      }: Fx) => {
-        const side = sideOf(app.baseUrl);
-        const target = side === "new" ? requireName("PARITY_NEW_TARGET") : null;
-        const dir =
-          target === null ? join(root, "perf-runs") : join(root, "new", target, "perf-runs");
-        await browser.setViewport(viewport);
-        const startedAt = Date.now();
-        await app.open(page);
-        const reading = await browser.evaluate(readInPage, settle);
-        const context = await browser.evaluate(readContext, 0);
-        const finishedAt = Date.now();
-        const cpuList = cpus();
-        // 機械の指紋が読めない環境（cpus() が空を返すコンテナなど）では、比べられる記録を書けないのでテストを失敗させる
-        const cpuModel = cpuList[0]?.model;
-        if (!cpuModel)
-          throw new Error("CPU の情報を読めない（os.cpus() が空）ので、性能を比べられない");
-        writeRun(dir, {
-          version: PERF_RUN_VERSION,
-          side,
-          slug,
-          target,
-          page,
-          viewport,
-          started_at_ms: startedAt,
-          finished_at_ms: finishedAt,
-          settle_ms: settle,
-          values: {
-            lcp: reading.lcp,
-            cls: sessionWindowCls(reading.shifts),
-            tbt: reading.tbt,
-            ttfb: reading.ttfb,
-          },
-          context: {
-            user_agent: context.userAgent,
-            device_pixel_ratio: context.devicePixelRatio,
-            language: context.language,
-            timezone: context.timezone,
-          },
-          target_placement: placement(app.baseUrl),
-          runner: {
-            platform: platform(),
-            arch: arch(),
-            cpu_model: cpuModel,
-            cpu_count: cpuList.length,
-          },
-        });
-      });
+      const title = `性能の採取 ${page} ${viewport.width}x${viewport.height}`;
+      const body = measure(ctx, { page, viewport });
+      if (SESSION_ROLE === null) test(title, body);
+      else test(title, { session: SESSION_ROLE }, body);
     }
   }
 }
