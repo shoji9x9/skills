@@ -26,7 +26,8 @@ e2e は、ブラウザのコンテキストで起きた console の出力・捕�
 ### `appLog` で判定できないとき
 
 `appLog` には次の制約がある（上限の値は [`e2e-runner.md`](e2e-runner.md)「e2e の仕様で、雛形が前提にしていること」）。判定できないテストは記録を書かず、`applog-records.mjs` は stderr にテストと理由を出して exit 1 で終わる。
-記録を書かなかったテストは、`runtime-errors.mjs` が「記録が欠けたテスト」として止める（0 件の記録として通さない）。
+一部の回だけで記録を書かなかったテストは、`runtime-errors.mjs` が止める（0 件の記録として通さない）。
+すべての回で記録を書かなかったテストは、`summarize` が基準のテストに入れず、検出できない。そのため、`applog-records.mjs` が 0 以外で終わったら、`summarize` と `compare` に進まない（下の例は、そこで止まる）。
 
 | 制約 | 扱い |
 | --- | --- |
@@ -55,19 +56,23 @@ e2e は、ブラウザのコンテキストで起きた console の出力・捕�
 
 ```bash
 rm -rf .replace/parity/<slug>/runtime-errors
+ok=1
 for n in 1 2; do
   E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 E2E_UPDATE_CHECK_DISABLED=1 \
   PARITY_CURRENT_UI_URL=<現行の UI の URL> npx e2e run tests/<slug>/ --target=current </dev/null
   node <spec-parity>/scripts/applog-records.mjs --report .e2e/report.json \
-    --side current --slug <slug> --run $n
+    --side current --slug <slug> --run $n || { ok=0; break; }
 done
+if [ "$ok" = 1 ]; then
 node <spec-parity>/scripts/runtime-errors.mjs summarize \
   --metadata .replace/parity/<slug>/metadata.json \
   --run .replace/parity/<slug>/runtime-errors/run-1 \
   --run .replace/parity/<slug>/runtime-errors/run-2 --write
+fi
 ```
 
 - `tests/<slug>/` は、`metadata.json` の `suite.dir` のスイートのパスである。パスを付けないと、ほかの機能のテストの記録も基準に入る。
+- `applog-records.mjs` が 0 以外で終わると、ループは止まり、後の `summarize` か `compare` は実行しない。stderr に出たテストを直してから採り直すか、`gaps.md` に未検証として残す。
 - e2e は実行のたびに `.e2e/report.json` を上書きするので、実行の直後に変換する。e2e がテストの失敗で 0 以外で終わっても変換する（失敗したテストは `runtime-errors.mjs` が新側で通らなかったテストとして扱う）。
 - リポジトリのルートで実行し、`--run` はルートからの相対パスで渡す。`runtime-errors.mjs` の終了コードの意味は `parity-suite` の `references/baseline.md`「操作中のエラーのベースライン」にある。
 - 記録できない事情があるときだけ、`runtime_errors` に `declared: false` と `reason` を書き、`gaps.md` にも同じ文言を残す。
@@ -79,18 +84,21 @@ node <spec-parity>/scripts/runtime-errors.mjs summarize \
 
 ```bash
 rm -rf .replace/parity/<slug>/new/<target>/runtime-errors
+ok=1
 for n in 1 2; do
   E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 E2E_UPDATE_CHECK_DISABLED=1 \
   PARITY_NEW_UI_URL=<新側の UI の URL> npx e2e run tests/<slug>/ --target=new </dev/null
   node <spec-parity>/scripts/applog-records.mjs --report .e2e/report.json \
-    --side new --target <target> --slug <slug> --run $n
+    --side new --target <target> --slug <slug> --run $n || { ok=0; break; }
 done
+if [ "$ok" = 1 ]; then
 node <spec-parity>/scripts/runtime-errors.mjs compare \
   --metadata .replace/parity/<slug>/metadata.json --target <target> \
   --run .replace/parity/<slug>/new/<target>/runtime-errors/run-1 \
   --run .replace/parity/<slug>/new/<target>/runtime-errors/run-2 \
   --write .replace/parity/<slug>/new/<target>/verify-metadata.json \
   --tree <verify-metadata.json の new.tree>
+fi
 ```
 
 - `--tree` には、記録を採った新側のバージョン（verify の手順 1 で書いた `verify-metadata.json` の `new.tree`）を渡す。

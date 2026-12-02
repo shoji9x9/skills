@@ -18,10 +18,13 @@
 // appLog の行はページの URL を持たないので、画面の移動の直後に届いた行は、移動の後のページになることがある。
 // 現行と新側を同じ規則で変えるので、比較の単位（テスト × 署名）はそろう。
 //
-// 次のテストは判定できないので、記録を書かない。runtime-errors.mjs が「記録が欠けたテスト」として止める（0 件の記録として通さない）。
+// 次のテストは判定できないので、記録を書かない（0 件の記録として通さない）。一部の回だけで欠けたテストは、runtime-errors.mjs が止める。
 //   - 1 回の試行で、エラーと警告の行が e2e の上限（APP_LOG_LIMIT 行）に達した（上限を超えた行は e2e が捨てる）
 //   - network の行が e2e の文字数の上限で切られ、状態コードか URL を読めない
+//   - 試行が 1 つも無い（直列のグループの試行にこのテストの分が無いときも含む）
 // 記録しないテストは stderr に 1 行ずつ出し、exit 1 にする。ほかのテストの記録は書く。
+// すべての回で記録を書かなかったテストは、runtime-errors.mjs summarize が基準のテストに入れないので、検出できない。
+// そのため、exit 1 のときは summarize に進まない。
 //
 // 決定論的: 乱数・現在時刻・ネットワークに依存しない。TypeScript 構文は使わない（型は JSDoc）。
 //
@@ -93,12 +96,12 @@ function stripConsoleLocation(text) {
 }
 
 /**
- * 末尾のスタックの 1 行を除く。
+ * 末尾のスタックの 1 行を除く。本文に「 at 」があっても、最後の「 at 」から後だけを除く。
  * @param {string} text
  * @returns {string}
  */
 function stripStackFrame(text) {
-  return text.replace(/ at (?:\S.* \()?\S+:\d+:\d+\)?$/u, "");
+  return text.replace(/ at (?!.* at )(?:\S.* \()?\S+:\d+:\d+\)?$/u, "");
 }
 
 /**
@@ -345,7 +348,10 @@ export function buildRecords(report, ctx) {
     if (status === undefined)
       throw new UsageError(`${where} の status が e2e の語彙の外: ${String(result.status)}`);
     const attempts = attemptsOf(result, run, where);
-    const { events, reason } = testEvents(attempts, where);
+    const tested = testEvents(attempts, where);
+    const events = tested.events;
+    // 試行が 1 つも無いテストは、操作中のエラーを判定できない（空の記録として通さない）
+    const reason = attempts.length === 0 ? "結果の JSON にこのテストの試行が無い" : tested.reason;
     // スキップしたテストのイベントは runtime-errors.mjs が数えないので、読めない行があっても空の記録を書く
     if (reason !== null && status !== "skipped") {
       incomplete.push({ test, reason });

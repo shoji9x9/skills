@@ -80,10 +80,16 @@ describe("appLog の行を記録のイベントにする", () => {
       eventsOf([
         { source: "error", level: "error", text: `TypeError: x at load (${ORIGIN}/a.js:1:2)` },
         { source: "error", level: "error", text: `Error: y at ${ORIGIN}/b.js:4:5` },
+        {
+          source: "error",
+          level: "error",
+          text: `Error: failed at step (2) at run (${ORIGIN}/c.js:7:8)`,
+        },
       ]).map((e) => [e.kind, e.text]),
     ).toEqual([
       ["pageerror", "TypeError: x"],
       ["pageerror", "Error: y"],
+      ["pageerror", "Error: failed at step (2)"],
     ]);
   });
 
@@ -252,6 +258,24 @@ describe("判定できないテストは記録を書かない", () => {
       reportOf([result("t", [{ index: 0, appLog: [...loud(APP_LOG_LIMIT - 1), ...info] }])]),
     );
     expect(incomplete).toEqual([]);
+  });
+
+  test("試行が 1 つも無いテストは書かない（スキップしたテストは空の記録を書く）", () => {
+    const { records, incomplete } = build(
+      reportOf(
+        [
+          result("無い", []),
+          result("スキップ", [], { status: "skipped" }),
+          result("直列", [], { serialGroupId: "g1", testId: "T1" }),
+        ],
+        { serialGroups: [{ id: "g1", attempts: [{ members: [] }] }] },
+      ),
+    );
+    expect(incomplete.map((i) => i.test)).toEqual([
+      "tests/r/a.e2e.ts › 無い",
+      "tests/r/a.e2e.ts › 直列",
+    ]);
+    expect(records.map((r) => r.test)).toEqual(["tests/r/a.e2e.ts › スキップ"]);
   });
 
   test("リトライのどれかの試行が上限に達したテストは書かない", () => {
