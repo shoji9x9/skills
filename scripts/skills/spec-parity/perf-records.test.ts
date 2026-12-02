@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from "vitest";
 import { main as perfStats } from "../../../skills/spec-parity/scripts/perf-stats.mjs";
-import { main, supportedE2e } from "../../../skills/spec-parity/scripts/perf-records.mjs";
+import { main } from "../../../skills/spec-parity/scripts/perf-records.mjs";
 import { parseJsonAs } from "../../lib/parse-as.ts";
 import { Fs } from "./verify-fixture.ts";
 
@@ -392,17 +392,6 @@ describe("perf-records.mjs の入力の誤り（exit 2）", () => {
     fs.put(`${BASE}/perf-metadata.json`, { slug: "other" });
     usage(fs, CUR_ARGS, /perf-metadata\.json の slug/);
   });
-});
-
-test("supportedE2e は 0.24.0 以上だけを受ける", () => {
-  expect(["0.24.0", "0.25.1", "1.0.0", "0.23.9", "x", null].map(supportedE2e)).toEqual([
-    true,
-    true,
-    true,
-    false,
-    false,
-    false,
-  ]);
 });
 
 test("stdout は JSON で、書いた採取のパスを持つ", () => {

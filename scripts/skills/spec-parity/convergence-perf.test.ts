@@ -4,10 +4,13 @@
 // 基準を同梱の perf-stats.mjs summarize で、新側の比較を compare --write で作り、収束する一式（verify-fixture.ts）に足す。
 // そこから 1 か所だけを変えた入力を 1 件ずつ置き、理由の分類（send-back・remeasure）まで確かめる。
 
-import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import { main } from "../../../skills/spec-parity/scripts/convergence-check.mjs";
-import { main as perfStats } from "../../../skills/spec-parity/scripts/perf-stats.mjs";
+import { capturePairs } from "../../../skills/spec-parity/scripts/perf-records.mjs";
+import {
+  main as perfStats,
+  samplesFingerprint,
+} from "../../../skills/spec-parity/scripts/perf-stats.mjs";
 import { parseJsonAs } from "../../lib/parse-as.ts";
 import {
   Fs,
@@ -16,6 +19,7 @@ import {
   TREE,
   VERIFY,
   convergedFs,
+  suiteMetadata,
   verifyMetadata,
 } from "./verify-fixture.ts";
 
@@ -30,10 +34,8 @@ const PERF_META = `${SLUG_DIR}/perf-metadata.json`;
 const CUR_SAMPLES = `${SLUG_DIR}/perf-samples.json`;
 const NEW_SAMPLES = `${NEW_DIR}/perf-samples.json`;
 
-const capture = {
-  pages: [{ name: "/orders", path: "/orders" }],
-  viewports: [{ label: "1280x800", width: 1280, height: 800 }],
-};
+// 収束する一式（verify-fixture.ts）の metadata.json の capture_conditions から、perf-records.mjs と同じ形で作る
+const capture = capturePairs(suiteMetadata()).capture;
 
 const environment = (over: Record<string, unknown> = {}) => ({
   browser_name: "chromium",
@@ -62,15 +64,17 @@ const samplesDoc = (
   capture,
   environment: environment(),
   settings: { runs: 5, warmup: 1, settle_ms: 500, cache: "cold", workers: 1 },
-  samples: [1, 2, 3, 4, 5].map((run) => ({
-    page: "/orders",
-    viewport: "1280x800",
-    run,
-    lcp: lcpBase + run,
-    cls: 0,
-    tbt: 0,
-    ttfb: 10,
-  })),
+  samples: capture.viewports.flatMap((v) =>
+    [1, 2, 3, 4, 5].map((run) => ({
+      page: "/orders",
+      viewport: v.label,
+      run,
+      lcp: lcpBase + run,
+      cls: 0,
+      tbt: 0,
+      ttfb: 10,
+    })),
+  ),
   ...over,
 });
 
@@ -141,15 +145,22 @@ describe("現側の性能の基準があるとき", () => {
 
   test("許容幅を超えた悪化は差し戻す", () => {
     const r = run(withPerf(1000));
-    expect(kinds(r)).toEqual([["send-back", "performance"]]);
-    expect(r.result?.reasons[0].message).toMatch(/\/orders 1280x800 lcp/);
+    // 2 つの幅の lcp が悪化する
+    expect(kinds(r)).toEqual([
+      ["send-back", "performance"],
+      ["send-back", "performance"],
+    ]);
+    expect(r.result?.reasons[0].message).toMatch(/\/orders 375x800 lcp/);
   });
 
   test("保存した ok を書き換えても、比べ直して差し戻す", () => {
     const fs = withPerf(1000);
     const v = fs.json<Record<string, unknown> & { performance: Record<string, unknown> }>(VERIFY);
     fs.put(VERIFY, { ...v, performance: { ...v.performance, ok: true, regressed: [] } });
-    expect(kinds(run(fs))).toEqual([["send-back", "performance"]]);
+    expect(kinds(run(fs)).every(([c, check]) => c === "send-back" && check === "performance")).toBe(
+      true,
+    );
+    expect(kinds(run(fs))).toHaveLength(2);
   });
 
   test("比べた後に新側の採取が変わったら採り直す", () => {
@@ -174,6 +185,19 @@ describe("現側の性能の基準があるとき", () => {
     const r = run(withPerf(100, { environment: environment({ browser_version: "147.0.0.0" }) }));
     expect(kinds(r)).toEqual([["remeasure", "performance"]]);
     expect(r.result?.reasons[0].message).toMatch(/browser_version/);
+  });
+
+  test("metadata.json の capture_conditions が基準を採った組と違えば採り直す", () => {
+    const fs = withPerf();
+    fs.put(
+      `${SLUG_DIR}/metadata.json`,
+      suiteMetadata({
+        capture_conditions: { pages: ["/orders"], viewports: [{ width: 375, height: 800 }] },
+      }),
+    );
+    const r = run(fs);
+    expect(kinds(r).filter(([, c]) => c === "performance")).toEqual([["remeasure", "performance"]]);
+    expect(r.result?.reasons.map((x) => x.message).join("\n")).toMatch(/capture_conditions/);
   });
 
   test("新側の採取を読めなければ採り直す", () => {
@@ -215,5 +239,5 @@ describe("現側の性能の基準が無いとき", () => {
 });
 
 function sha(doc: unknown): string {
-  return createHash("sha256").update(JSON.stringify(doc)).digest("hex");
+  return samplesFingerprint(JSON.stringify(doc));
 }

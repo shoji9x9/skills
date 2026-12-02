@@ -35,7 +35,6 @@ import { readDeclaration } from "./overflow-check.mjs";
 import { MIN_RUNS, SAMPLES_VERSION, TARGET_PLACEMENTS } from "./perf-stats.mjs";
 
 // repeat を記録する e2e の最低のバージョンは、appLog を出すバージョン（applog-records.mjs）と同じ 0.24.0 で確かめた
-export { supportedE2e };
 
 /** 雛形が書く 1 回分の記録の形のバージョン。雛形の `PERF_RUN_VERSION` と同じ値にする。 */
 export const RUN_VERSION = "1";
@@ -53,48 +52,27 @@ const CHROME_UA = /\b(HeadlessChrome|Chrome)\/(\d+(?:\.\d+)*)/u;
 
 /**
  * 読んだ 1 回分の記録。
- * @typedef {{ file: string, pair: string, started: number, finished: number, settle: number, values: Record<string, number | null>, fingerprint: string, context: Record<string, unknown>, placement: string, runner: Record<string, unknown> }} RunRecord
+ * @typedef {{ file: string, pair: string, started: number, finished: number, settle: number, values: Record<string, number | null>, context: Record<string, unknown>, placement: string, runner: Record<string, unknown> }} RunRecord
  */
 
 /**
- * metadata.json の capture_conditions から、組の一覧を作る（幅 × ページの順）。
+ * metadata.json の capture_conditions から、組の一覧（幅 × ページの順）と、perf-stats.mjs が読む組の定義を作る。
+ * 組の定義は、ページの name を path そのもの、幅の label を「<幅>x<高さ>」にした capture_conditions の形である。
  * @param {unknown} metadata
- * @returns {{ slug: string, pairs: Pair[] }}
+ * @returns {{ slug: string, pairs: Pair[], capture: { pages: { name: string, path: string }[], viewports: { label: string, width: number, height: number }[] } }}
  */
-export function expectedPairs(metadata) {
+export function capturePairs(metadata) {
   const decl = readDeclaration(metadata);
-  const pairs = [];
-  for (const v of decl.viewports) {
-    for (const path of decl.pages) {
-      const label = `${v.width}x${v.height}`;
-      pairs.push({
-        name: path,
-        path,
-        label,
-        width: v.width,
-        height: v.height,
-        title: `${TITLE_PREFIX} ${path} ${label}`,
-      });
-    }
-  }
-  return { slug: decl.slug, pairs };
-}
-
-/**
- * perf-stats.mjs が読む組の定義（capture_conditions の形）。
- * @param {Pair[]} pairs
- */
-export function captureOf(pairs) {
-  /** @type {{ name: string, path: string }[]} */
-  const pages = [];
-  /** @type {{ label: string, width: number, height: number }[]} */
-  const viewports = [];
-  for (const p of pairs) {
-    if (!pages.some((x) => x.path === p.path)) pages.push({ name: p.name, path: p.path });
-    if (!viewports.some((x) => x.label === p.label))
-      viewports.push({ label: p.label, width: p.width, height: p.height });
-  }
-  return { pages, viewports };
+  const pages = decl.pages.map((path) => ({ name: path, path }));
+  const viewports = decl.viewports.map((v) => ({
+    label: `${v.width}x${v.height}`,
+    width: v.width,
+    height: v.height,
+  }));
+  const pairs = viewports.flatMap((v) =>
+    pages.map((p) => ({ ...p, ...v, title: `${TITLE_PREFIX} ${p.path} ${v.label}` })),
+  );
+  return { slug: decl.slug, pairs, capture: { pages, viewports } };
 }
 
 /**
@@ -350,7 +328,6 @@ export function readRun(doc, ctx) {
     finished: Number(finished),
     settle: Number(doc.settle_ms),
     values: readValues(doc.values, where),
-    fingerprint: JSON.stringify([doc.settle_ms, env.context, env.placement, env.runner]),
     ...env,
   };
 }
@@ -383,7 +360,9 @@ export function checkTiming(runs, window, problems) {
  * @param {string[]} problems
  */
 function checkFingerprint(runs, problems) {
-  const prints = new Set(runs.map((r) => r.fingerprint));
+  const prints = new Set(
+    runs.map((r) => JSON.stringify([r.settle, r.context, r.placement, r.runner])),
+  );
   if (prints.size > 1)
     problems.push(
       `記録によって環境（ブラウザ・コンテキストの設定・置き場所・機械・待つ時間）が違う（${prints.size} 通り）`,
@@ -443,10 +422,10 @@ export function samplesOf(runs, { pairs, count, problems }) {
  * 結果の JSON と 1 回分の記録から、採取を作る。そろわなければ problems に理由を並べ、doc は null。
  * @param {{ report: unknown, runDocs: { file: string, doc: unknown }[], metadata: unknown }} input
  * @param {{ side: "current" | "new", slug: string, target: string | null, tree: string | null, where: string }} ctx
- * @returns {{ doc: Record<string, unknown> | null, pairs: Pair[], problems: string[] }}
+ * @returns {{ doc: Record<string, unknown> | null, pairs: Pair[], capture: ReturnType<typeof capturePairs>["capture"], problems: string[] }}
  */
 export function buildSamples(input, ctx) {
-  const { slug, pairs } = expectedPairs(input.metadata);
+  const { slug, pairs, capture } = capturePairs(input.metadata);
   if (slug !== ctx.slug)
     throw new UsageError(`metadata.json の slug（${slug}）が --slug（${ctx.slug}）と違う`);
   const report = readReport(input.report, { side: ctx.side, pairs, where: ctx.where });
@@ -460,7 +439,7 @@ export function buildSamples(input, ctx) {
   const environment = runs.length > 0 ? environmentOf(runs[0], report, problems) : null;
   const samples = count === null ? [] : samplesOf(runs, { pairs, count, problems });
   if (problems.length > 0 || count === null || environment === null)
-    return { doc: null, pairs, problems };
+    return { doc: null, pairs, capture, problems };
   const doc = {
     version: SAMPLES_VERSION,
     side: ctx.side,
@@ -468,21 +447,21 @@ export function buildSamples(input, ctx) {
     target: ctx.target,
     ...(ctx.tree === null ? {} : { tree: ctx.tree }),
     measured_at: new Date(report.window.start).toISOString(),
-    capture: captureOf(pairs),
+    capture,
     environment,
     settings: { runs: count - 1, warmup: 1, settle_ms: runs[0].settle, cache: "cold", workers: 1 },
     samples,
   };
-  return { doc, pairs, problems };
+  return { doc, pairs, capture, problems };
 }
 
 /**
  * perf-stats.mjs が読む組の定義を、前の perf-metadata.json に重ねる。performance（基準と下限の履歴）は残す。
  * @param {unknown} previous - 前の perf-metadata.json。無ければ null
- * @param {{ slug: string, pairs: Pair[] }} ctx
+ * @param {{ slug: string, capture: ReturnType<typeof capturePairs>["capture"] }} ctx
  * @returns {Record<string, unknown>}
  */
-export function perfMetadataOf(previous, { slug, pairs }) {
+export function perfMetadataOf(previous, { slug, capture }) {
   if (previous !== null && !isPlainObject(previous))
     throw new UsageError("perf-metadata.json がオブジェクトでない");
   const base = previous ?? {};
@@ -494,7 +473,7 @@ export function perfMetadataOf(previous, { slug, pairs }) {
     ...base,
     slug,
     mode: "feature",
-    capture_conditions: captureOf(pairs),
+    capture_conditions: capture,
   };
 }
 
@@ -559,7 +538,7 @@ export function main(argv, deps = {}) {
     const base = join(resolve(io.cwd, opts.root ?? "."), ".replace", "parity", opts.slug);
     const sideDir = opts.target === null ? base : join(base, "new", opts.target);
     const metadata = readJsonFile(join(base, "metadata.json"), io);
-    const { doc, pairs, problems } = buildSamples(
+    const { doc, pairs, capture, problems } = buildSamples(
       {
         report: readJsonFile(opts.report, io),
         runDocs: readRunDocs(join(sideDir, "perf-runs"), io),
@@ -582,7 +561,7 @@ export function main(argv, deps = {}) {
     if (opts.side === "current") {
       const metaPath = join(base, "perf-metadata.json");
       const previous = io.exists(metaPath) ? readJsonFile(metaPath, io) : null;
-      io.writeFile(metaPath, jsonText(perfMetadataOf(previous, { slug: opts.slug, pairs })));
+      io.writeFile(metaPath, jsonText(perfMetadataOf(previous, { slug: opts.slug, capture })));
     }
     io.writeFile(samplesPath, jsonText(doc));
     io.stdout(

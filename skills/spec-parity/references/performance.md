@@ -69,5 +69,5 @@ node <spec-parity>/scripts/perf-stats.mjs compare \
 
 `convergence-check.mjs` は、`perf-metadata.json` の `performance.declared` が `true` のときだけ性能を判定に入れる。
 `verify-metadata.json` の `performance` を信じず、新側の採取を `perf-stats.mjs compare` で比べ直す。
-比べた後に採取が変わった（`new_samples_sha256` が違う）・採取の `tree` が `new.tree` と違う・`compare` が通らない、のどれかなら収束しない。
+比べた後に採取が変わった（`new_samples_sha256` が違う）・採取の `tree` が `new.tree` と違う・`metadata.json` の `capture_conditions` が基準を採った組と違う・`compare` が通らない、のどれかなら収束しない。
 基準が無い（`perf-metadata.json` が無いか、`declared` が `true` でない）ときは、`unverified` に `performance` が理由付きで載っていることを求める。

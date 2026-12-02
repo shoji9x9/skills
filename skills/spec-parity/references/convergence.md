@@ -22,7 +22,7 @@ node <spec-parity>/scripts/convergence-check.mjs --slug-dir .replace/parity/<slu
 | 現行に無かった操作中のエラーが、要対応でも未説明でもない | `verify-metadata.json` の `runtime_errors`（`compare` の結果） | 要対応・未分類・承認の無い許容・同じ承認が `approvals` に無い許容・根拠の無い環境ノイズ・同じ承認が `approvals` に無い環境ノイズ・記録の欠け・新側でスキップしたテスト（`skipped_tests`）・`tree` が無いか `new.tree` と違う |
 | デザインの指摘がすべて「受け入れる」で承認がある | `design_review` と `approvals` | 「直す」が残る・承認が無い・点検の記録が無い・同じ承認が `approvals` に無い |
 | 利用者が新側の画面を承認した | `human_review` と `approvals` | 承認の記録が無い・却下・同じ承認が `approvals` に無い |
-| 現行の性能の基準があるとき、新側の性能が許容幅を超えて悪化していない | `perf-metadata.json`（`performance.declared: true`）と `verify-metadata.json` の `performance`・新側の `perf-samples.json` | 比較の結果が無い・悪化（`regressed`）・環境の違いや判定できない組・比べた後に採取が変わった・採取の `tree` が無いか `new.tree` と違う |
+| 現行の性能の基準があるとき、新側の性能が許容幅を超えて悪化していない | `perf-metadata.json`（`performance.declared: true`）と `verify-metadata.json` の `performance`・新側の `perf-samples.json` | 比較の結果が無い・悪化（`regressed`）・環境の違いや判定できない組・比べた後に採取が変わった・採取の `tree` が無いか `new.tree` と違う・`capture_conditions` を変えた後に基準を採り直していない |
 | 未検証の一覧に、確かめないことが理由付きで載っている | `unverified` | 現行の性能の基準が無い機能で `performance` が無い。現側で操作中のエラーを記録しなかった機能で `runtime_errors` が無い |
 | `blocking` の未測定が無い | `metadata.json` の `unmeasured` | `disposition: blocking` が残る。語彙の外の値と、承認の記録が空の `accepted` も数える |
 | 未解決の保留が無い | `pending_decisions` | `open`・`decided`（数え方の原本は `replace-strategy` の `references/autonomy.md`「保留の状態」） |

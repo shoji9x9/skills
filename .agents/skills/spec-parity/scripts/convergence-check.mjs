@@ -37,7 +37,6 @@
 // 終了コード: 0 ＝ 収束、1 ＝ 収束していない（理由は reasons。category が send-back なら parity-replace へ差し戻す）、
 // 2 ＝ 使い方の誤り・前提の欠落・読めない入力（判定していない）。
 
-import { createHash } from "node:crypto";
 import { basename, join, resolve } from "node:path";
 import { isArray } from "./lib/is-array.mjs";
 import { isCliEntry } from "./lib/cli.mjs";
@@ -55,7 +54,8 @@ import {
 } from "./lib/read-json.mjs";
 import { judgeOverflow, readDeclaration, readMeasurements } from "./overflow-check.mjs";
 import { judgeStrength, readPlan, readStrengthReport } from "./strength-check.mjs";
-import { compare as comparePerf } from "./perf-stats.mjs";
+import { compare as comparePerf, samplesFingerprint } from "./perf-stats.mjs";
+import { capturePairs } from "./perf-records.mjs";
 import {
   VERSION as RUNTIME_ERRORS_VERSION,
   approvalLogged,
@@ -842,6 +842,7 @@ function judgeBaselines({ metadata, input, v, tree, approvals }, reasons) {
   const performance = judgePerformance(
     {
       perf: input.perf ?? { metadata: null, current: null, next: null },
+      capture: capturePairs(metadata).capture,
       record: v.performance,
       tree,
       target: input.target,
@@ -856,12 +857,12 @@ function judgeBaselines({ metadata, input, v, tree, approvals }, reasons) {
 }
 
 /**
- * 採取の指紋。perf-stats.mjs の samplesFingerprint と同じく、パースし直した JSON の sha256 を取る。
+ * 読んだ採取の指紋。perf-stats.mjs の samplesFingerprint は JSON の文字列から指紋を取るので、文字列に戻して渡す。
  * @param {unknown} doc
  * @returns {string}
  */
 function samplesSha(doc) {
-  return createHash("sha256").update(JSON.stringify(doc)).digest("hex");
+  return samplesFingerprint(JSON.stringify(doc));
 }
 
 /**
@@ -880,11 +881,18 @@ export function hasPerfBaseline(perfMetadata) {
 /**
  * 性能を、新側の採取から比べ直して判定する。現側の基準が無ければ判定せず、未検証の一覧に載せることを求める（baseline: false）。
  * 保存された ok は信じない。perf-stats.mjs compare を同じ入力で実行し直す。
- * @param {{ perf: { metadata: unknown, current: unknown, next: unknown }, record: unknown, tree: string, target: string }} ctx
+ * capture は metadata.json の capture_conditions から作った組の定義で、基準の組（perf-metadata.json の capture_conditions）と違えば採り直す。
+ * @param {{ perf: { metadata: unknown, current: unknown, next: unknown }, capture: unknown, record: unknown, tree: string, target: string }} ctx
  * @param {Reasons} reasons
  */
-export function judgePerformance({ perf, record, tree, target }, reasons) {
+export function judgePerformance({ perf, capture, record, tree, target }, reasons) {
   if (!hasPerfBaseline(perf.metadata)) return { baseline: false, judged: false };
+  if (JSON.stringify(perf.metadata.capture_conditions) !== JSON.stringify(capture))
+    reasons.add(
+      "remeasure",
+      "performance",
+      "metadata.json の capture_conditions（ページと幅）が、性能の基準を採った組と違う（現行の性能を採り直してから新側を比べる）",
+    );
   if (!isPlainObject(record)) {
     reasons.add(
       "remeasure",
@@ -897,7 +905,7 @@ export function judgePerformance({ perf, record, tree, target }, reasons) {
     reasons.add(
       "remeasure",
       "performance",
-      `新側の採取（${String(record.new_samples)}）を読めない`,
+      `新側の採取（${String(record.new_samples)}）が無いか読めない`,
     );
     return { baseline: true, judged: false };
   }
