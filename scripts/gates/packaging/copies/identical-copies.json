@@ -448,6 +448,13 @@
     },
     {
       "files": [
+        "skills/parity-suite/scripts/perf-stats.mjs",
+        "skills/spec-parity/scripts/perf-stats.mjs"
+      ],
+      "reason": "性能の基準を集計して新側と比べる perf-stats.mjs（Issue #1208）。spec-parity は e2e で採った性能の採取を同じスクリプトで集計して比べる。食い違うと、ランナーによって同じ採取から違う判定を出す"
+    },
+    {
+      "files": [
         "skills/replace-strategy/scripts/lib/pending-state.mjs",
         "skills/spec-parity/scripts/lib/pending-state.mjs"
       ],

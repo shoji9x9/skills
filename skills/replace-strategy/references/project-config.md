@@ -343,7 +343,7 @@ node "$CFG" append replace-strategy component_diffs '<要素の JSON>' --layer r
 | 値 | 意味 | 画面のある機能を確かめるスキル |
 |---|---|---|
 | `reproduce`（デフォルト） | UI の仕様に加えて、見た目も現行に合わせる | `parity-suite`（Playwright）がスイートと視覚ベースラインを作り、`parity-diff` が画素・特性照合・aria で現行と比べる。共通部品を画面より先に作る方針（`parity-component`）も選べる |
-| `free` | UI の仕様（操作・状態・role・テキスト・API）は現行に合わせ、見た目は合わせない。見た目は、人が見て違和感の無いものにする | `spec-parity suite`（e2e）がスイートを作り、`spec-parity verify` が新側だけを確かめる（横のはみ出し・操作中のエラー・デザインの点検・人による確認）。見た目の一致と性能は比べない（[`scope.md`](scope.md)）。`parity-component` は使わない |
+| `free` | UI の仕様（操作・状態・role・テキスト・API）は現行に合わせ、見た目は合わせない。見た目は、人が見て違和感の無いものにする | `spec-parity suite`（e2e）がスイートを作り、`spec-parity verify` が新側を確かめる（横のはみ出し・操作中のエラー・性能・デザインの点検・人による確認）。見た目の一致は比べない（[`scope.md`](scope.md)）。`parity-component` は使わない |
 
 - キーが無ければ `reproduce` として扱う。このキーを入れる前に `setup` を終えたプロジェクトに、`setup` の再実行を求めない。
 - 横断 API とバッチは、値に関わらず `parity-suite` と `parity-diff` で扱う。この値は画面の見た目にだけ関わるからである。

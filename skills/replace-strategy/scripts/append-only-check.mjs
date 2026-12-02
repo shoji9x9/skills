@@ -2071,8 +2071,12 @@ function readStringList(value, where, keyPath = false) {
  * @returns {ArtifactOptions}
  */
 function readJsonArraysOptions(a, i) {
-  if (!isArray(a.arrays) || a.arrays.length === 0) {
-    throw new UsageError(`artifacts[${i}] の unit が json-arrays なのに arrays が空`);
+  // 守る配列が無くても、pinned_values で単独の値だけを固定する項目は置ける（spec-parity の perf-metadata.json）
+  const pinnedOnly = isArray(a.pinned_values) && a.pinned_values.length > 0;
+  if (!isArray(a.arrays) || (a.arrays.length === 0 && !pinnedOnly)) {
+    throw new UsageError(
+      `artifacts[${i}] の unit が json-arrays なのに arrays が空（pinned_values も無い）`,
+    );
   }
   const arrays = readStringList(a.arrays, `artifacts[${i}].arrays`);
   const key = readArrayKey(a, i);

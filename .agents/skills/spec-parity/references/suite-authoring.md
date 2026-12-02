@@ -115,7 +115,7 @@ API の特性化に入る前に、対象の slug の features.md で根拠が `�
 | 押した後に残る状態（選択の印・並べ替えの向き） | 属性（`aria-selected`・`aria-sort`）と文言の assertion |
 | 窓の寸法への追従・横のはみ出し | `verify` の横のはみ出しの判定（[`overflow.md`](overflow.md)） |
 | 色・余白・フォント・罫線・角丸・操作したときの手応え | 確かめない。デザインの点検と人による確認で扱う（[`design-review.md`](design-review.md)） |
-| 性能（LCP・CLS など） | 確かめない。`verify-metadata.json` の `unverified` に `performance` として書く |
+| 性能（LCP・CLS など） | 性能の採取と比較（[`performance.md`](performance.md)）。スイートの assertion では確かめない |
 
 ## スイートを現行で通す
 

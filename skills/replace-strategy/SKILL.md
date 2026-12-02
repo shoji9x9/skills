@@ -261,7 +261,7 @@ replace-strategy evidence --feature <slug> (--endpoint <口> --evidence <根拠>
      - スタイルの方針（`style_policy`）。UI の見た目を現行に合わせるか（`reproduce`）、合わせずに UI の仕様だけを合わせるか（`free`）を、利用者に選んでもらう。
        推測で決めず、デフォルトの `reproduce` も確認なしに書かない。確認には、次の判断の材料を添える。
        - `reproduce` は、見た目を画素・特性照合・aria で現行と比べる。視覚の比較とその往復（`parity-diff` と `parity-replace`）に時間がかかる
-       - `free` は、見た目の一致を確かめない。人が新側の画面を見て、違和感が無いことを確かめる（`spec-parity verify`）。性能の比較も行わない
+       - `free` は、見た目の一致を確かめない。人が新側の画面を見て、違和感が無いことを確かめる（`spec-parity verify`）。性能は、`free` でも e2e で現行と比べる
        - `free` では、画面のある機能の E2E のランナーが Playwright から e2e に変わる（`spec-parity`）。横断 API とバッチは Playwright のままである
        - `free` では、共通部品を画面より先に作る方針（`parity-component`）は使えない
        - `free` では、画面のある機能の新側を `parity-replace` が e2e のスイートに対して実装し、見た目は利用者が選んだ UI ライブラリとデザインの規則に従う（旧 design token を寄せない）

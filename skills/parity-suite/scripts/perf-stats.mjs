@@ -9,6 +9,7 @@
 //   summarize: 現側の採取（perf-samples.json）を集計し、metadata.json の performance に書く（parity-suite の手順 6）。
 //   compare:   新側の採取を、metadata.json の performance と比べる（parity-diff の手順 4）。
 // parity-diff は、インストールした parity-suite から同じスクリプトを compare で呼ぶ。プロジェクトへコピーしない。
+// spec-parity は同じ中身のスクリプトを同梱し、e2e で採った採取を同じ規則で集計して比べる。
 //
 // 採取（Playwright で N 回読み込んで LCP・CLS・TBT 相当・TTFB を読む）は、同梱の雛形
 // assets/perf-capture.spec.template.ts から起こしたスペックが行う。このスクリプトはブラウザを駆動しない。

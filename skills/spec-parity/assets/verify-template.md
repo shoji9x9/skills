@@ -43,8 +43,8 @@
 
 ## 未検証の領域
 
-<!-- verify-metadata.json の unverified と同じ文言を書く。performance は必ず入る。 -->
+<!-- verify-metadata.json の unverified と同じ文言を書く。現行の性能の基準（perf-metadata.json）が無い機能では performance が入る。 -->
 
 | 項目 | 理由 |
 |---|---|
-| performance | 性能の比較は Playwright の採取を前提にしているので、spec-parity では確かめない |
+| performance（例） | 現行と新側を同じ機械で測れないので、性能の基準を採らなかった（gaps.md と同じ文言） |

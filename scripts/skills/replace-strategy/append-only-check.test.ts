@@ -3319,6 +3319,27 @@ test.concurrent("key を持たない json-arrays でも pinned_values で単独�
   rmSync(root, { recursive: true, force: true });
 });
 
+test.concurrent("arrays が空でも pinned_values があれば、単独の値だけを固定する項目として読む", async () => {
+  const root = await makeRepo();
+  const manifest = writeManifest(root, [
+    {
+      id: "dataset-metadata",
+      pattern: ".replace/dataset/metadata.json",
+      unit: "json-arrays",
+      arrays: [],
+      pinned_values: [{ paths: ["version"], history: "version_history" }],
+    },
+  ]);
+  const path = join(root, ".replace/dataset/metadata.json");
+  const doc = parseJsonAs<DatasetDoc>(readFileSync(path, "utf8"));
+  doc.version = 2;
+  writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`);
+  const lost = await run(root, ["--manifest", manifest]);
+  expect(lost.stdout).toMatch(/version が version_history への追記なしに書き換えられている/);
+  expect(lost.status).toBe(1);
+  rmSync(root, { recursive: true, force: true });
+});
+
 test.concurrent.each([
   ["空の配列", []],
   ["配列でない", { paths: ["a"], history: "h" }],

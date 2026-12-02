@@ -69,6 +69,10 @@
       "reason": "利用者のリポジトリにコピーして e2e で実行する雛形で、このリポジトリでは e2e を実行に使わず読み込まない（実ブラウザを起動する）"
     },
     {
+      "path": "skills/spec-parity/assets/perf.e2e.template.ts",
+      "reason": "利用者のリポジトリにコピーして e2e で実行する雛形で、このリポジトリでは e2e を実行に使わず読み込まない（実ブラウザを起動する）"
+    },
+    {
       "path": "skills/spec-parity/assets/strength.e2e.template.ts",
       "reason": "利用者のリポジトリにコピーして e2e で実行する雛形で、このリポジトリでは e2e を実行に使わず読み込まない（実ブラウザを起動する）"
     },

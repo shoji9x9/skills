@@ -1,0 +1,51 @@
+{
+  "$comment": [
+    "convergence-perf.test.ts の検出能力を示す変異の一覧（Issue #1208）。",
+    "どれも、性能の基準がある機能で、比べていないか比べた後に変わった新側の採取を収束に数えてしまう判定である。",
+    "テスト名を変えたら expect_failing も直す（実在しない名前は基準の実行で検出して exit 2）。"
+  ],
+  "test_file": "scripts/skills/spec-parity/convergence-perf.test.ts",
+  "mutations": [
+    {
+      "id": "cp-baseline-off",
+      "why": "現行の性能の基準があっても、新側の比較を求めない",
+      "file": "skills/spec-parity/scripts/convergence-check.mjs",
+      "find": "  if (!hasPerfBaseline(perf.metadata)) return { baseline: false, judged: false };\n",
+      "replace": "  if (true) return { baseline: false, judged: false };\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "現側の性能の基準があるとき 新側の比較が通れば、未検証の一覧に performance が無くても収束する",
+        "現側の性能の基準があるとき 新側の比較の結果が無ければ、未検証の一覧にあっても採り直す",
+        "現側の性能の基準があるとき 許容幅を超えた悪化は差し戻す",
+        "現側の性能の基準があるとき 保存した ok を書き換えても、比べ直して差し戻す",
+        "現側の性能の基準があるとき 比べた後に新側の採取が変わったら採り直す",
+        "現側の性能の基準があるとき 新側の採取の tree が new.tree と違えば採り直す",
+        "現側の性能の基準があるとき 新側の採取が tree を持たなければ採り直す",
+        "現側の性能の基準があるとき 環境の指紋が違う記録は比べず、採り直す",
+        "現側の性能の基準があるとき 新側の採取を読めなければ採り直す",
+        "現側の性能の基準があるとき 新側の採取の形が誤っていれば採り直す（exit 2 にしない）"
+      ]
+    },
+    {
+      "id": "cp-sha-off",
+      "why": "比べた後に書き換えた新側の採取を、比べた採取として数える",
+      "file": "skills/spec-parity/scripts/convergence-check.mjs",
+      "find": "  if (samplesSha(perf.next) !== record.new_samples_sha256)\n",
+      "replace": "  if (false)\n",
+      "occurrences": 1,
+      "expect_failing": ["現側の性能の基準があるとき 比べた後に新側の採取が変わったら採り直す"]
+    },
+    {
+      "id": "cp-unverified-off",
+      "why": "現行の性能の基準が無い機能で、未検証の一覧に性能が無くても収束させる",
+      "file": "skills/spec-parity/scripts/convergence-check.mjs",
+      "find": "    ...(performance.baseline ? [] : [\"performance\"]),\n",
+      "replace": "    ...[],\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "現側の性能の基準が無いとき perf-metadata.json が無ければ、未検証の一覧に performance を求める",
+        "現側の性能の基準が無いとき performance.declared が true でなければ、基準が無いものとして扱う"
+      ]
+    }
+  ]
+}

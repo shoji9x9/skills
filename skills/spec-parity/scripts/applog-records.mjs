@@ -369,7 +369,7 @@ export function buildRecords(report, ctx) {
  * @param {string} flag
  * @returns {string}
  */
-function dirName(value, flag) {
+export function dirName(value, flag) {
   if (!nonEmptyString(value)) throw new UsageError(`${flag} が要る`);
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(value) || value.includes(".."))
     throw new UsageError(`${flag} がディレクトリ名の形でない: ${value}`);

@@ -14,7 +14,7 @@
 
 | 箇所 | 種別 | 理由 | 対応 |
 |---|---|---|---|
-| 性能（例） | 対象外（style_policy: free） | 性能の比較は Playwright の採取を前提にしているので、spec-parity では確かめない | verify-metadata.json の unverified に performance として書く |
+| 性能（例） | 比べられない事情がある | 現行と新側を同じ機械で測れないので、性能の基準を採らなかった | verify-metadata.json の unverified に performance として同じ文言で書く |
 | 見た目の一致（例） | 対象外（style_policy: free） | 現行と新側の画面を比べない。デザインの点検と人による確認で、違和感が無いことだけを確かめる | 記録だけ |
 | 375px の幅（例） | 現行が保証していない幅 | 現行の /orders が 375px で横にはみ出した（scrollWidth 608） | capture_conditions.excluded_viewports に同じ文言で書く |
 | エラーの多い一覧の操作（例） | 記録の射程外 | 1 回の試行でエラーと警告が 200 行に達し、e2e が後の行を捨てたので、applog-records.mjs が記録を書かなかった | テストを分けて採り直すか、未検証として残す |

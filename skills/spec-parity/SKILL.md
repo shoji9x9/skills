@@ -95,7 +95,9 @@ spec-parity verify [--feature <slug>] [--target <name>] [--autonomous]
   Playwright で採った基準（`parity-suite` の記録）と混ぜない。
 - 受け入れるデザインの指摘と許容するエラーを、承認の前に確定として書かない。承認の前は収束の判定で未説明として数える。
 - `converged` を手で `true` にしない。`convergence-check.mjs --write` だけが書く（[`references/convergence.md`](references/convergence.md)）。
-- 性能（初期表示の読み込みの速さとレイアウトの揺れ）と見た目の一致を、確かめたことにしない。性能は `verify-metadata.json` の `unverified` に `performance` として書く。
+- 見た目の一致を、確かめたことにしない。
+- 性能（初期表示の読み込みの速さとレイアウトの揺れ）を、単発の値やモデルの判断で決めない。現行と新側を同じ機械・同じブラウザで繰り返し測り、`perf-stats.mjs compare` で許容幅を超えた悪化だけを要対応にする（[`references/performance.md`](references/performance.md)）。
+  現行の基準を採らなかったときは、確かめたことにせず、`verify-metadata.json` の `unverified` に `performance` として書く。
 - 未検証の箇所を「確認済み」にしない。確かめていない箇所は、`gaps.md` と `verify-metadata.json` の `unverified` に理由と一緒に残す。
 - 1 つの機能の中で、Playwright のパリティスイートと e2e のスイートを混在させない。
 - シークレットの値を、コード・コメント・ログ・成果物・スクリーンショットに残さない（原本は `replace-strategy` の `references/project-config.md`「シークレットの扱い」）。
@@ -162,6 +164,8 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
 5. 操作中のエラーの基準を採る。スイートを 2 回以上実行し、実行ごとに結果の JSON を `applog-records.mjs` で記録にして、`runtime-errors.mjs summarize --write` で `metadata.json` の `runtime_errors` に書く（[`references/runtime-errors.md`](references/runtime-errors.md)）。
 6. 強度を確かめる。故障注入のテストと強度の計画を書き、`strength-check.mjs --write` で `metadata.json` の `strength` に書く。exit 0 になるまで、assertion を強めるか注入を直す（[`references/strength.md`](references/strength.md)）。
 7. 現行が保証している幅を記録する。候補の幅を現行で測り、`overflow-check.mjs --side current` が exit 0 になる幅を `capture_conditions.viewports` に残す（[`references/overflow.md`](references/overflow.md)）。
+   続けて、同じページと幅で現行の性能を `--repeat-each` で繰り返し測り、`perf-records.mjs` で採取にまとめて、`perf-stats.mjs summarize --write` で `perf-metadata.json` に基準を書く（[`references/performance.md`](references/performance.md)）。
+   幅を変えたら、性能も採り直す。
 8. 仕上げる。`verification_commands.full` をスイートと部品に通す（無ければ `gaps.md` に記録して進む）。
    測った現行のバージョンを `target.commit`・`target.tree`・`target.dirty` に記録する（[`references/suite-authoring.md`](references/suite-authoring.md)「現行のバージョンを記録する」）。
    `strength.md`・`gaps.md` を書き、`metadata.json` の `suite.current_green` を `true` にし、`unmeasured` が `gaps.md` と同じ文言になっていることを確かめる。保留が残るなら `true` にしない。
@@ -181,7 +185,9 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
    除くのは `.replace/` だけである。e2e の結果の出力先（`.e2e/`）と人による確認で撮った画面が新側のディレクトリの中にあるなら、`.replace/` の下に置くか新側の `.gitignore` に入れる。
    どちらでもないと、書くたびに `new.dirty` が `true` になり、verify は止まる（同じ節）。
 2. スイートを新側で実行する。suite の手順 4 と同じスイートのパスを付けて `--target=new` で実行し、結果の JSON を `new/<target>/suite-report.json` に保存し、実行した新側の `new.tree` を `suite.tree` に書く。
-3. 横のはみ出しを測る。記録した幅で新側を測り、`overflow-check.mjs --write` で `overflow` に書く（[`references/overflow.md`](references/overflow.md)）。
+3. 横のはみ出しと性能を測る。記録した幅で新側を測り、`overflow-check.mjs --write` で `overflow` に書く（[`references/overflow.md`](references/overflow.md)）。
+   現行の基準（`perf-metadata.json`）があれば、同じページと幅で新側の性能を測り、`perf-records.mjs --tree <new.tree>` で採取にまとめて、`perf-stats.mjs compare --write` で `performance` に書く。
+   基準が無ければ、`gaps.md` と同じ理由を `unverified` に `performance` として書く（[`references/performance.md`](references/performance.md)）。
 4. 操作中のエラーを比べる。新側でスイートを 2 回以上実行し、実行ごとに結果の JSON を `applog-records.mjs` で記録にして、`runtime-errors.mjs compare --write <verify-metadata.json> --tree <new.tree>` で比べる。`--tree` には、記録を採った新側の `new.tree` を渡す。
    現行に無かった署名は 3 値に分類する。許容と環境ノイズは利用者が承認し、承認を `approvals` に追記する（[`references/runtime-errors.md`](references/runtime-errors.md)）。
 5. デザインを点検する。同梱の観点で点検し、`web-design-guidelines` が入っていれば、その規則も加える。指摘は「直す」か「受け入れる」に分け、受け入れるものは利用者が承認し、承認を `approvals` に追記する（[`references/design-review.md`](references/design-review.md)）。
@@ -207,18 +213,20 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
 | 未検証の領域 | `.replace/parity/<slug>/gaps.md` | [`assets/gaps-template.md`](assets/gaps-template.md) |
 | 操作中のエラーの記録 | 現行は `.replace/parity/<slug>/runtime-errors/run-<回>/`、新側は `.replace/parity/<slug>/new/<target>/runtime-errors/run-<回>/` | 記録は [`scripts/applog-records.mjs`](scripts/applog-records.mjs) が e2e の結果の JSON から書く |
 | 横のはみ出しの測定 | 現行は `.replace/parity/<slug>/overflow-current.json`、新側は `.replace/parity/<slug>/new/<target>/overflow.json` | [`assets/overflow.e2e.template.ts`](assets/overflow.e2e.template.ts) |
-| メタデータ（verify） | `.replace/parity/<slug>/new/<target>/verify-metadata.json`（`converged`・`overflow`・`runtime_errors`・`design_review`・`human_review`・`approvals`・`intentional_diffs_pending`・`unverified`・`pending_decisions`） | [`assets/verify-metadata-template.json`](assets/verify-metadata-template.json) |
+| 性能の基準と採取 | 基準は `.replace/parity/<slug>/perf-metadata.json`（`capture_conditions` と `performance`）。採取は現行が `.replace/parity/<slug>/perf-samples.json`、新側が `.replace/parity/<slug>/new/<target>/perf-samples.json` | [`assets/perf.e2e.template.ts`](assets/perf.e2e.template.ts)。採取は [`scripts/perf-records.mjs`](scripts/perf-records.mjs) がまとめる |
+| メタデータ（verify） | `.replace/parity/<slug>/new/<target>/verify-metadata.json`（`converged`・`overflow`・`performance`・`runtime_errors`・`design_review`・`human_review`・`approvals`・`intentional_diffs_pending`・`unverified`・`pending_decisions`） | [`assets/verify-metadata-template.json`](assets/verify-metadata-template.json) |
 | 新側のスイートの結果と確認のレポート | `.replace/parity/<slug>/new/<target>/suite-report.json`・`verify.md` | [`assets/verify-template.md`](assets/verify-template.md) |
 | 保留の記録（suite の自律実行） | `.replace/parity/<slug>/pending-decisions.json` | 形の原本は `replace-strategy` の `references/autonomy.md` |
 | スイートと部品 | `e2e.config.ts`・`tests/parity/`・`tests/<slug>/` | [`assets/e2e.config.template.ts`](assets/e2e.config.template.ts)・[`assets/sides.template.ts`](assets/sides.template.ts)・[`assets/test.template.ts`](assets/test.template.ts)・[`assets/strength.e2e.template.ts`](assets/strength.e2e.template.ts) |
 
-- テキストの成果物（JSON・Markdown・操作中のエラーの記録）は Git に入れる。人による確認のために撮った画面は `artifacts` の設定に従い、デフォルトでは commit しない。`.e2e/` は commit しない。
+- テキストの成果物（JSON・Markdown・操作中のエラーの記録）は Git に入れる。人による確認のために撮った画面は `artifacts` の設定に従い、デフォルトでは commit しない。`.e2e/` と性能の 1 回ごとの記録（`perf-runs/`）は commit しない。
   commit しない成果物が新側のディレクトリの中にあるなら、新側の `.gitignore` に入れる（入れないと `new.dirty` が `true` になる。上の verify の手順 1）。
 - 新側の成果物は環境ごとに置く（`new/<target>/` の下）。環境を切り替えても、他の環境の記録を上書きしない。
 - 同梱の判定のスクリプトは、プロジェクトへコピーせず、スキルのディレクトリの中から実行する（`gh skill update` で更新されるようにするため）。
   対象は [`scripts/applog-records.mjs`](scripts/applog-records.mjs)・[`scripts/runtime-errors.mjs`](scripts/runtime-errors.mjs)・[`scripts/strength-check.mjs`](scripts/strength-check.mjs)・
-  [`scripts/overflow-check.mjs`](scripts/overflow-check.mjs)・[`scripts/convergence-check.mjs`](scripts/convergence-check.mjs)・[`scripts/source-version.mjs`](scripts/source-version.mjs) である。
-  `runtime-errors.mjs` は `parity-suite` のものと、`source-version.mjs` は `parity-replace`・`parity-diff`・`parity-suite`・`golden-dataset`・`replace-strategy` のものと同じ中身である。
+  [`scripts/overflow-check.mjs`](scripts/overflow-check.mjs)・[`scripts/perf-records.mjs`](scripts/perf-records.mjs)・[`scripts/perf-stats.mjs`](scripts/perf-stats.mjs)・
+  [`scripts/convergence-check.mjs`](scripts/convergence-check.mjs)・[`scripts/source-version.mjs`](scripts/source-version.mjs) である。
+  `runtime-errors.mjs` と `perf-stats.mjs` は `parity-suite` のものと、`source-version.mjs` は `parity-replace`・`parity-diff`・`parity-suite`・`golden-dataset`・`replace-strategy` のものと同じ中身である。
   `scripts/lib/pending-state.mjs`（保留の判定）は `replace-strategy` のものと同じ中身である。
 
 ## 姉妹スキルとの連携
@@ -231,7 +239,7 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
   `parity-component` は、`free` ではモードに関わらず止まる。部品は、機能ごとに `parity-replace` が作る。
 - `golden-dataset`: スイートが前提にするデータを投入する。データの扱いは `parity-suite` の `references/data-discipline.md` に従う。
 - `issue-create` に任せるもの: target の `on_diff` のドキュメントが「起票して止まる」運用を指示するとき、差し戻す代わりに要約を渡して起票する（`gh` で直接起票しない）。
-- `replace-strategy status` が、`metadata.json`・`verify-metadata.json`・`verify.md` を読んで今の状態を導く。対応範囲（見た目の一致と性能を確かめないこと）の原本は、`replace-strategy` の `references/scope.md` である。
+- `replace-strategy status` が、`metadata.json`・`verify-metadata.json`・`verify.md` を読んで今の状態を導く。対応範囲（見た目の一致を確かめないことと、性能を未検証として残す条件）の原本は、`replace-strategy` の `references/scope.md` である。
 
 ## 利用者への確認
 

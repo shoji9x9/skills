@@ -28,7 +28,8 @@
       "skills/parity-suite/references/user-confirmation.md",
       "skills/pr-finalize-loop/references/user-confirmation.md",
       "skills/pr-review-handle/references/user-confirmation.md",
-      "skills/replace-strategy/references/user-confirmation.md"
+      "skills/replace-strategy/references/user-confirmation.md",
+      "skills/spec-parity/references/user-confirmation.md"
     ],
     [
       "skills/issue-create/references/caller-approval.md",
@@ -67,6 +68,10 @@
       "skills/pr-review-handle/scripts/local-review-record.sh"
     ],
     [
+      "skills/pr-finalize-loop/scripts/claude-review-action.sh",
+      "skills/pr-review-handle/scripts/claude-review-action.sh"
+    ],
+    [
       "skills/dependabot-alert-issue/references/conventions.md",
       "skills/issue-start/references/conventions.md",
       "skills/pr-finalize-loop/references/conventions.md",
@@ -86,7 +91,8 @@
       "skills/parity-component/scripts/lib/is-array.mjs",
       "skills/parity-diff/scripts/lib/is-array.mjs",
       "skills/parity-suite/scripts/lib/is-array.mjs",
-      "skills/replace-strategy/scripts/lib/is-array.mjs"
+      "skills/replace-strategy/scripts/lib/is-array.mjs",
+      "skills/spec-parity/scripts/lib/is-array.mjs"
     ],
     [
       "skills/agent-usage/scripts/lib/is-array.mjs",
@@ -118,6 +124,8 @@
       "skills/pr-review-handle/scripts/skill-config/skill-config.mjs",
       "skills/replace-strategy/scripts/lib/is-array.mjs",
       "skills/replace-strategy/scripts/skill-config/skill-config.mjs",
+      "skills/spec-parity/scripts/lib/is-array.mjs",
+      "skills/spec-parity/scripts/skill-config/skill-config.mjs",
       "skills/writing-style/scripts/skill-config/skill-config.mjs"
     ],
     [
@@ -126,12 +134,14 @@
       "skills/parity-component/scripts/lib/cli.mjs",
       "skills/parity-diff/scripts/lib/cli.mjs",
       "skills/parity-suite/scripts/lib/cli.mjs",
-      "skills/replace-strategy/scripts/lib/cli.mjs"
+      "skills/replace-strategy/scripts/lib/cli.mjs",
+      "skills/spec-parity/scripts/lib/cli.mjs"
     ],
     [
       "skills/golden-dataset/scripts/lib/check-cli.mjs",
       "skills/parity-component/scripts/lib/check-cli.mjs",
-      "skills/parity-suite/scripts/lib/check-cli.mjs"
+      "skills/parity-suite/scripts/lib/check-cli.mjs",
+      "skills/spec-parity/scripts/lib/check-cli.mjs"
     ],
     [
       "skills/issue-start/scripts/lib/flag-args.mjs",
@@ -145,7 +155,8 @@
       "skills/parity-component/scripts/lib/flags.mjs",
       "skills/parity-diff/scripts/lib/flags.mjs",
       "skills/parity-suite/scripts/lib/flags.mjs",
-      "skills/replace-strategy/scripts/lib/flags.mjs"
+      "skills/replace-strategy/scripts/lib/flags.mjs",
+      "skills/spec-parity/scripts/lib/flags.mjs"
     ],
     [
       "skills/agent-usage/scripts/lib/flags.mjs",
@@ -177,6 +188,8 @@
       "skills/pr-review-handle/scripts/skill-config/skill-config.mjs",
       "skills/replace-strategy/scripts/lib/flags.mjs",
       "skills/replace-strategy/scripts/skill-config/skill-config.mjs",
+      "skills/spec-parity/scripts/lib/flags.mjs",
+      "skills/spec-parity/scripts/skill-config/skill-config.mjs",
       "skills/writing-style/scripts/skill-config/skill-config.mjs"
     ],
     [
@@ -190,6 +203,7 @@
       "skills/git-worktree/scripts/skill-config/skill-config.mjs",
       "skills/golden-dataset/scripts/lib/cli.mjs",
       "skills/golden-dataset/scripts/skill-config/skill-config.mjs",
+      "skills/golden-dataset/scripts/source-version.mjs",
       "skills/issue-batch/scripts/skill-config/skill-config.mjs",
       "skills/issue-start/scripts/lib/cli.mjs",
       "skills/issue-start/scripts/skill-config/skill-config.mjs",
@@ -198,15 +212,22 @@
       "skills/parity-component/scripts/skill-config/skill-config.mjs",
       "skills/parity-diff/scripts/lib/cli.mjs",
       "skills/parity-diff/scripts/skill-config/skill-config.mjs",
+      "skills/parity-diff/scripts/source-version.mjs",
       "skills/parity-replace/scripts/skill-config/skill-config.mjs",
+      "skills/parity-replace/scripts/source-version.mjs",
       "skills/parity-suite/scripts/header-normalize.mjs",
       "skills/parity-suite/scripts/lib/cli.mjs",
       "skills/parity-suite/scripts/skill-config/skill-config.mjs",
+      "skills/parity-suite/scripts/source-version.mjs",
       "skills/parity-suite/scripts/trait-compare.mjs",
       "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs",
       "skills/pr-review-handle/scripts/skill-config/skill-config.mjs",
       "skills/replace-strategy/scripts/lib/cli.mjs",
       "skills/replace-strategy/scripts/skill-config/skill-config.mjs",
+      "skills/replace-strategy/scripts/source-version.mjs",
+      "skills/spec-parity/scripts/lib/cli.mjs",
+      "skills/spec-parity/scripts/skill-config/skill-config.mjs",
+      "skills/spec-parity/scripts/source-version.mjs",
       "skills/writing-style/scripts/skill-config/skill-config.mjs"
     ],
     [
@@ -246,18 +267,21 @@
       "skills/parity-suite/scripts/header-normalize.mjs",
       "skills/parity-suite/scripts/lib/guards.mjs",
       "skills/parity-suite/scripts/trait-compare.mjs",
-      "skills/replace-strategy/scripts/lib/guards.mjs"
+      "skills/replace-strategy/scripts/lib/guards.mjs",
+      "skills/spec-parity/scripts/lib/guards.mjs"
     ],
     [
       "skills/parity-component/scripts/lib/guards.mjs",
       "skills/parity-diff/scripts/lib/guards.mjs",
       "skills/parity-suite/scripts/header-normalize.mjs",
       "skills/parity-suite/scripts/lib/guards.mjs",
-      "skills/replace-strategy/scripts/lib/guards.mjs"
+      "skills/replace-strategy/scripts/lib/guards.mjs",
+      "skills/spec-parity/scripts/lib/guards.mjs"
     ],
     [
       "skills/parity-suite/scripts/lib/errors.mjs",
-      "skills/replace-strategy/scripts/lib/errors.mjs"
+      "skills/replace-strategy/scripts/lib/errors.mjs",
+      "skills/spec-parity/scripts/lib/errors.mjs"
     ],
     [
       "skills/agent-usage/scripts/skill-config/skill-config.mjs",
@@ -279,6 +303,7 @@
       "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs",
       "skills/pr-review-handle/scripts/skill-config/skill-config.mjs",
       "skills/replace-strategy/scripts/skill-config/skill-config.mjs",
+      "skills/spec-parity/scripts/skill-config/skill-config.mjs",
       "skills/writing-style/scripts/skill-config/skill-config.mjs"
     ],
     [
@@ -301,6 +326,7 @@
       "skills/pr-finalize-loop/references/config-files.md",
       "skills/pr-review-handle/references/config-files.md",
       "skills/replace-strategy/references/config-files.md",
+      "skills/spec-parity/references/config-files.md",
       "skills/writing-style/references/config-files.md"
     ],
     [
@@ -321,7 +347,8 @@
       "skills/parity-diff/config-schemas/replace-strategy.schema.json",
       "skills/parity-replace/config-schemas/replace-strategy.schema.json",
       "skills/parity-suite/config-schemas/replace-strategy.schema.json",
-      "skills/replace-strategy/config-schemas/replace-strategy.schema.json"
+      "skills/replace-strategy/config-schemas/replace-strategy.schema.json",
+      "skills/spec-parity/config-schemas/replace-strategy.schema.json"
     ],
     [
       "skills/kaizen/scripts/kaizen-candidate-scan.sh",
@@ -334,6 +361,31 @@
     [
       "skills/parity-suite/assets/perf-capture.spec.template.ts",
       "skills/parity-suite/assets/runtime-errors.fixture.template.ts"
+    ],
+    ["skills/parity-suite/scripts/lib/guards.mjs", "skills/spec-parity/scripts/lib/guards.mjs"],
+    ["skills/parity-suite/scripts/lib/file-io.mjs", "skills/spec-parity/scripts/lib/file-io.mjs"],
+    [
+      "skills/parity-suite/scripts/runtime-errors.mjs",
+      "skills/spec-parity/scripts/runtime-errors.mjs"
+    ],
+    ["skills/parity-suite/scripts/perf-stats.mjs", "skills/spec-parity/scripts/perf-stats.mjs"],
+    [
+      "skills/replace-strategy/scripts/lib/pending-state.mjs",
+      "skills/spec-parity/scripts/lib/pending-state.mjs"
+    ],
+    [
+      "skills/golden-dataset/scripts/source-version.mjs",
+      "skills/parity-diff/scripts/source-version.mjs",
+      "skills/parity-replace/scripts/source-version.mjs",
+      "skills/parity-suite/scripts/source-version.mjs",
+      "skills/replace-strategy/scripts/source-version.mjs",
+      "skills/spec-parity/scripts/source-version.mjs"
+    ],
+    [
+      "evals/spec-parity/fixtures/verify-carried-allowance/setup.sh",
+      "evals/spec-parity/fixtures/verify-overflow/setup.sh",
+      "evals/spec-parity/fixtures/verify-rewritten-noise/setup.sh",
+      "evals/spec-parity/fixtures/verify-unapproved/setup.sh"
     ]
   ]
 }
