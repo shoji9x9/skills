@@ -75,13 +75,19 @@ function requireName(name: string): string {
   return v;
 }
 
+// オブジェクトなら key の値を、そうでなければ undefined を返す
+function field(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+}
+
 // 宣言の形は overflow-check.mjs と perf-records.mjs が確かめるので、ここでは読めることだけを確かめる
 function declaration(root: string): { pages: string[]; viewports: Viewport[] } {
-  const doc: unknown = JSON.parse(readFileSync(join(root, "metadata.json"), "utf8"));
-  const cc: unknown =
-    typeof doc === "object" && doc !== null ? Reflect.get(doc, "capture_conditions") : null;
-  const pages: unknown = cc && typeof cc === "object" ? Reflect.get(cc, "pages") : null;
-  const viewports: unknown = cc && typeof cc === "object" ? Reflect.get(cc, "viewports") : null;
+  const cc = field(
+    JSON.parse(readFileSync(join(root, "metadata.json"), "utf8")),
+    "capture_conditions",
+  );
+  const pages = field(cc, "pages");
+  const viewports = field(cc, "viewports");
   if (!Array.isArray(pages) || !Array.isArray(viewports))
     throw new Error("metadata.json の capture_conditions に pages と viewports が無い");
   return {
@@ -189,11 +195,17 @@ function writeRun(dir: string, doc: Record<string, unknown>): void {
 }
 
 // 開いたページが測るはずのページか（ログインの画面などへ移されていないか）。
-// 期待する URL は、app.open と同じく baseUrl の後ろに path を付けて組み立て、origin・pathname・search をそれぞれ完全一致で比べる
+// 期待する URL は、app.open と同じく baseUrl の後ろに path を付けて組み立て、origin・pathname・search・hash をそれぞれ完全一致で比べる。
+// hash も比べるのは、ハッシュで画面を切り替えるアプリ（/#/orders）で、/#/login へ移されたのを見逃さないためである
 function reached(href: string, baseUrl: string, page: string): boolean {
   const got = new URL(href);
   const want = new URL(`${baseUrl}${page}`);
-  return got.origin === want.origin && got.pathname === want.pathname && got.search === want.search;
+  return (
+    got.origin === want.origin &&
+    got.pathname === want.pathname &&
+    got.search === want.search &&
+    got.hash === want.hash
+  );
 }
 
 // 記録のうち、ページと機械から読んだ値。機械の指紋が読めない環境（cpus() が空を返すコンテナなど）では、比べられる記録を書けないので失敗させる
