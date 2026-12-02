@@ -25,22 +25,23 @@ e2e は、ブラウザのコンテキストで起きた console の出力・捕�
 
 ### `appLog` で判定できないとき
 
-`appLog` には次の制約がある。判定できないテストは記録を書かず、`applog-records.mjs` は stderr にテストと理由を出して exit 1 で終わる。
+`appLog` には次の制約がある（上限の値は [`e2e-runner.md`](e2e-runner.md)「e2e の仕様で、雛形が前提にしていること」）。判定できないテストは記録を書かず、`applog-records.mjs` は stderr にテストと理由を出して exit 1 で終わる。
 記録を書かなかったテストは、`runtime-errors.mjs` が「記録が欠けたテスト」として止める（0 件の記録として通さない）。
 
 | 制約 | 扱い |
 | --- | --- |
-| 1 回の試行で残すエラーと警告の行は 200 行までで、超えた行を e2e が捨てる | 200 行に達した試行を持つテストは、記録を書かない。エラーの多いページを直すか、テストを分けてから採り直す |
-| 1 行を 300 文字で切る | 切られて状態コードか URL を読めない network の行を持つテストは、記録を書かない。console の行と例外の行は、切られたまま記録する（`runtime-errors.mjs` は本文の先頭 300 文字で署名を作る） |
+| 1 回の試行で残すエラーと警告の行に上限があり、超えた行を e2e が捨てる | 上限に達した試行を持つテストは、記録を書かない。エラーの多いページを直すか、テストを分けてから採り直す |
+| 1 行を決まった文字数で切る | 切られて状態コードか URL を読めない network の行を持つテストは、記録を書かない。console の行と例外の行は、切られたまま記録する（`runtime-errors.mjs` は本文の先頭 300 文字で署名を作る） |
 | 行がページの URL を持たず、行を記録したステップの番号だけを持つ | ページは、そのステップか、前で最も近いステップの画面の URL にする。画面の移動の直後に届いた行は、移動の後のページになることがある。現行と新側を同じ規則で変えるので、比較はそろう |
 
 スキップしたテストは、判定できない行があっても空の記録を書く（`runtime-errors.mjs` はスキップしたテストのイベントを数えない）。
 
 ### init script と reporter で採った記録
 
-前の手順は、雛形の init script（`tests/parity/runtime-errors-init.js`）と reporter（`tests/parity/runtime-errors-reporter.ts`）で記録を採った。
+`metadata.json` の `suite.runtime_errors` に `init_script` か `reporter` がある機能は、ページに入れた init script と reporter で記録を採っている。
+それぞれのコピー先は、`tests/parity/runtime-errors-init.js` と `tests/parity/runtime-errors-reporter.ts` である。
 その記録は、XMLHttpRequest の応答とブラウザ自身が出すエラーを含まないので、`appLog` から作った記録と比べると、それらが新側にだけ出た署名になる。
-`metadata.json` の `suite.runtime_errors` に `init_script` か `reporter` がある機能は、次の順に採り直す。
+そのような機能は、次の順に採り直す。
 
 1. `e2e.config.ts` から init script（`initScripts`）と reporter（`runtimeErrorsReporter`）を外す。
    `tests/parity/runtime-errors-init.js` と `tests/parity/runtime-errors-reporter.ts` を消し、`tests/parity/test.ts` は雛形 `assets/test.template.ts` からコピーし直す

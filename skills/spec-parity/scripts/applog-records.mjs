@@ -37,12 +37,13 @@ import { selectedResults } from "./lib/e2e-report.mjs";
 import { parseFlags, stripDashes } from "./lib/flags.mjs";
 import { isInteger, isPlainObject, nonEmptyString } from "./lib/guards.mjs";
 import { UsageError, judgeIo, jsonText, readJsonFile, runJudge } from "./lib/read-json.mjs";
-
-/** runtime-errors.mjs の RECORD_VERSION と同じ値にする。 */
-export const RECORD_VERSION = "1";
+import { RECORD_VERSION } from "./runtime-errors.mjs";
 
 /** appLog を出す e2e の最低のバージョン（確かめたバージョン）。 */
 export const MIN_E2E_VERSION = [0, 24, 0];
+
+// 次の 2 つは e2e 0.24.0 の値をコピーしたもので、e2e の結果の JSON には書かれない。
+// e2e が値を変えると判定がずれ、バージョンの検査では検出できないので、e2e を上げたら配布物の値と突き合わせる。
 
 /** 1 回の試行で e2e が残すエラーと警告の行の上限（@e2e-dev/core の APP_LOG_LIMITS.errorsAndWarnings）。 */
 export const APP_LOG_LIMIT = 200;
@@ -67,7 +68,7 @@ const LEVELS = ["error", "warning", "info"];
 /**
  * @typedef {{ source: string, level: string, text: string, step: number | null }} AppLine
  * @typedef {{ page: string, kind: string, text: string, method?: string, url?: string, status?: number }} RuntimeEvent
- * @typedef {{ index: number, location: string | null }} StepPlace
+ * @typedef {{ index: number, location: string }} StepPlace
  */
 
 /**
@@ -138,21 +139,18 @@ export function toEvent(line, page) {
 
 /**
  * ステップの番号から、そのステップの画面の URL を決める。番号以前で最も近い画面を使い、無ければ後で最も近い画面を使う。
- * @param {StepPlace[]} places - index の昇順
+ * @param {StepPlace[]} places - 画面のあるステップだけを、index の昇順で並べたもの
  * @param {number | null} step
  * @returns {string}
  */
 export function pageAt(places, step) {
-  const located = places.filter((p) => p.location !== null);
-  if (located.length === 0) return "";
-  if (step === null) return String(located[0].location);
-  const before = located.filter((p) => p.index <= step);
-  const chosen = before.length > 0 ? before[before.length - 1] : located[0];
-  return String(chosen.location);
+  if (places.length === 0) return "";
+  const before = step === null ? [] : places.filter((p) => p.index <= step);
+  return (before.at(-1) ?? places[0]).location;
 }
 
 /**
- * 試行の steps を、番号と画面の URL の一覧にする。
+ * 試行の steps のうち画面のあるものを、番号と画面の URL の一覧にする。
  * @param {unknown} steps
  * @param {string} where
  * @returns {StepPlace[]}
@@ -160,16 +158,16 @@ export function pageAt(places, step) {
 function readSteps(steps, where) {
   if (steps === undefined) return [];
   if (!isArray(steps)) throw new UsageError(`${where} の steps が配列でない`);
-  return steps
-    .map((s, i) => {
-      if (!isPlainObject(s) || !isInteger(s.index))
-        throw new UsageError(`${where} の steps[${i}] に index が無い`);
-      const screen = s.screen;
-      const location =
-        isPlainObject(screen) && nonEmptyString(screen.location) ? screen.location : null;
-      return { index: s.index, location };
-    })
-    .sort((a, b) => a.index - b.index);
+  /** @type {StepPlace[]} */
+  const places = [];
+  for (const [i, s] of steps.entries()) {
+    if (!isPlainObject(s) || !isInteger(s.index))
+      throw new UsageError(`${where} の steps[${i}] に index が無い`);
+    const screen = s.screen;
+    if (isPlainObject(screen) && nonEmptyString(screen.location))
+      places.push({ index: s.index, location: screen.location });
+  }
+  return places.sort((a, b) => a.index - b.index);
 }
 
 /**
@@ -184,16 +182,18 @@ function readAppLog(log, where) {
   return log.map((l, i) => {
     if (
       !isPlainObject(l) ||
-      !SOURCES.includes(String(l.source)) ||
-      !LEVELS.includes(String(l.level)) ||
+      typeof l.source !== "string" ||
+      !SOURCES.includes(l.source) ||
+      typeof l.level !== "string" ||
+      !LEVELS.includes(l.level) ||
       typeof l.text !== "string"
     )
       throw new UsageError(`${where} の appLog[${i}] の source・level・text が e2e の形でない`);
     if (l.step !== undefined && !isInteger(l.step))
       throw new UsageError(`${where} の appLog[${i}] の step が整数でない`);
     return {
-      source: String(l.source),
-      level: String(l.level),
+      source: l.source,
+      level: l.level,
       text: l.text,
       step: isInteger(l.step) ? l.step : null,
     };
