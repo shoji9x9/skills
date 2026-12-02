@@ -6,46 +6,76 @@
 
 集計と比較は、同梱の [`../scripts/runtime-errors.mjs`](../scripts/runtime-errors.mjs) が行う。
 このスクリプトは `parity-suite` のものと同じ中身で、署名の作り方・基準・分類の規則の原本は `parity-suite` の `references/baseline.md`「操作中のエラーのベースライン」である（ここへ転記しない）。
-`spec-parity` が違うのは、記録の作り方（Playwright の fixture ではなく、e2e の init script と reporter）と、比べた結果の書き込み先（`verify-metadata.json`）だけである。
+`spec-parity` が違うのは、記録の作り方（Playwright の fixture ではなく、e2e の結果の JSON の `appLog`）と、比べた結果の書き込み先（`verify-metadata.json`）だけである。
 Playwright の記録と e2e の記録は本文が違うので、基準と比較は同じランナー（e2e）で採る。`parity-suite` の基準と混ぜない。
 
 ## 記録のしくみ
 
-e2e には console と pageerror のイベントが無く、`afterEach` と fixture はテストの名前と状態を受け取らない。そこで、次の 3 つで記録する。
+e2e は、ブラウザのコンテキストで起きた console の出力・捕まえていない例外・失敗したリクエスト・4xx と 5xx の応答を試行ごとに記録する。
+記録は、結果の JSON（`.e2e/report.json`）の `attempts[].appLog` に残る（[`e2e-runner.md`](e2e-runner.md)「e2e の仕様で、雛形が前提にしていること」）。
+同梱の [`../scripts/applog-records.mjs`](../scripts/applog-records.mjs) が、1 回の実行の結果の JSON から、テストごとの記録のファイルを `run-<回>/` に書く。
+ページに init script を入れず、テストにも記録の処理を書かない。変換の規則（どの行をどの種類にするか）は、スクリプトの冒頭のコメントで定義する。
 
-1. init script（`tests/parity/runtime-errors-init.js`）が、ページの中でエラーを捕まえ、`sessionStorage` に並べる。採る種類と採らないものは、雛形の冒頭のコメントで定義する
-2. スイートの基（`tests/parity/test.ts`）の fixture が、テストの後始末で記録を取り出し、標準出力へ 1 行で書く
-3. reporter（`tests/parity/runtime-errors-reporter.ts`）が、その行と `test-finished` の結果を突き合わせ、テストごとの記録のファイルを書く
+- ブラウザ自身が出すエラー（CSP の違反など）と、XMLHttpRequest の 4xx と 5xx も記録する。
+- ページを開かないテスト（API やバッチだけを確かめるテスト）にも、空の記録を書く。記録が欠けたテストとしては扱わない。
+- 結果の状態は `runtime-errors.mjs` の語彙に読み替える（`timed-out` → `timedOut`、`flaky` → `passed`）。リトライの試行の行も、同じテストの記録に足す。
+- 結果の JSON に同じテストの結果が 2 つある（`--repeat-each` や複数の agent で実行した）ときは、何も書かずに exit 2 で止まる。
+  記録を採る実行では使わず、回を重ねるときは e2e を実行し直し、`--run` を変えて変換する。
+- 出力先の `run-<回>/` が既にあれば、何も書かずに exit 2 で止まる。採り直すときは、前の記録のディレクトリを消してから実行する。
 
-- e2e 0.24 に更新したプロジェクトでは、`tests/parity/test.ts` にある `runtimeCapture` が自動で動くかを確かめる。古い雛形からコピーしていた場合は、`assets/test.template.ts` の `auto: true` を指定する処理を反映する。
-- reporter は、e2e の結果の状態を `runtime-errors.mjs` の語彙に読み替える（`timed-out` → `timedOut`、`flaky` → `passed`）。読み替えずに書いた記録は、`runtime-errors.mjs` が exit 2 で読まない。
-- img と script の 404 は、要素の `error` と Resource Timing の両方に現れる。init script は、状態コードが取れたものを `http-error` の 1 件にし、取れないもの（接続の失敗・別オリジンの応答）だけを `requestfailed` にする。
-- 記録を取り出せなかったテスト（ページが閉じた・別オリジンへ移った・後始末が動かなかった）は、reporter が記録のファイルを作らない。比較は、そのテストを「記録が欠けたテスト」として止める。0 件の記録として通さない。
-- reporter は、テスト・agent・繰り返しの回ごとに別のファイルを書く。記録を採る実行で `--repeat-each` や複数の agent を使うと、同じテストの記録が 1 つの `run-<回>/` に 2 つでき、`runtime-errors.mjs` が exit 2 で止める。
-  記録を採る実行では使わず、回を重ねるときは `PARITY_RUNTIME_RUN` を変えて実行し直す。
-  この分け方は、雛形の `assets/runtime-errors-reporter.template.ts` から起こした reporter が行う。前にコピーした reporter はファイル名をテストの名前だけで決めるので、記録が上書きされても止まらない。
-  前にコピーした reporter は、雛形からコピーし直す（コピーした雛形は `gh skill update` で更新されない）。
+### `appLog` で判定できないとき
+
+`appLog` には次の制約がある（上限の値は [`e2e-runner.md`](e2e-runner.md)「e2e の仕様で、雛形が前提にしていること」）。判定できないテストは記録を書かず、`applog-records.mjs` は stderr にテストと理由を出して exit 1 で終わる。
+一部の回だけで記録を書かなかったテストは、`runtime-errors.mjs` が止める（0 件の記録として通さない）。
+すべての回で記録を書かなかったテストは、`summarize` が基準のテストに入れず、検出できない。そのため、`applog-records.mjs` が 0 以外で終わったら、`summarize` と `compare` に進まない（下の例は、そこで止まる）。
+
+| 制約 | 扱い |
+| --- | --- |
+| 1 回の試行で残すエラーと警告の行に上限があり、超えた行を e2e が捨てる | 上限に達した試行を持つテストは、記録を書かない。エラーの多いページを直すか、テストを分けてから採り直す |
+| 1 行を決まった文字数で切る | 切られて状態コードか URL を読めない network の行を持つテストは、記録を書かない。console の行と例外の行は、切られたまま記録する（`runtime-errors.mjs` は本文の先頭 300 文字で署名を作る） |
+| 行がページの URL を持たず、行を記録したステップの番号だけを持つ | ページは、そのステップか、前で最も近いステップの画面の URL にする。画面の移動の直後に届いた行は、移動の後のページになることがある。現行と新側を同じ規則で変えるので、比較はそろう |
+
+スキップしたテストは、判定できない行があっても空の記録を書く（`runtime-errors.mjs` はスキップしたテストのイベントを数えない）。
+
+### init script と reporter で採った記録
+
+`metadata.json` の `suite.runtime_errors` に `init_script` か `reporter` がある機能は、ページに入れた init script と reporter で記録を採っている。
+それぞれのコピー先は、`tests/parity/runtime-errors-init.js` と `tests/parity/runtime-errors-reporter.ts` である。
+その記録は、XMLHttpRequest の応答とブラウザ自身が出すエラーを含まないので、`appLog` から作った記録と比べると、それらが新側にだけ出た署名になる。
+そのような機能は、次の順に採り直す。
+
+1. `e2e.config.ts` から init script（`initScripts`）と reporter（`runtimeErrorsReporter`）を外す。
+   `tests/parity/runtime-errors-init.js` と `tests/parity/runtime-errors-reporter.ts` を消し、`tests/parity/test.ts` は雛形 `assets/test.template.ts` からコピーし直す
+2. 現行の基準を、下の「現行で基準を採る」で採り直す（前の `runtime-errors/` を消してから）
+3. `metadata.json` の `suite.runtime_errors` を `{ "capture": "appLog" }` に書き換える
+4. verify の比較も、新側で採り直す。前の `verify-metadata.json` の分類と承認は、同じテスト × 署名へ持ち越される
 
 ## 現行で基準を採る（suite）
 
-スイートを `PARITY_RUNTIME_CAPTURE=1` と `PARITY_RUNTIME_RUN=<回>` を付けて `--target current` で 2 回以上実行し、`summarize` で `metadata.json` の `runtime_errors` に書く。
+スイートを `--target current` で 2 回以上実行し、実行ごとに結果の JSON を記録にする。`summarize` で `metadata.json` の `runtime_errors` に書く。
 
 ```bash
 rm -rf .replace/parity/<slug>/runtime-errors
+ok=1
 for n in 1 2; do
   E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 E2E_UPDATE_CHECK_DISABLED=1 \
-  PARITY_RUNTIME_CAPTURE=1 PARITY_RUNTIME_RUN=$n PARITY_SLUG=<slug> \
   PARITY_CURRENT_UI_URL=<現行の UI の URL> npx e2e run tests/<slug>/ --target=current </dev/null
+  node <spec-parity>/scripts/applog-records.mjs --report .e2e/report.json \
+    --side current --slug <slug> --run $n || { ok=0; break; }
 done
+if [ "$ok" = 1 ]; then
 node <spec-parity>/scripts/runtime-errors.mjs summarize \
   --metadata .replace/parity/<slug>/metadata.json \
   --run .replace/parity/<slug>/runtime-errors/run-1 \
   --run .replace/parity/<slug>/runtime-errors/run-2 --write
+fi
 ```
 
 - `tests/<slug>/` は、`metadata.json` の `suite.dir` のスイートのパスである。パスを付けないと、ほかの機能のテストの記録も基準に入る。
-- リポジトリのルートで実行し、`--run` はルートからの相対パスで渡す。終了コードの意味は `parity-suite` の `references/baseline.md`「操作中のエラーのベースライン」にある。
-- 記録できない事情（init script を入れられないなど）があるときだけ、`runtime_errors` に `declared: false` と `reason` を書き、`gaps.md` にも同じ文言を残す。
+- `applog-records.mjs` が 0 以外で終わると、ループは止まり、後の `summarize` か `compare` は実行しない。stderr に出たテストを直してから採り直すか、`gaps.md` に未検証として残す。
+- e2e は実行のたびに `.e2e/report.json` を上書きするので、実行の直後に変換する。e2e がテストの失敗で 0 以外で終わっても変換する（失敗したテストは `runtime-errors.mjs` が新側で通らなかったテストとして扱う）。
+- リポジトリのルートで実行し、`--run` はルートからの相対パスで渡す。`runtime-errors.mjs` の終了コードの意味は `parity-suite` の `references/baseline.md`「操作中のエラーのベースライン」にある。
+- 記録できない事情があるときだけ、`runtime_errors` に `declared: false` と `reason` を書き、`gaps.md` にも同じ文言を残す。
   そのときは、`verify` の `unverified` に `runtime_errors` を同じ理由で書く（書かないと収束しない）。
 
 ## 新側で比べる（verify）
@@ -54,17 +84,21 @@ node <spec-parity>/scripts/runtime-errors.mjs summarize \
 
 ```bash
 rm -rf .replace/parity/<slug>/new/<target>/runtime-errors
+ok=1
 for n in 1 2; do
   E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 E2E_UPDATE_CHECK_DISABLED=1 \
-  PARITY_RUNTIME_CAPTURE=1 PARITY_RUNTIME_RUN=$n PARITY_SLUG=<slug> PARITY_NEW_TARGET=<target> \
   PARITY_NEW_UI_URL=<新側の UI の URL> npx e2e run tests/<slug>/ --target=new </dev/null
+  node <spec-parity>/scripts/applog-records.mjs --report .e2e/report.json \
+    --side new --target <target> --slug <slug> --run $n || { ok=0; break; }
 done
+if [ "$ok" = 1 ]; then
 node <spec-parity>/scripts/runtime-errors.mjs compare \
   --metadata .replace/parity/<slug>/metadata.json --target <target> \
   --run .replace/parity/<slug>/new/<target>/runtime-errors/run-1 \
   --run .replace/parity/<slug>/new/<target>/runtime-errors/run-2 \
   --write .replace/parity/<slug>/new/<target>/verify-metadata.json \
   --tree <verify-metadata.json の new.tree>
+fi
 ```
 
 - `--tree` には、記録を採った新側のバージョン（verify の手順 1 で書いた `verify-metadata.json` の `new.tree`）を渡す。

@@ -6,7 +6,8 @@ e2e の仕様の出典は、公式のドキュメント（<https://e2e.com/docs/
 
 ## バージョンと導入
 
-- 操作中のエラーの記録には、e2e 0.24.0・`@e2e-dev/web` 0.16.1 を使った。設定・init script・fixture・reporter の雛形をこの組で動かして確かめた。
+- 操作中のエラーの記録には、e2e 0.24.0・`@e2e-dev/web` 0.16.1 を使った。この組が書いた結果の JSON で、`scripts/applog-records.mjs` が作る記録を確かめた。
+  0.24.0 より前のバージョンの結果の JSON は確かめていないので、`applog-records.mjs` は読まずに止まる。
 - Node.js は 24.8 以上（Node.js 22 なら 22.22.3 以上）が要る（出典: <https://e2e.com/docs/quickstart>）。
 - 入っているかは、プロジェクトの `package.json` の devDependencies に `e2e` と `@e2e-dev/web` があり、プロジェクトに入った e2e が `--version` に答えることで確かめる。
   起動には、レジストリから取得して実行しない、プロジェクトのパッケージマネージャのコマンドを使う。
@@ -56,13 +57,18 @@ agent のステップを使う場合だけ関係する。次はドキュメン�
 
 次は実測で確かめた。雛形と判定のスクリプトは、これを前提に書いている。
 
-- fixture は `{ screen, app, browser, agent, platform, session }` を受け取る。e2e 0.24 では、テストが名前を指定しない fixture に `auto: true` を付けると毎回動く。
-  雛形はこの設定を使い、関数だけを受け付けるバージョンにも対応する。出典は [e2e 0.24 のリリースノート](https://github.com/e2e-inc/e2e/releases/tag/e2e%400.24.0) である。
+- fixture は `{ screen, app, browser, agent, platform, session }` を受け取る。
 - `targets` で同じテストを複数の URL に当て、`--target <name>` で選ぶ。テストの中では target の名前を読めないので、`app.baseUrl` から対応表で側を求める（`assets/sides.template.ts`）。
-- `afterEach` と fixture は、テストの名前と状態を受け取らない。テストの名前と状態は、reporter の `test-finished` で受け取る。
+- `afterEach` と fixture は、テストの名前と状態を受け取らない。テストの名前と状態は、結果の JSON から読む。
 - 結果の JSON（`.e2e/report.json` か `--reporter json`）は `{ schemaVersion, run: { results[], summary } }` で、選ばれなかったテストも `selected: false` で入る。
   結果の状態は `passed`・`flaky`・`failed`・`timed-out`・`interrupted`・`skipped` である。終了コードは、テストの失敗が 1、設定の誤りが 2 である。
-- aria スナップショットと、console・pageerror のイベントは無い。前者は role ごとの assertion で、後者は init script で代わりにする。
+- 結果の JSON は、試行ごとに、ブラウザのコンテキストで起きた console の出力・捕まえていない例外・失敗したリクエスト・4xx と 5xx の応答を `attempts[].appLog` に残す。
+  1 行は `source`（`console`・`error`・`network`・`system`）・`level`（`error`・`warning`・`info`）・`text`・`step`（行を記録したステップの番号）を持ち、ページの URL を持たない。
+  1 回の試行で残すのは、エラーと警告が 200 行・情報が 100 行までで、超えた行は捨てる。1 行は 300 文字で切り、末尾を「…」にする。何も記録しなかった試行には `appLog` が無い。
+  ページの移動で取り消したリクエスト・`/favicon.ico` の 404・Chromium の「Failed to load resource」の console の行は記録しない（同じ失敗は network の行で記録する）。
+  直列のグループのテストは、試行の記録を `run.serialGroups[].attempts[].members[]` に持つ。
+  出典は、e2e 0.24.0・`@e2e-dev/core` 0.24.0・`@e2e-dev/web` 0.16.1 の配布物（結果の JSON の型の定義・`APP_LOG_LIMITS`・`MAX_EVENT_DETAIL_CHARS`・`app-log.js`）である。
+- aria スナップショットと、console・pageerror のイベントは無い。前者は role ごとの assertion で、後者は結果の JSON の `appLog` で代わりにする。
 - 幅は `web({ viewport })` か `browser.setViewport()` で決め、`browser.evaluate` で `scrollWidth` と `clientWidth` を読める。
 - 故障注入には `browser.route(...)` の `fulfill` と `browser.evaluate` を使える。失敗したテストの最後の試行のエラーは、`attempts[].error.code` に `ASSERTION_FAILED` などで入る。
 - テストが失敗すると、e2e は失敗した時点の画面のスクリーンショットを `.e2e/results/` に残す。これは失敗の調査のためのもので、比較には使わない。
@@ -71,9 +77,8 @@ agent のステップを使う場合だけ関係する。次はドキュメン�
 
 次は実測していない。スイートがこれに当たるときは、`gaps.md` と `verify-metadata.json` の `unverified` に残し、確認済みにしない。
 
-- リトライとタイムアウトのときの、操作中のエラーの記録。テストがタイムアウトして後始末が動かなければ、そのテストの記録は作られない（記録が欠けたテストとして比較で止まる）
-- 別オリジンへの遷移。`sessionStorage` はオリジンごとなので、移った後のエラーと、移る前の記録を取り出せない
-- iframe の中と XMLHttpRequest のエラー（init script が記録しない）
+- リトライとタイムアウトのときの `appLog`。型の定義では試行ごとに残るが、実測していない
+- iframe・別のタブ・worker のエラーと、通信の失敗（`net::ERR_*`）が `appLog` に残るか
 - Chromium 以外のブラウザ
 - `agent.act` のキャッシュの再生
 - 認証のうち、Cookie でログインする形のほか（トークンを localStorage や IndexedDB に置くログイン・ワンタイムコードを使うログイン・実行の途中でログインの状態の有効期限が切れる場合）。

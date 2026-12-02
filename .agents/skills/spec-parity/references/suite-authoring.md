@@ -7,10 +7,9 @@
 
 | ファイル | 場所 | 雛形 |
 |---|---|---|
-| e2e の設定 | プロジェクトのルートの `e2e.config.ts`（既にあれば、targets・initScripts・reporters を足す） | `assets/e2e.config.template.ts` |
+| e2e の設定 | プロジェクトのルートの `e2e.config.ts`（既にあれば、targets を足す） | `assets/e2e.config.template.ts` |
 | side の対応表 | `tests/parity/sides.ts` | `assets/sides.template.ts` |
-| スイートの基（操作中のエラーを取り出す fixture） | `tests/parity/test.ts` | `assets/test.template.ts` |
-| 操作中のエラーの init script と reporter | `tests/parity/runtime-errors-init.js`・`tests/parity/runtime-errors-reporter.ts` | `assets/runtime-errors-init.template.mjs`・`assets/runtime-errors-reporter.template.ts` |
+| スイートの基（スイートに共通の fixture を足す場所） | `tests/parity/test.ts` | `assets/test.template.ts` |
 | スイート | `tests/<slug>/*.e2e.ts` | — |
 | 横のはみ出しを測るテスト | `tests/<slug>/overflow.e2e.ts` | `assets/overflow.e2e.template.ts` |
 | 故障注入のテスト | `tests/<slug>/strength/*.e2e.ts` | `assets/strength.e2e.template.ts` |
@@ -20,7 +19,7 @@
 - 設定の `parity_suite_dir` は読まない。`parity_suite_dir` は Playwright のパリティスイートの置き場所で、`style_policy: free` でも横断 API とバッチのスイートを `parity-suite` がそこに置くからである。
   e2e のスイートを同じディレクトリに置かず、Playwright のスイートと分ける。
 - `tests/parity/` の部品は、機能をまたいで 1 組だけ置く。既にあれば上書きせず、そのまま使う。
-- スイートのすべてのテストは、`tests/parity/test.ts` の `test` を import する。`@e2e-dev/web` の `test` を直接使うテストは、操作中のエラーが記録されない。
+- スイートのすべてのテストは、`tests/parity/test.ts` の `test` を import する。スイートに共通の fixture を、1 か所で足せるようにするためである。
 - 横のはみ出しと故障注入のテストは、テストの本体の中の `test.skip()` で、決まった環境変数を渡した実行でだけ動かす。
   それ以外の実行（green の確認・操作中のエラーの記録）では、現行でも新側でもスキップされるので、収束の判定は比べない。
 

@@ -159,7 +159,7 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
 4. スイートを現行で通す。スイートのパス（`metadata.json` の `suite.dir`）を付けて、`npx e2e run tests/<slug>/ --target=current` の形で実行する。
    全件が通ったら、結果の JSON を `.replace/parity/<slug>/suite-report.json` に保存する。状態を変えるスイートは 2 回続けて通す。
    パスを付けないと、ほかの機能のテストも結果に入り、収束の判定（`convergence-check.mjs`）が判定できないとして止まる。手順 5 の記録と、`parity-replace` の新側の green の確認も、同じパスで絞る。
-5. 操作中のエラーの基準を採る。2 回以上記録して `runtime-errors.mjs summarize --write` で `metadata.json` の `runtime_errors` に書く（[`references/runtime-errors.md`](references/runtime-errors.md)）。
+5. 操作中のエラーの基準を採る。スイートを 2 回以上実行し、実行ごとに結果の JSON を `applog-records.mjs` で記録にして、`runtime-errors.mjs summarize --write` で `metadata.json` の `runtime_errors` に書く（[`references/runtime-errors.md`](references/runtime-errors.md)）。
 6. 強度を確かめる。故障注入のテストと強度の計画を書き、`strength-check.mjs --write` で `metadata.json` の `strength` に書く。exit 0 になるまで、assertion を強めるか注入を直す（[`references/strength.md`](references/strength.md)）。
 7. 現行が保証している幅を記録する。候補の幅を現行で測り、`overflow-check.mjs --side current` が exit 0 になる幅を `capture_conditions.viewports` に残す（[`references/overflow.md`](references/overflow.md)）。
 8. 仕上げる。`verification_commands.full` をスイートと部品に通す（無ければ `gaps.md` に記録して進む）。
@@ -182,7 +182,7 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
    どちらでもないと、書くたびに `new.dirty` が `true` になり、verify は止まる（同じ節）。
 2. スイートを新側で実行する。suite の手順 4 と同じスイートのパスを付けて `--target=new` で実行し、結果の JSON を `new/<target>/suite-report.json` に保存し、実行した新側の `new.tree` を `suite.tree` に書く。
 3. 横のはみ出しを測る。記録した幅で新側を測り、`overflow-check.mjs --write` で `overflow` に書く（[`references/overflow.md`](references/overflow.md)）。
-4. 操作中のエラーを比べる。新側で 2 回以上記録し、`runtime-errors.mjs compare --write <verify-metadata.json> --tree <new.tree>` で比べる。`--tree` には、記録を採った新側の `new.tree` を渡す。
+4. 操作中のエラーを比べる。新側でスイートを 2 回以上実行し、実行ごとに結果の JSON を `applog-records.mjs` で記録にして、`runtime-errors.mjs compare --write <verify-metadata.json> --tree <new.tree>` で比べる。`--tree` には、記録を採った新側の `new.tree` を渡す。
    現行に無かった署名は 3 値に分類する。許容と環境ノイズは利用者が承認し、承認を `approvals` に追記する（[`references/runtime-errors.md`](references/runtime-errors.md)）。
 5. デザインを点検する。同梱の観点で点検し、`web-design-guidelines` が入っていれば、その規則も加える。指摘は「直す」か「受け入れる」に分け、受け入れるものは利用者が承認し、承認を `approvals` に追記する（[`references/design-review.md`](references/design-review.md)）。
 6. 人に確かめてもらう。新側の画面を記録した幅で見てもらい、承認を記録して `approvals` に追記する（[`references/design-review.md`](references/design-review.md)「人による確認」と「承認の記録」）。
@@ -205,18 +205,18 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
 | 現行のスイートの結果 | `.replace/parity/<slug>/suite-report.json` | — |
 | 強度の計画・結果・レポート | `.replace/parity/<slug>/strength-plan.json`・`strength-report.json`・`strength.md` | [`assets/strength-plan-template.json`](assets/strength-plan-template.json)・[`assets/strength-template.md`](assets/strength-template.md) |
 | 未検証の領域 | `.replace/parity/<slug>/gaps.md` | [`assets/gaps-template.md`](assets/gaps-template.md) |
-| 操作中のエラーの記録 | 現行は `.replace/parity/<slug>/runtime-errors/run-<回>/`、新側は `.replace/parity/<slug>/new/<target>/runtime-errors/run-<回>/` | 記録は雛形の init script と reporter が書く |
+| 操作中のエラーの記録 | 現行は `.replace/parity/<slug>/runtime-errors/run-<回>/`、新側は `.replace/parity/<slug>/new/<target>/runtime-errors/run-<回>/` | 記録は [`scripts/applog-records.mjs`](scripts/applog-records.mjs) が e2e の結果の JSON から書く |
 | 横のはみ出しの測定 | 現行は `.replace/parity/<slug>/overflow-current.json`、新側は `.replace/parity/<slug>/new/<target>/overflow.json` | [`assets/overflow.e2e.template.ts`](assets/overflow.e2e.template.ts) |
 | メタデータ（verify） | `.replace/parity/<slug>/new/<target>/verify-metadata.json`（`converged`・`overflow`・`runtime_errors`・`design_review`・`human_review`・`approvals`・`intentional_diffs_pending`・`unverified`・`pending_decisions`） | [`assets/verify-metadata-template.json`](assets/verify-metadata-template.json) |
 | 新側のスイートの結果と確認のレポート | `.replace/parity/<slug>/new/<target>/suite-report.json`・`verify.md` | [`assets/verify-template.md`](assets/verify-template.md) |
 | 保留の記録（suite の自律実行） | `.replace/parity/<slug>/pending-decisions.json` | 形の原本は `replace-strategy` の `references/autonomy.md` |
-| スイートと部品 | `e2e.config.ts`・`tests/parity/`・`tests/<slug>/` | [`assets/e2e.config.template.ts`](assets/e2e.config.template.ts)・[`assets/sides.template.ts`](assets/sides.template.ts)・[`assets/test.template.ts`](assets/test.template.ts)・[`assets/runtime-errors-init.template.mjs`](assets/runtime-errors-init.template.mjs)・[`assets/runtime-errors-reporter.template.ts`](assets/runtime-errors-reporter.template.ts)・[`assets/strength.e2e.template.ts`](assets/strength.e2e.template.ts) |
+| スイートと部品 | `e2e.config.ts`・`tests/parity/`・`tests/<slug>/` | [`assets/e2e.config.template.ts`](assets/e2e.config.template.ts)・[`assets/sides.template.ts`](assets/sides.template.ts)・[`assets/test.template.ts`](assets/test.template.ts)・[`assets/strength.e2e.template.ts`](assets/strength.e2e.template.ts) |
 
 - テキストの成果物（JSON・Markdown・操作中のエラーの記録）は Git に入れる。人による確認のために撮った画面は `artifacts` の設定に従い、デフォルトでは commit しない。`.e2e/` は commit しない。
   commit しない成果物が新側のディレクトリの中にあるなら、新側の `.gitignore` に入れる（入れないと `new.dirty` が `true` になる。上の verify の手順 1）。
 - 新側の成果物は環境ごとに置く（`new/<target>/` の下）。環境を切り替えても、他の環境の記録を上書きしない。
 - 同梱の判定のスクリプトは、プロジェクトへコピーせず、スキルのディレクトリの中から実行する（`gh skill update` で更新されるようにするため）。
-  対象は [`scripts/runtime-errors.mjs`](scripts/runtime-errors.mjs)・[`scripts/strength-check.mjs`](scripts/strength-check.mjs)・
+  対象は [`scripts/applog-records.mjs`](scripts/applog-records.mjs)・[`scripts/runtime-errors.mjs`](scripts/runtime-errors.mjs)・[`scripts/strength-check.mjs`](scripts/strength-check.mjs)・
   [`scripts/overflow-check.mjs`](scripts/overflow-check.mjs)・[`scripts/convergence-check.mjs`](scripts/convergence-check.mjs)・[`scripts/source-version.mjs`](scripts/source-version.mjs) である。
   `runtime-errors.mjs` は `parity-suite` のものと、`source-version.mjs` は `parity-replace`・`parity-diff`・`parity-suite`・`golden-dataset`・`replace-strategy` のものと同じ中身である。
   `scripts/lib/pending-state.mjs`（保留の判定）は `replace-strategy` のものと同じ中身である。
