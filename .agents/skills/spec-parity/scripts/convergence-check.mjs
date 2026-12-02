@@ -37,7 +37,7 @@
 // 終了コード: 0 ＝ 収束、1 ＝ 収束していない（理由は reasons。category が send-back なら parity-replace へ差し戻す）、
 // 2 ＝ 使い方の誤り・前提の欠落・読めない入力（判定していない）。
 
-import { basename, join, resolve } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import { isArray } from "./lib/is-array.mjs";
 import { isCliEntry } from "./lib/cli.mjs";
 import { selectedResults } from "./lib/e2e-report.mjs";
@@ -580,7 +580,8 @@ export function judgeUnverified(list, required, reasons) {
   for (const [i, u] of list.entries()) {
     if (!isPlainObject(u) || !nonEmptyString(u.item) || !nonEmptyString(u.reason))
       throw new UsageError(`unverified[${i}] に item か reason が無い`);
-    items.add(u.item);
+    // 雛形の値（<...>）のままの理由は、書いていないものとして扱う
+    if (isFilled(u.reason)) items.add(u.item);
   }
   for (const item of required) {
     if (!items.has(item))
@@ -842,7 +843,8 @@ function judgeBaselines({ metadata, input, v, tree, approvals }, reasons) {
   const performance = judgePerformance(
     {
       perf: input.perf ?? { metadata: null, current: null, next: null },
-      capture: capturePairs(metadata).capture,
+      // 基準が無い機能では組の定義を読まない（capture_conditions の不備で、性能と関係なく止めない）
+      capture: () => capturePairs(metadata).capture,
       record: v.performance,
       tree,
       target: input.target,
@@ -882,12 +884,12 @@ export function hasPerfBaseline(perfMetadata) {
  * 性能を、新側の採取から比べ直して判定する。現側の基準が無ければ判定せず、未検証の一覧に載せることを求める（baseline: false）。
  * 保存された ok は信じない。perf-stats.mjs compare を同じ入力で実行し直す。
  * capture は metadata.json の capture_conditions から作った組の定義で、基準の組（perf-metadata.json の capture_conditions）と違えば採り直す。
- * @param {{ perf: { metadata: unknown, current: unknown, next: unknown }, capture: unknown, record: unknown, tree: string, target: string }} ctx
+ * @param {{ perf: { metadata: unknown, current: unknown, next: unknown }, capture: () => unknown, record: unknown, tree: string, target: string }} ctx
  * @param {Reasons} reasons
  */
 export function judgePerformance({ perf, capture, record, tree, target }, reasons) {
   if (!hasPerfBaseline(perf.metadata)) return { baseline: false, judged: false };
-  if (JSON.stringify(perf.metadata.capture_conditions) !== JSON.stringify(capture))
+  if (JSON.stringify(perf.metadata.capture_conditions) !== JSON.stringify(capture()))
     reasons.add(
       "remeasure",
       "performance",
@@ -1103,7 +1105,9 @@ function loadPerf(dir, verify, io) {
  * @param {import("./lib/read-json.mjs").JudgeIo} io
  */
 function optionalJson(path, io) {
-  if (!nonEmptyString(path) || !io.exists(resolve(io.cwd, path))) return null;
+  // perf-stats.mjs と同じく、リポジトリの外の JSON（絶対パスと ..）を採取として読まない
+  if (!nonEmptyString(path) || isAbsolute(path) || path.split(/[\\/]/u).includes("..")) return null;
+  if (!io.exists(resolve(io.cwd, path))) return null;
   try {
     return readJsonFile(path, io);
   } catch {

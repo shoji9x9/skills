@@ -78,6 +78,17 @@
       "expect_failing": [
         "perf-records.mjs が採取を書かない場合 ウォームアップを除いた回数が 5 より少ない"
       ]
+    },
+    {
+      "id": "pr-stale-off",
+      "why": "前の幅で採った記録を、形の誤りとして止めるか、今回の採取に混ぜる",
+      "file": "skills/spec-parity/scripts/perf-records.mjs",
+      "find": "  return hit ? null : \"capture_conditions に無い組\";\n",
+      "replace": "  return null;\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "perf-records.mjs が採取を書かない場合 前の幅で採った記録が残っている（capture_conditions に無い組）"
+      ]
     }
   ]
 }

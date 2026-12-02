@@ -333,6 +333,18 @@ describe("perf-records.mjs が採取を書かない場合", () => {
     failsWith(fs, /capture_conditions に無い組のテストがある.*: 性能の採取 \/x 1x1/);
   });
 
+  test("前の幅で採った記録が残っている（capture_conditions に無い組）", () => {
+    const fs = setup(6);
+    fs.put(`${RUNS_CUR}/old.json`, runOf({ page: "/orders", width: 375, height: 800 }, 50));
+    failsWith(fs, /capture_conditions に無い組.*old\.json/);
+  });
+
+  test("新側の記録が現側の出力先に残っている（side が違う）", () => {
+    const fs = setup(6);
+    fs.put(`${RUNS_CUR}/old.json`, runOf(PAIRS[0], 50, { side: "new" }));
+    failsWith(fs, /side・slug・target が違う.*old\.json/);
+  });
+
   test("1 回分の記録が 1 件も無い", () => {
     const fs = setup(6);
     for (const k of [...fs.files.keys()].filter((f) => f.startsWith(RUNS_CUR))) fs.remove(k);
@@ -366,16 +378,13 @@ describe("perf-records.mjs の入力の誤り（exit 2）", () => {
     usage(fs, CUR_ARGS, /より古い/);
   });
 
-  test("記録の組が capture_conditions に無い", () => {
+  test("capture_conditions の path が | を含む", () => {
     const fs = setup(6);
-    fs.put(`${RUNS_CUR}/_orders-3.json`, runOf({ page: "/other", width: 1280, height: 800 }, 4));
-    usage(fs, CUR_ARGS, /capture_conditions の組に無い/);
-  });
-
-  test("記録の side が違う", () => {
-    const fs = setup(6);
-    fs.put(`${RUNS_CUR}/_orders-3.json`, runOf(PAIRS[0], 4, { side: "new" }));
-    usage(fs, CUR_ARGS, /side・slug・target/);
+    fs.put(`${BASE}/metadata.json`, {
+      ...metadata(),
+      capture_conditions: { pages: ["/a|b"], viewports: [{ width: 1280, height: 800 }] },
+    });
+    usage(fs, CUR_ARGS, /区切り（\|）を含む: \/a\|b/);
   });
 
   test("記録の値が負の数", () => {

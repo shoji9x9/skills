@@ -32,7 +32,7 @@ import { isPlainObject, nonEmptyString, nonNegativeNumber } from "./lib/guards.m
 import { UsageError, judgeIo, jsonText, readJsonFile, runJudge } from "./lib/read-json.mjs";
 import { MIN_E2E_VERSION, dirName, supportsAppLog as supportedE2e } from "./applog-records.mjs";
 import { readDeclaration } from "./overflow-check.mjs";
-import { MIN_RUNS, SAMPLES_VERSION, TARGET_PLACEMENTS } from "./perf-stats.mjs";
+import { KEY_SEPARATOR, MIN_RUNS, SAMPLES_VERSION, TARGET_PLACEMENTS } from "./perf-stats.mjs";
 
 // repeat を記録する e2e の最低のバージョンは、appLog を出すバージョン（applog-records.mjs）と同じ 0.24.0 で確かめた
 
@@ -63,6 +63,12 @@ const CHROME_UA = /\b(HeadlessChrome|Chrome)\/(\d+(?:\.\d+)*)/u;
  */
 export function capturePairs(metadata) {
   const decl = readDeclaration(metadata);
+  // path は perf-stats.mjs の組の鍵（ページ名）になり、鍵の区切りの | を含むと集計で止まる。ここで先に止める
+  const bad = decl.pages.find((path) => path.includes(KEY_SEPARATOR));
+  if (bad !== undefined)
+    throw new UsageError(
+      `capture_conditions.pages の path が性能の組の鍵の区切り（${KEY_SEPARATOR}）を含む: ${bad}`,
+    );
   const pages = decl.pages.map((path) => ({ name: path, path }));
   const viewports = decl.viewports.map((v) => ({
     label: `${v.width}x${v.height}`,
@@ -291,6 +297,24 @@ function readEnvironment(doc, where) {
 }
 
 /**
+ * 形は読めるが、今回の採取のものでない記録（side・slug・target が違う、capture_conditions に無い組）なら、理由を返す。
+ * 前の実行の残りなので、形の誤り（exit 2）ではなく採り直し（exit 1）として扱う。形を読めない記録は null を返し、readRun が止める。
+ * @param {unknown} doc
+ * @param {{ side: string, slug: string, target: string | null, pairs: Pair[] }} ctx
+ * @returns {string | null}
+ */
+export function staleRun(doc, ctx) {
+  if (!isPlainObject(doc) || doc.version !== RUN_VERSION) return null;
+  if (doc.side !== ctx.side || doc.slug !== ctx.slug || doc.target !== ctx.target)
+    return "side・slug・target が違う";
+  const v = isPlainObject(doc.viewport) ? doc.viewport : {};
+  const hit = ctx.pairs.some(
+    (p) => p.path === doc.page && p.width === v.width && p.height === v.height,
+  );
+  return hit ? null : "capture_conditions に無い組";
+}
+
+/**
  * 1 回分の記録を読む。
  * @param {unknown} doc
  * @param {{ file: string, side: string, slug: string, target: string | null, pairs: Pair[] }} ctx
@@ -300,10 +324,7 @@ export function readRun(doc, ctx) {
   const where = ctx.file;
   if (!isPlainObject(doc) || doc.version !== RUN_VERSION)
     throw new UsageError(`${where} が性能の記録（version: ${RUN_VERSION}）でない`);
-  if (doc.side !== ctx.side || doc.slug !== ctx.slug || doc.target !== ctx.target)
-    throw new UsageError(
-      `${where} の side・slug・target が ${ctx.side}・${ctx.slug}・${String(ctx.target)} でない`,
-    );
+  // side・slug・target が違う記録と、組に無い記録は、staleRun が先に除いている
   const v = isPlainObject(doc.viewport) ? doc.viewport : {};
   const pair = ctx.pairs.find(
     (p) => p.path === doc.page && p.width === v.width && p.height === v.height,
@@ -431,7 +452,15 @@ export function buildSamples(input, ctx) {
   const report = readReport(input.report, { side: ctx.side, pairs, where: ctx.where });
   const problems = [...report.problems];
   const count = repeatCount(report.repeats, problems);
-  const runs = input.runDocs.map(({ file, doc }) => readRun(doc, { ...ctx, file, pairs }));
+  const current = input.runDocs.filter(({ file, doc }) => {
+    const stale = staleRun(doc, { ...ctx, pairs });
+    if (stale !== null)
+      problems.push(
+        `前の実行か別の機能の記録がある（${stale}。perf-runs/ を消して採り直す）: ${file}`,
+      );
+    return stale === null;
+  });
+  const runs = current.map(({ file, doc }) => readRun(doc, { ...ctx, file, pairs }));
   if (runs.length === 0)
     problems.push("1 回分の記録が 1 件も無い（雛形を PARITY_PERF_CAPTURE=1 で実行する）");
   checkTiming(runs, report.window, problems);
