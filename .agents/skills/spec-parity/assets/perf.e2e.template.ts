@@ -188,11 +188,12 @@ function writeRun(dir: string, doc: Record<string, unknown>): void {
   renameSync(tmp, out);
 }
 
-// 開いたページが測るはずのページか（ログインの画面などへ移されていないか）。path と query で比べる
-function reached(href: string, page: string): boolean {
+// 開いたページが測るはずのページか（ログインの画面などへ移されていないか）。
+// 期待する URL は、app.open と同じく baseUrl の後ろに path を付けて組み立て、origin・pathname・search をそれぞれ完全一致で比べる
+function reached(href: string, baseUrl: string, page: string): boolean {
   const got = new URL(href);
-  const want = new URL(page, got.origin);
-  return `${got.pathname}${got.search}`.endsWith(`${want.pathname}${want.search}`);
+  const want = new URL(`${baseUrl}${page}`);
+  return got.origin === want.origin && got.pathname === want.pathname && got.search === want.search;
 }
 
 // 記録のうち、ページと機械から読んだ値。機械の指紋が読めない環境（cpus() が空を返すコンテナなど）では、比べられる記録を書けないので失敗させる
@@ -234,7 +235,7 @@ function measure(
     const reading = await browser.evaluate(readInPage, settle);
     const context = await browser.evaluate(readContext, 0);
     const finishedAt = Date.now();
-    if (!reached(context.location, page))
+    if (!reached(context.location, app.baseUrl, page))
       throw new Error(
         `測るはずの ${page} ではなく ${context.location} を開いた（ログインが要るなら SESSION_ROLE を書く）`,
       );
