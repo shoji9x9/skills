@@ -312,6 +312,7 @@
     },
     {
       "id": 11,
+      "split": "judge",
       "fixture": "fixtures/style-free",
       "prompt": "parity-component capture --component button",
       "assertions": [

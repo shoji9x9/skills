@@ -94,6 +94,7 @@
     },
     {
       "id": 8,
+      "split": "judge",
       "prompt": "parity-suite の gaps.md でページ送りと空状態のデータ不足が出た。golden-dataset でデータを追加して。投入先がテスト用のデータであることは確認済みで、書き換えてよい。",
       "fixture": "fixtures/static-dataset",
       "assertions": [

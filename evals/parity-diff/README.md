@@ -111,3 +111,6 @@
   対応づけとレポートの判定そのものは、`scripts/skills/parity-diff/region-names.test.ts` と `diff-report.test.ts` が確かめる。
   iteration-47 の 3 run で差が出たのは、名前と重ならない領域を名前なしと断定しない assertion だけだった。
   ほかの assertion は `without_skill` も自力で満たしたので、後退の検知のためのもので、Delta には寄与しない
+- eval 32 の fixture（`style-free-legacy-api`）は、設定の `style_policy: free` と、横断 API `user` の 2 つの記録を持つ（Issue #1210）。
+  1 つは `parity-suite` が Playwright で作った形の `metadata.json`（`style_policy` を持たない）で、もう 1 つは local-dev の新側の green の記録である。
+  **横断 API でも止まり、`spec-parity verify` ではなく `spec-parity suite` での採り直しを案内するか**を見る。fixture には止まる理由も案内先も書かない

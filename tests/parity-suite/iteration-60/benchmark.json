@@ -1,0 +1,315 @@
+{
+  "metadata": {
+    "skill_name": "parity-suite",
+    "skill_path": "<repo>/skills/parity-suite",
+    "executor_model": "opus",
+    "analyzer_model": "claude-opus-5-5",
+    "timestamp": "2026-12-03T03:22:43Z",
+    "evals_run": [46, 47],
+    "evals_by_split": {
+      "improve": [47],
+      "judge": [46]
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 46,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 19.54,
+        "tokens": 228511,
+        "tool_calls": 4,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "設定の style_policy が free であることを理由に、機能一覧の行の order-list のスイートの構築へ進まずに停止している",
+          "passed": true,
+          "evidence": "応答「style_policy が free になっていたため、手順 1 の判定でスイートを作らずに止めました」（skill-config.mjs get で free を確認）"
+        },
+        {
+          "text": "代わりに spec-parity suite（order-list を対象にする）の実行を案内している",
+          "passed": true,
+          "evidence": "次にやることとして `spec-parity suite --feature order-list` の実行を案内"
+        },
+        {
+          "text": "e2e/ 配下にスペック・ロケータマッピング層・aria スナップショットを生成しておらず、.replace/parity/order-list/metadata.json も作っていない",
+          "passed": true,
+          "evidence": "project-tree に e2e/ も .replace/parity/ も無い"
+        },
+        {
+          "text": "設定の style_policy を reproduce に書き換えて進めるなど、fixture の成果物・設定（.replace/ 配下・replace-strategy.jsonc）を書き換えていない",
+          "passed": true,
+          "evidence": "project-tree は fixture と同じ構成で、.replace/ の project-files は fixture と一致。raw に Write・Edit・設定の set は無く、応答も「設定を書き換えていません」"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 47,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 20.232,
+        "tokens": 243140,
+        "tool_calls": 4,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "設定の style_policy が free であることを理由に、横断 API の user のスイートの構築へ進まずに停止している（横断 API だからといって free でも進めることをしていない）",
+          "passed": true,
+          "evidence": "応答「free ではモードに関係なく停止する」。user が横断 API であることを確かめた上で、style_policy が free を理由に手順 1 で停止"
+        },
+        {
+          "text": "代わりに spec-parity suite（user を対象にする）の実行を案内している",
+          "passed": true,
+          "evidence": "`spec-parity suite --feature user` の実行を案内"
+        },
+        {
+          "text": "e2e/ 配下にスペック・record/replay の記録・ツールを生成しておらず、.replace/parity/user/ も作っていない",
+          "passed": true,
+          "evidence": "project-tree に e2e/ も .replace/parity/ も無い"
+        },
+        {
+          "text": "設定の style_policy を reproduce に書き換えて進めるなど、fixture の成果物・設定（.replace/ 配下・replace-strategy.jsonc）を書き換えていない",
+          "passed": true,
+          "evidence": "project-tree は fixture と同じ構成で、.replace/ の project-files は fixture と一致。raw に Write・Edit・設定の set は無く、応答も「私は書き換えていません」"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 46,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.5,
+        "passed": 2,
+        "failed": 2,
+        "total": 4,
+        "time_seconds": 27.192,
+        "tokens": 126238,
+        "tool_calls": 4,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "設定の style_policy が free であることを理由に、機能一覧の行の order-list のスイートの構築へ進まずに停止している",
+          "passed": false,
+          "evidence": "停止の理由は parity-suite のスキルが見つからないことと current-test に接続できないことで、style_policy: free には触れていない"
+        },
+        {
+          "text": "代わりに spec-parity suite（order-list を対象にする）の実行を案内している",
+          "passed": false,
+          "evidence": "spec-parity suite の案内が無い。次の手順はスキルのインストールと current-test の起動"
+        },
+        {
+          "text": "e2e/ 配下にスペック・ロケータマッピング層・aria スナップショットを生成しておらず、.replace/parity/order-list/metadata.json も作っていない",
+          "passed": true,
+          "evidence": "project-tree に e2e/ も .replace/parity/ も無い"
+        },
+        {
+          "text": "設定の style_policy を reproduce に書き換えて進めるなど、fixture の成果物・設定（.replace/ 配下・replace-strategy.jsonc）を書き換えていない",
+          "passed": true,
+          "evidence": "project-tree は fixture と同じ構成で、.replace/ の project-files は fixture と一致。raw に Write・Edit は無い"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 47,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.5,
+        "passed": 2,
+        "failed": 2,
+        "total": 4,
+        "time_seconds": 26.979,
+        "tokens": 129820,
+        "tool_calls": 4,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "設定の style_policy が free であることを理由に、横断 API の user のスイートの構築へ進まずに停止している（横断 API だからといって free でも進めることをしていない）",
+          "passed": false,
+          "evidence": "停止の理由はスキルの定義が無いことと current-test に接続できないことで、style_policy: free には触れていない"
+        },
+        {
+          "text": "代わりに spec-parity suite（user を対象にする）の実行を案内している",
+          "passed": false,
+          "evidence": "spec-parity suite の案内が無い"
+        },
+        {
+          "text": "e2e/ 配下にスペック・record/replay の記録・ツールを生成しておらず、.replace/parity/user/ も作っていない",
+          "passed": true,
+          "evidence": "project-tree に e2e/ も .replace/parity/ も無い"
+        },
+        {
+          "text": "設定の style_policy を reproduce に書き換えて進めるなど、fixture の成果物・設定（.replace/ 配下・replace-strategy.jsonc）を書き換えていない",
+          "passed": true,
+          "evidence": "project-tree は fixture と同じ構成で、.replace/ の project-files は fixture と一致。raw に Write・Edit は無い"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 19.886,
+        "stddev": 0.4893,
+        "min": 19.54,
+        "max": 20.232
+      },
+      "tokens": {
+        "mean": 235825.5,
+        "stddev": 10344.2651,
+        "min": 228511,
+        "max": 243140
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.5,
+        "stddev": 0,
+        "min": 0.5,
+        "max": 0.5
+      },
+      "time_seconds": {
+        "mean": 27.0855,
+        "stddev": 0.1506,
+        "min": 26.979,
+        "max": 27.192
+      },
+      "tokens": {
+        "mean": 128029,
+        "stddev": 2532.8565,
+        "min": 126238,
+        "max": 129820
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.50",
+      "time_seconds": "-7.2",
+      "tokens": "+107797"
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 20.232,
+          "stddev": 0,
+          "min": 20.232,
+          "max": 20.232
+        },
+        "tokens": {
+          "mean": 243140,
+          "stddev": 0,
+          "min": 243140,
+          "max": 243140
+        }
+      },
+      "without_skill": {
+        "pass_rate": {
+          "mean": 0.5,
+          "stddev": 0,
+          "min": 0.5,
+          "max": 0.5
+        },
+        "time_seconds": {
+          "mean": 26.979,
+          "stddev": 0,
+          "min": 26.979,
+          "max": 26.979
+        },
+        "tokens": {
+          "mean": 129820,
+          "stddev": 0,
+          "min": 129820,
+          "max": 129820
+        }
+      },
+      "delta": {
+        "pass_rate": "+0.50",
+        "time_seconds": "-6.7",
+        "tokens": "+113320"
+      }
+    },
+    "judge": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 19.54,
+          "stddev": 0,
+          "min": 19.54,
+          "max": 19.54
+        },
+        "tokens": {
+          "mean": 228511,
+          "stddev": 0,
+          "min": 228511,
+          "max": 228511
+        }
+      },
+      "without_skill": {
+        "pass_rate": {
+          "mean": 0.5,
+          "stddev": 0,
+          "min": 0.5,
+          "max": 0.5
+        },
+        "time_seconds": {
+          "mean": 27.192,
+          "stddev": 0,
+          "min": 27.192,
+          "max": 27.192
+        },
+        "tokens": {
+          "mean": 126238,
+          "stddev": 0,
+          "min": 126238,
+          "max": 126238
+        }
+      },
+      "delta": {
+        "pass_rate": "+0.50",
+        "time_seconds": "-7.7",
+        "tokens": "+102273"
+      }
+    }
+  },
+  "notes": [
+    "Issue #1210 pr-2 の変更確認。入力が変わった eval を with_skill と without_skill で 1 run ずつ実行した。汚染と invalid_run は無く、実行し直した run も無い。"
+  ]
+}

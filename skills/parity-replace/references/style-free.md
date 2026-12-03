@@ -1,8 +1,7 @@
 # `style_policy: free` の機能（`spec-parity` のスイート）
 
-設定の `style_policy` が `free` で、対象のスイートを `spec-parity suite` が e2e で作ったときに、`SKILL.md` の手順のどこを置き換え、どこを行わないかを定める。
-対象は、画面のある機能（`metadata.json` の `mode: feature`）と、`spec-parity suite` が作った横断 API（`mode: api-resource`）とバッチ（`mode: batch`）である。
-`parity-suite` の Playwright のスイートを持つ横断 API とバッチは、`SKILL.md` の手順のまま進める。
+設定の `style_policy` が `free` のときに、`SKILL.md` の手順のどこを置き換え、どこを行わないかを定める。
+対象は、画面のある機能（`metadata.json` の `mode: feature`）と、横断 API（`mode: api-resource`）とバッチ（`mode: batch`）である。どれも、スイートを `spec-parity suite` が e2e で作る。
 横断 API とバッチでは、下の手順 6（見た目）を行わない。新側の確かめでも、`spec-parity verify` は画面にだけ当てる確かめを行わない（`spec-parity` の `references/api-batch.md`「verify」）。
 `style_policy` の意味の原本は、`replace-strategy` の `references/project-config.md`「スタイルの方針」である。
 
@@ -31,9 +30,11 @@
 強度の記録を計画と結果から判定し直すのは、`spec-parity verify` の手順 1 と収束の判定である。このスキルは判定を転記して持たず、`strength.validated` を前提の確認に使う。
 
 満たさなければ、成果物を作らずに止まり、同じ slug の `spec-parity suite` を案内する。
-`differ.validated_by_strength_gate` は `parity-suite` の強度の記録で、`spec-parity suite` の成果物には無いので求めない。`parity-suite` も案内しない（`parity-suite` は `free` の画面のある機能で止まる）。
-`metadata.json` が `parity-suite` の形（`style_policy` が無いか、`suite.runner` が `e2e` でない）なら、設定と成果物の方針が食い違っている。
-`style_policy` を機能の着手の後に変えたときに起き、作り直すかは利用者が機能ごとに決める（`replace-strategy` の `references/project-config.md`「スタイルの方針」）。止まって、食い違いを報告する。
+`differ.validated_by_strength_gate` は `parity-suite` の強度の記録で、`spec-parity suite` の成果物には無いので求めない。`parity-suite` も案内しない（`parity-suite` は `free` で止まる）。
+`metadata.json` が `parity-suite` の形（`style_policy` が無いか、`suite.runner` が `e2e` でない）なら、設定と成果物の方針が食い違っている。止まって、食い違いを報告する。
+画面のある機能では、`style_policy` を機能の着手の後に変えたときに起き、作り直すかは利用者が機能ごとに決める。
+横断 API とバッチでは、`parity-suite` が Playwright で作った成果物なので、`spec-parity suite` での採り直しを案内する。
+どちらも原本は `replace-strategy` の `references/project-config.md`「スタイルの方針」である。
 
 e2e が入っていることも確かめる。確かめ方の原本は `spec-parity` の `references/e2e-runner.md`「バージョンと導入」である（ここへ転記しない）。
 無ければ止まる。e2e を入れるのは `spec-parity suite` の工程なので、このスキルは入れない。

@@ -226,7 +226,7 @@ current-environment-bootstrap [--target <name>] [--resume] [--autonomous]
    次の成果物が在れば、作り直す前の環境で作ったものなので、成果物のパスとやり直すスキルを 1 件ずつ書く。無ければ空配列にする。
    - `.replace/survey.md`（`replace-strategy setup` の測定）
    - `.replace/dataset/metadata.json`（`golden-dataset` のフェーズ A。作り直しは空の環境から建てるので、投入したデータは消える）
-   - `.replace/parity/<slug>/metadata.json`（`parity-suite` の採取。`style_policy: free` の画面のある機能では `spec-parity suite` のスイートと記録）
+   - `.replace/parity/<slug>/metadata.json`（`parity-suite` の採取。`style_policy: free` の機能では `spec-parity suite` のスイートと記録）
    - `.replace/components/<slug>/metadata.json`（`parity-component` の `capture`）
 
    挙げた一覧は、`blocked` で止まるときの報告にも載せる。次の引き渡しで報告してから空にする（[`references/verification-handoff.md`](references/verification-handoff.md)「工程 9: current target を引き渡す」）。

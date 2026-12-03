@@ -144,7 +144,7 @@ node "$CFG" dump replace-strategy                         # すべてのキー�
   "secrets": {
     "wrapper": "" // 任意の起動ラッパー（例: aws-vault exec dev --）。シークレットが要るコマンドの前に付ける
   },
-  "style_policy": "reproduce", // UI の見た目を現行に合わせるか（下記「スタイルの方針」）。reproduce（デフォルトで、省略してよい）| free。値で、画面のある機能を確かめるスキルとテストのランナーが決まる
+  "style_policy": "reproduce", // UI の見た目を現行に合わせるか（下記「スタイルの方針」）。reproduce（デフォルトで、省略してよい）| free。値で、機能（画面・横断 API・バッチ）を確かめるスキルとテストのランナーが決まる
   "parity_suite_dir": "e2e/", // パリティスイートの置き場所（parity-suite が読む。省略すると e2e/。spec-parity の e2e のスイートは、e2e の設定の tests で置き場所を決めるので、このキーを読まない）
   "dataset_tool_dir": "seed/", // golden-dataset の投入ツールの置き場所（golden-dataset が読む。省略すると seed/）
   "bootstrap_tool_dir": "bootstrap/", // current-environment-bootstrap の再構築ツールと暫定の起動データの投入ツールの置き場所（省略すると bootstrap/）。current.origin: received-assets のときだけ使う
@@ -338,19 +338,24 @@ node "$CFG" append replace-strategy component_diffs '<要素の JSON>' --layer r
 ## スタイルの方針（`style_policy`）
 
 新側の UI の見た目（色・寸法・余白・書体）を、現行に合わせるかを宣言する。
-値によって、画面のある機能（`.replace/features.md` の機能一覧の行。成果物の `mode: feature`）を確かめるスキルと、テストのランナーが決まる。
+値によって、機能（`.replace/features.md` の機能一覧・横断 API リソース・バッチの行）を確かめるスキルと、テストのランナーが決まる。
 
-| 値 | 意味 | 画面のある機能を確かめるスキル |
+| 値 | 意味 | 機能を確かめるスキル |
 |---|---|---|
 | `reproduce`（デフォルト） | UI の仕様に加えて、見た目も現行に合わせる | `parity-suite`（Playwright）がスイートと視覚ベースラインを作り、`parity-diff` が画素・特性照合・aria で現行と比べる。共通部品を画面より先に作る方針（`parity-component`）も選べる |
-| `free` | UI の仕様（操作・状態・role・テキスト・API）は現行に合わせ、見た目は合わせない。見た目は、人が見て違和感の無いものにする | `spec-parity suite`（e2e）がスイートを作り、`spec-parity verify` が新側を確かめる（横のはみ出し・操作中のエラー・性能・デザインの点検・人による確認）。見た目の一致は比べない（[`scope.md`](scope.md)）。`parity-component` は使わない |
+| `free` | UI の仕様（操作・状態・role・テキスト・API）は現行に合わせ、見た目は合わせない。見た目は、人が見て違和感の無いものにする | `spec-parity suite`（e2e）がスイートを作り、`spec-parity verify` が新側を確かめる（横のはみ出し・操作中のエラー・性能・デザインの点検・人による確認）。見た目の一致は比べない（[`scope.md`](scope.md)）。横断 API とバッチも `spec-parity` が e2e で確かめ、応答と出力を現行の記録と照合する。`parity-component` は使わない |
 
 - キーが無ければ `reproduce` として扱う。このキーを入れる前に `setup` を終えたプロジェクトに、`setup` の再実行を求めない。
-- 横断 API とバッチは、値に関わらず `parity-suite` と `parity-diff` で扱う。この値は画面の見た目にだけ関わるからである。
-- 画面のある機能のスイートでは、2 つのランナー（Playwright のパリティスイートと e2e のスイート）を混在させない。
+- `free` では、横断 API とバッチも `spec-parity` で扱う。1 つのプロジェクトで 2 つのランナー（Playwright と e2e）を使い分けずに済むようにするためである。
+- 1 つの slug のスイートでは、2 つのランナー（Playwright のパリティスイートと e2e のスイート）を混在させない。
   値は `setup` の戦略の決定（手順 6）で利用者に確かめて 1 回記録し、機能の着手の後に変えない。
   変えると、変える前に作った機能の成果物を、変えた後のスキルが読まない（`parity-diff` は e2e のスイートを比べず、`spec-parity verify` は Playwright のスイートを実行しない）。
   どうしても変えるなら、着手済みの機能の成果物を作り直すかを、機能ごとに利用者に確かめてから変える。
+- `free` のプロジェクトに、`parity-suite` が Playwright で作った横断 API とバッチの成果物があれば、その slug は `spec-parity suite` で採り直す。
+  この成果物は、`.replace/parity/<slug>/metadata.json` が `style_policy: free` を持たないことで見分ける。
+  `free` では、`parity-diff` も `spec-parity verify` もその成果物を読まないので、残しても新側の確かめに使えない。
+  採り直すと、`spec-parity suite` が `metadata.json` を置き換える。Playwright のスイート（`parity_suite_dir` の下）と、Playwright で採った記録は、利用者に確かめてから消す。
+  新側の `new/<target>/replace-metadata.json` は、Playwright のスイートで取った green の記録なので、採り直した後に `parity-replace` で e2e のスイートに対する green を記録し直す。
 - 読み方は次のとおりである。読み取りがエラー（終了コード 1）なら、`reproduce` と見なして続けずに止まる。
 
   ```bash
@@ -358,9 +363,10 @@ node "$CFG" append replace-strategy component_diffs '<要素の JSON>' --layer r
   ```
 
 - 読むスキルと、`free` のときの動作は次のとおりである。
-  - `parity-suite` と `parity-diff`: 前提の確認で読み、対象が画面のある機能なら、成果物を作らずに止まって `spec-parity suite` / `spec-parity verify` を案内する。横断 API とバッチは止めない
+  - `parity-suite` と `parity-diff`: 前提の確認で読み、対象に関わらず（画面のある機能・横断 API・バッチ）、成果物を作らずに止まって `spec-parity suite` / `spec-parity verify` を案内する
   - `parity-component`: 前提の確認で読み、モードに関わらず止まる
-  - `parity-replace`: 前提の確認で読み、対象が画面のある機能なら、`spec-parity suite` の成果物を前提にし、e2e のスイートで新側の green を判定する。見た目を現行に寄せず、往復の相手を `spec-parity verify` にする。横断 API とバッチは `reproduce` と同じに扱う
+  - `parity-replace`: 前提の確認で読み、対象が画面のある機能なら、`spec-parity suite` の成果物を前提にし、e2e のスイートで新側の green を判定する。見た目を現行に寄せず、往復の相手を `spec-parity verify` にする。
+    横断 API とバッチも、`spec-parity suite` の成果物なら同じに扱い、`parity-suite` が Playwright で作った成果物なら止まって `spec-parity suite` での採り直しを案内する
   - `spec-parity`: `free` でないときに止まる
   - `replace-strategy`: `setup` が書き、`issues` が機能の Issue の流れを、`status` が機能の現況の読み先を、この値で選ぶ
 
@@ -738,7 +744,7 @@ local-dev・local-production・preview・develop など、同じスイートを�
   `parity-diff` は新側の撮影のときに自分のノイズを測り、ずれが大きければ止まる（原本: `parity-diff` の `references/capture-new.md`）。
 - 成果物は、新側だけを環境ごとに分ける。
   `parity-replace`・`parity-diff`・`spec-parity verify` の成果物は `.replace/parity/<slug>/new/<target>/` に分け、環境を切り替えても、green の証跡・差分のメタデータ・新側のベースラインを上書きしない（レイアウトの原本は、成果物を作る各スキル）。
-  現行側は 1 つの環境で、`parity-suite`（`free` の画面のある機能では `spec-parity suite`）が `metadata.json` に選んだ target 名を記録する（現行側の target を変えたら、ベースラインが古くなったものとして扱う）。
+  現行側は 1 つの環境で、`parity-suite`（`free` では `spec-parity suite`）が `metadata.json` に選んだ target 名を記録する（現行側の target を変えたら、ベースラインが古くなったものとして扱う）。
 
 ### `db` と `db.seedable`
 
@@ -1105,7 +1111,7 @@ DB の接続情報もアプリの認証情報も、スキルは環境変数か�
   - 帰属が分からない `pending`（素の文字列か、`slug` が無いもの）
 - 各件を人に示し、`keep` / `may_change` へ移すか、持ち越す理由を記録する（理由を記録すれば通れるので、機能をずっと止めることはない）。
 - 件数を成果物に残す（`.replace/parity/<slug>/new/<target>/diff-metadata.json` の `intentional_diffs_pending`）。
-  `style_policy: free` の画面のある機能では、`spec-parity verify` が同じ場所の `verify-metadata.json` の同じキーに残す。積んでいることには、件数で気づく。
+  `style_policy: free` では、`spec-parity verify` が同じ場所の `verify-metadata.json` の同じキーに残す。積んでいることには、件数で気づく。
 
 ### 同じ種類の前例を突き合わせる
 

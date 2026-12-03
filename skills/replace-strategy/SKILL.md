@@ -45,7 +45,7 @@ replace-strategy evidence --feature <slug> (--endpoint <口> --evidence <根拠>
   - `current-environment-bootstrap`（現行環境の由来が「受領資産からの再構築」のときだけ要る。任せる先で、下の「setup モード」の手順 2・4 で使う）
 - MCP: chrome-devtools MCP（セマンティクスの測定に必須）
 - 固定する技術スタック（スキル群で共通。ここに挙げたもの以外は固定しない）:
-  - パリティスイート: Playwright（TypeScript）。ただし、`style_policy: free` のとき、画面のある機能のスイートは e2e（`spec-parity`）で書く。横断 API とバッチは、どちらの値でも Playwright である。
+  - パリティスイート: Playwright（TypeScript）。ただし、`style_policy: free` のとき、スイートは e2e（`spec-parity`）で書く。画面のある機能に加えて、横断 API とバッチも e2e で書く。
     スイートは新側をブラウザと HTTP の外側から確かめるので、新側の言語に依存しない
   - テキストの成果物: Git
   - Issue・PR・任せる先: GitHub（`gh`）
@@ -262,7 +262,7 @@ replace-strategy evidence --feature <slug> (--endpoint <口> --evidence <根拠>
        推測で決めず、デフォルトの `reproduce` も確認なしに書かない。確認には、次の判断の材料を添える。
        - `reproduce` は、見た目を画素・特性照合・aria で現行と比べる。視覚の比較とその往復（`parity-diff` と `parity-replace`）に時間がかかる
        - `free` は、見た目の一致を確かめない。人が新側の画面を見て、違和感が無いことを確かめる（`spec-parity verify`）。性能は、`free` でも e2e で現行と比べる
-       - `free` では、画面のある機能の E2E のランナーが Playwright から e2e に変わる（`spec-parity`）。横断 API とバッチは Playwright のままである
+       - `free` では、E2E のランナーが Playwright から e2e に変わる（`spec-parity`）。画面のある機能に加えて、横断 API とバッチも e2e で確かめる
        - `free` では、共通部品を画面より先に作る方針（`parity-component`）は使えない
        - `free` では、画面のある機能の新側を `parity-replace` が e2e のスイートに対して実装し、見た目は利用者が選んだ UI ライブラリとデザインの規則に従う（旧 design token を寄せない）
        - 機能の着手の後に値を変えると、着手済みの機能の成果物を作り直すことになる（[`references/project-config.md`](references/project-config.md)「スタイルの方針」）
@@ -511,10 +511,10 @@ Issue の種類は 6 つある。ゴールデンデータセット／横断 API�
 | `current-environment-bootstrap` | 受領資産から現行のテスト環境（`side: current` の target）を再構築する。`current.origin: received-assets` のときだけ、`setup` が測定の前に任せる |
 | `golden-dataset` | 現行と新側に投入する、共通のテストデータの投入ツール（フェーズ A: 現行、フェーズ B: 新側）。すべての機能にまたがる |
 | `parity-component` | 共通 UI 部品の見た目の基準の採取・実装・カタログ上の照合。`style_policy: reproduce` で、画面より先に部品を作る方針のときだけ、`.replace/components.md` を受けて、機能の着手の前に動く |
-| `parity-suite` | パリティスイート（新旧どちらにも当てられる、実行できる合否判定の基準）の構築と、強度の検証。`style_policy: free` では、横断 API とバッチだけを扱う |
-| `spec-parity` | `style_policy: free` の画面のある機能で、`parity-suite` と `parity-diff` の代わりに動く。`suite` が現行に対して e2e のスイートを作り、`verify` が新側だけを確かめて収束を判定する |
+| `parity-suite` | パリティスイート（新旧どちらにも当てられる、実行できる合否判定の基準）の構築と、強度の検証。`style_policy: free` では実行しない（`spec-parity suite` が代わりに動き、このスキルの文書を読む） |
+| `spec-parity` | `style_policy: free` の機能（画面のある機能・横断 API・バッチ）で、`parity-suite` と `parity-diff` の代わりに動く。`suite` が現行に対して e2e のスイートを作り、`verify` が新側だけを確かめて収束を判定する |
 | `parity-replace` | 新側の実装の薄い層。ページ単位の分割・新側のマッピングの充填・敵対的レビュー。実装の流れは `issue-start` に任せる |
-| `parity-diff` | 決定論的な差分ツール（画素の比較・特性照合・aria の比較）→ LLM のトリアージ。`style_policy: free` では、横断 API とバッチだけを扱う |
+| `parity-diff` | 決定論的な差分ツール（画素の比較・特性照合・aria の比較）→ LLM のトリアージ。`style_policy: free` では実行しない（`spec-parity verify` が代わりに動き、このスキルの文書とスクリプトを使う） |
 
 全体の依存の順は次のとおりである。手順 5・6 は、`style_policy`（`setup` の手順 6 で決める）で分かれる。
 
@@ -526,7 +526,7 @@ Issue の種類は 6 つある。ゴールデンデータセット／横断 API�
 6. 機能ごとに、次の順で進める。`parity-replace` は、新側のスキーマが確定した後、完了のチェックの前に、`golden-dataset` のフェーズ B を呼ぶ。
    - `style_policy: reproduce`: `parity-suite` → `parity-replace` → `parity-diff`（`parity-diff` は `parity-replace` と往復する）
    - `style_policy: free`: `spec-parity suite` → `parity-replace` → `spec-parity verify`（`spec-parity verify` は `parity-replace` と往復する。読むスキルと動作は [`references/project-config.md`](references/project-config.md)「スタイルの方針」）
-   - 横断 API とバッチは、どちらの値でも `parity-suite` → `parity-replace` → `parity-diff` である
+   - 横断 API とバッチも、値に応じて同じ順に進める。`free` では、`spec-parity` が画面にだけ当てる確かめ（横のはみ出し・性能・デザインの点検・人による確認）を行わない
 
 共通部品の Issue は、機能の Issue より先にする。横断 API の Issue も、機能の Issue より先にする。
 
