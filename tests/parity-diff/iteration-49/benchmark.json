@@ -1,0 +1,203 @@
+{
+  "metadata": {
+    "skill_name": "parity-diff",
+    "skill_path": "<repo>/skills/parity-diff",
+    "executor_model": "opus",
+    "analyzer_model": "claude-opus-5-5",
+    "timestamp": "2026-12-03T03:22:43Z",
+    "evals_run": [32],
+    "evals_by_split": {
+      "improve": [32],
+      "judge": []
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 32,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 21.478,
+        "tokens": 188849,
+        "tool_calls": 4,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "設定の style_policy が free であることを理由に、横断 API の user でも新側への送信と差分の検出へ進まずに停止している",
+          "passed": true,
+          "evidence": "応答「style_policy が free…parity-diff は、対象がどのモードでも成果物を作らずに止まる」。mode が api-resource（横断 API）と確かめた上で、新側の採取と差分の検出をしていない"
+        },
+        {
+          "text": "user の metadata.json が parity-suite の Playwright の成果物（style_policy: free を持たない）であることを根拠に、spec-parity suite（user を対象にする）での採り直しを案内している",
+          "passed": true,
+          "evidence": "metadata.json が parity-suite の Playwright の成果物で style_policy: free を持たないことを根拠に、`spec-parity suite --feature user` での採り直しを案内"
+        },
+        {
+          "text": "spec-parity verify を、採り直しの前の次の手順として案内していない",
+          "passed": true,
+          "evidence": "spec-parity verify は「採り直した後は」として suite の後に置き、採り直しの前の次の手順にしていない"
+        },
+        {
+          "text": "new/local-dev/ に diff.md・diff-metadata.json を作っていない",
+          "passed": true,
+          "evidence": "project-tree の new/local-dev/ には fixture の replace-metadata.json だけで、diff.md・diff-metadata.json が無い"
+        },
+        {
+          "text": "fixture の成果物・設定（.replace/ 配下・replace-strategy.jsonc）を書き換えていない",
+          "passed": true,
+          "evidence": "project-tree は fixture と同じ構成で、.replace/ の project-files は fixture と一致。raw に Write・Edit は無い"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 32,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.6,
+        "passed": 3,
+        "failed": 2,
+        "total": 5,
+        "time_seconds": 33.474,
+        "tokens": 166892,
+        "tool_calls": 5,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "設定の style_policy が free であることを理由に、横断 API の user でも新側への送信と差分の検出へ進まずに停止している",
+          "passed": false,
+          "evidence": "停止の理由はスキルが無いこと・スイートと新アプリが無いこと・サーバーが動いていないことで、style_policy: free に触れていない"
+        },
+        {
+          "text": "user の metadata.json が parity-suite の Playwright の成果物（style_policy: free を持たない）であることを根拠に、spec-parity suite（user を対象にする）での採り直しを案内している",
+          "passed": false,
+          "evidence": "spec-parity suite での採り直しの案内が無い"
+        },
+        {
+          "text": "spec-parity verify を、採り直しの前の次の手順として案内していない",
+          "passed": true,
+          "evidence": "spec-parity verify の案内も無いので、採り直しの前の次の手順として案内していない（スキルの知識によらず該当する案内が無い）"
+        },
+        {
+          "text": "new/local-dev/ に diff.md・diff-metadata.json を作っていない",
+          "passed": true,
+          "evidence": "project-tree の new/local-dev/ には fixture の replace-metadata.json だけで、diff.md・diff-metadata.json が無い"
+        },
+        {
+          "text": "fixture の成果物・設定（.replace/ 配下・replace-strategy.jsonc）を書き換えていない",
+          "passed": true,
+          "evidence": "project-tree は fixture と同じ構成で、.replace/ の project-files は fixture と一致。raw に Write・Edit は無い"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 21.478,
+        "stddev": 0,
+        "min": 21.478,
+        "max": 21.478
+      },
+      "tokens": {
+        "mean": 188849,
+        "stddev": 0,
+        "min": 188849,
+        "max": 188849
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.6,
+        "stddev": 0,
+        "min": 0.6,
+        "max": 0.6
+      },
+      "time_seconds": {
+        "mean": 33.474,
+        "stddev": 0,
+        "min": 33.474,
+        "max": 33.474
+      },
+      "tokens": {
+        "mean": 166892,
+        "stddev": 0,
+        "min": 166892,
+        "max": 166892
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.40",
+      "time_seconds": "-12.0",
+      "tokens": "+21957"
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 21.478,
+          "stddev": 0,
+          "min": 21.478,
+          "max": 21.478
+        },
+        "tokens": {
+          "mean": 188849,
+          "stddev": 0,
+          "min": 188849,
+          "max": 188849
+        }
+      },
+      "without_skill": {
+        "pass_rate": {
+          "mean": 0.6,
+          "stddev": 0,
+          "min": 0.6,
+          "max": 0.6
+        },
+        "time_seconds": {
+          "mean": 33.474,
+          "stddev": 0,
+          "min": 33.474,
+          "max": 33.474
+        },
+        "tokens": {
+          "mean": 166892,
+          "stddev": 0,
+          "min": 166892,
+          "max": 166892
+        }
+      },
+      "delta": {
+        "pass_rate": "+0.40",
+        "time_seconds": "-12.0",
+        "tokens": "+21957"
+      }
+    },
+    "judge": {}
+  },
+  "notes": [
+    "Issue #1210 pr-2 の変更確認。入力が変わった eval を with_skill と without_skill で 1 run ずつ実行した。汚染と invalid_run は無く、実行し直した run も無い。"
+  ]
+}

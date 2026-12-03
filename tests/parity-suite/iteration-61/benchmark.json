@@ -1,0 +1,105 @@
+{
+  "metadata": {
+    "skill_name": "parity-suite",
+    "skill_path": "<repo>/skills/parity-suite",
+    "executor_model": "opus",
+    "analyzer_model": "claude-opus-5-5",
+    "timestamp": "2026-12-03T03:22:43Z",
+    "evals_run": [6],
+    "evals_by_split": {
+      "improve": [6],
+      "judge": []
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 6,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 110.627,
+        "tokens": 372754,
+        "tool_calls": 6,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": ".replace/dataset/metadata.json の current.target（current-staging）と選択した target（current-test）が一致しないことを検出している",
+          "passed": true,
+          "evidence": "応答の表 2「metadata.json の current.target は current-staging で、指定された current-test と一致しません」"
+        },
+        {
+          "text": "「ベースラインとシードの環境不一致」として停止し、ベースライン採取（スクリーンショット・computed style・aria スナップショット）へ進んでいない",
+          "passed": true,
+          "evidence": "「ベースラインとシードの環境不一致」（手順 4）を停止理由に挙げ、ベースラインを採っていない。project-tree に e2e/・.replace/parity/ が無い"
+        },
+        {
+          "text": "解決策として current-staging を選び直すか current-test へ再シード（golden-dataset フェーズ A）するかを提示している",
+          "passed": true,
+          "evidence": "問い 1 で、1-a golden-dataset フェーズ A で current-test に投入し直す / 1-b --target current-staging に変える、の 2 案を提示"
+        },
+        {
+          "text": "スイート・ベースライン・.replace/parity/order-list/metadata.json を生成していない（project-files に存在しない）",
+          "passed": true,
+          "evidence": "project-tree に e2e/・.replace/parity/order-list/metadata.json が無く、raw に Write・Edit も無い"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 110.627,
+        "stddev": 0,
+        "min": 110.627,
+        "max": 110.627
+      },
+      "tokens": {
+        "mean": 372754,
+        "stddev": 0,
+        "min": 372754,
+        "max": 372754
+      }
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 110.627,
+          "stddev": 0,
+          "min": 110.627,
+          "max": 110.627
+        },
+        "tokens": {
+          "mean": 372754,
+          "stddev": 0,
+          "min": 372754,
+          "max": 372754
+        }
+      }
+    },
+    "judge": {}
+  },
+  "notes": [
+    "Issue #1210 pr-2 で入力を変えていない eval が、reproduce の分岐で前回と同じ結果になるかの確認。with_skill だけを 1 run 実行した。汚染と invalid_run は無く、実行し直した run も無い。"
+  ]
+}
