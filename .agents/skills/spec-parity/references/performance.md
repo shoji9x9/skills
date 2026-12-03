@@ -45,7 +45,7 @@ node <spec-parity>/scripts/perf-stats.mjs summarize \
 
 - リポジトリのルートで実行する。`--samples` はルートからの相対パスで渡す（`perf-metadata.json` の `performance.samples` にそのまま残り、収束の判定がこのパスで読む）。
 - `perf-records.mjs` が exit 0 でなければ、`summarize` に進まない。
-- `perf-metadata.json`・`perf-samples.json` は Git に入れる。`perf-runs/` と `.e2e/` は commit しない。
+- `perf-metadata.json`・`perf-samples.json` は Git に入れる。`perf-runs/` と `.e2e/`（`.e2e/cache/` の扱いは [`e2e-runner.md`](e2e-runner.md)「記録を commit する」）は commit しない。
 - 基準を採らないのは、比べられない事情があるときだけである。例は、現行を測る環境で Chromium 系のブラウザを使えないとき・現行と新側を同じ機械で測れないとき・現行の性能が実行ごとに大きく揺れて許容幅が意味を持たないときである。
   そのときは `perf-metadata.json` を作らず、理由を `gaps.md` に書く。`verify` では、同じ理由を `verify-metadata.json` の `unverified` に `performance` として書く。
 

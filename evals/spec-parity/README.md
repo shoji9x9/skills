@@ -23,7 +23,7 @@ e2e の結果（`suite-report.json`・`strength-report.json`）と操作中の�
 | --- | --- | --- |
 | `reproduce` | 設定に `style_policy` が無い（`reproduce` として読む） | 1 |
 | `no-e2e` | `free`。`package.json` に `@playwright/test` だけがあり、e2e と `@e2e-dev/web` が無い | 2 |
-| `no-dataset` | `free`。e2e はあるが、`.replace/dataset/metadata.json` が無い | 4 |
+| `no-dataset` | `free`。e2e はあるが、`.replace/dataset/metadata.json` が無い | 4・12 |
 | `verify-no-suite` | `free`。フェーズ B まであるが、`.replace/parity/order-list/` が無い | 5・7 |
 | `verify-not-green` | `suite` を終えた記録はあるが、`replace-metadata.json` の `suite.new_green` が `false` | 6 |
 | `verify-unapproved` | 記録はそろい、受け入れるデザインの指摘と人による確認に承認の記録が無い（雛形の値のまま） | 8 |
@@ -52,6 +52,8 @@ fixture には、止まる理由・案内先・収束するかの結論を書か
   `requires_skills` は eval 8・9 と同じ理由で置く。fixture の分類の欄と前のバージョンの承認の記録は、前の verify で利用者が承認した記録として置いた
 - eval 11 は、許容として承認された署名の分類の欄を環境ノイズに書き換えた記録で、環境ノイズの承認が無いことを承認待ちにするかを見る（Issue #1007）。
   変更前の `convergence-check.mjs` は環境ノイズを根拠だけで確定するので、この fixture で exit 0（収束）になる。`requires_skills` は eval 10 と同じ理由で置く
+- eval 12 は、`agent.act` と `agent.assert` の運用を聞く。成果物を作らない説明の依頼なので、前提が欠けた `no-dataset` を使っても、止まる理由ではなく運用を答えるかで採点する。
+  合否の根拠を `agent.assert` に任せないことと、CI の手順（記録の commit・`--strict-cache`・`agents` の設定・API キー・`pull_request_target`）を、e2e の一般の知識ではなくスキルの取り決めから答えるかを見る
 - `replace-strategy` の eval 43 は、`verify-overflow` と同じ構造の fixture（`evals/replace-strategy/fixtures/status-style-free`）を使う。
   status は記録を読むだけなので、承認の記録（`approvals`）と比較の `tree` は持たせていない。
   `status` が `free` の機能を `verify-metadata.json` から導くかを見る

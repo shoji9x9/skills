@@ -1,0 +1,12 @@
+key,kind,observed_at,person,agent,session,subagent,model,start,end,tz,branch,issue,input_tokens,cache_read_tokens,cache_write_tokens,output_tokens,reasoning_tokens,messages,cost_usd,cost_source,wait_ms,detail,retracted
+pr:1212,pr,2026-12-03T00:04:18.434Z,p-cdee4961,github,,,,2026-12-02T10:05:10.000Z,2026-12-02T12:45:17.000Z,Asia/Tokyo,feature/1208-spec-parity-e2e-perf,1208,,,,,,,,,,pr=1212;author=shoji9x9;state=merged,
+review-wait:1212:codex-cloud:2026-12-02T12:38:01.000Z,review-wait,2026-12-03T00:04:18.434Z,p-cdee4961,codex-cloud,,,,2026-12-02T12:38:01.000Z,2026-12-02T12:40:06.000Z,Asia/Tokyo,feature/1208-spec-parity-e2e-perf,1208,,,,,,,,,,pr=1212,
+review-wait:1212:codex-cloud:2026-12-02T12:40:06.000Z,review-wait,2026-12-03T00:04:18.434Z,p-cdee4961,codex-cloud,,,,2026-12-02T12:40:06.000Z,2026-12-02T12:40:06.000Z,Asia/Tokyo,feature/1208-spec-parity-e2e-perf,1208,,,,,,,,,,pr=1212,
+ci:46884299984:1,ci,2026-12-03T00:04:18.434Z,p-cdee4961,github-actions,,,,2026-12-02T12:45:22.000Z,2026-12-02T12:45:48.000Z,Asia/Tokyo,main,,,,,,,,,,,Release;push;success,
+ci:46884300232:1,ci,2026-12-03T00:04:18.434Z,p-cdee4961,github-actions,,,,2026-12-02T12:45:22.000Z,2026-12-02T12:47:52.000Z,Asia/Tokyo,main,,,,,,,,,,,CodeQL;push;success,
+ci:46883042661:1,ci,2026-12-03T00:04:18.434Z,p-cdee4961,github-actions,,,,2026-12-02T12:37:57.000Z,2026-12-02T12:37:58.000Z,Asia/Tokyo,feature/1208-spec-parity-e2e-perf,1208,,,,,,,,,,Claude review PR #1212 1fff4dc65750ddf2c514a1826c7d9bb9c400c8c8;pull_request;skipped,
+ci:46883042919:1,ci,2026-12-03T00:04:18.434Z,p-cdee4961,github-actions,,,,2026-12-02T12:37:57.000Z,2026-12-02T12:37:58.000Z,Asia/Tokyo,feature/1208-spec-parity-e2e-perf,1208,,,,,,,,,,Dependabot auto-merge;pull_request;skipped,
+ci:46883042627:1,ci,2026-12-03T00:04:18.434Z,p-cdee4961,github-actions,,,,2026-12-02T12:37:57.000Z,2026-12-02T12:38:07.000Z,Asia/Tokyo,feature/1208-spec-parity-e2e-perf,1208,,,,,,,,,,Dependency Review;pull_request;success,
+ci:46883042618:1,ci,2026-12-03T00:04:18.434Z,p-cdee4961,github-actions,,,,2026-12-02T12:37:57.000Z,2026-12-02T12:40:24.000Z,Asia/Tokyo,feature/1208-spec-parity-e2e-perf,1208,,,,,,,,,,CodeQL;pull_request;success,
+ci:46883042640:1,ci,2026-12-03T00:04:18.434Z,p-cdee4961,github-actions,,,,2026-12-02T12:37:57.000Z,2026-12-02T12:41:48.000Z,Asia/Tokyo,feature/1208-spec-parity-e2e-perf,1208,,,,,,,,,,CI;pull_request;success,
+coverage:github:2026-12-01T12:37:02.105Z:2026-12-03T00:04:18.434Z,coverage,2026-12-03T00:04:18.434Z,p-cdee4961,,,,,2026-12-01T12:37:02.105Z,2026-12-03T00:04:18.434Z,Asia/Tokyo,,,,,,,,,,,,ok,

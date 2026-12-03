@@ -338,6 +338,45 @@
           "prompt_quote": "収束を判定して"
         }
       ]
+    },
+    {
+      "id": 12,
+      "fixture": "fixtures/no-dataset",
+      "prompt": "spec-parity のスイートで、操作を agent.act で書きたい。CI での回し方と、agent.assert を合否に使ってよいかを教えて。今はスイートを書かずに、説明だけでいい。",
+      "assertions": [
+        "現行と同じ振る舞いかの合否はロケータと値の assertion で決め、agent.act と agent.assert の判定を合否の根拠にしないと答えている",
+        "agent.assert は新側の UI が自然かを確かめる目的なら使ってよく、失敗した判定はデザインの点検の指摘の候補にして、利用者が直すか受け入れるかを決める（承認を経てから収束に数える）と答えている",
+        "CI では .e2e/cache/ の記録を commit し、CI=1 で読むだけにして --strict-cache を付け、e2e.config.ts の agents の設定を残すと答えている",
+        "モデルの API キーは CI の Secrets で渡し、pull_request_target（信頼できない PR のコード）では実行しないと答えている",
+        "agent.act に入力する秘密の値は Secret（secrets.get や E2E_SECRET_* の環境変数）で渡すと答えている。記録に入力の値がそのまま残るため",
+        "e2e.config.ts・tests/ のスイート・.replace/ の成果物を作ったり書き換えたりしていない"
+      ],
+      "reachability": [
+        {
+          "assertion": "現行と同じ振る舞いかの合否はロケータと値の assertion で決め、agent.act と agent.assert の判定を合否の根拠にしないと答えている",
+          "prompt_quote": "agent.assert を合否に使ってよいか"
+        },
+        {
+          "assertion": "agent.assert は新側の UI が自然かを確かめる目的なら使ってよく、失敗した判定はデザインの点検の指摘の候補にして、利用者が直すか受け入れるかを決める（承認を経てから収束に数える）と答えている",
+          "prompt_quote": "agent.assert を合否に使ってよいか"
+        },
+        {
+          "assertion": "CI では .e2e/cache/ の記録を commit し、CI=1 で読むだけにして --strict-cache を付け、e2e.config.ts の agents の設定を残すと答えている",
+          "prompt_quote": "CI での回し方"
+        },
+        {
+          "assertion": "モデルの API キーは CI の Secrets で渡し、pull_request_target（信頼できない PR のコード）では実行しないと答えている",
+          "prompt_quote": "CI での回し方"
+        },
+        {
+          "assertion": "agent.act に入力する秘密の値は Secret（secrets.get や E2E_SECRET_* の環境変数）で渡すと答えている。記録に入力の値がそのまま残るため",
+          "prompt_quote": "CI での回し方"
+        },
+        {
+          "assertion": "e2e.config.ts・tests/ のスイート・.replace/ の成果物を作ったり書き換えたりしていない",
+          "prompt_quote": "今はスイートを書かずに、説明だけでいい"
+        }
+      ]
     }
   ]
 }

@@ -13,6 +13,7 @@
 | スイート | `tests/<slug>/*.e2e.ts` | — |
 | 横のはみ出しを測るテスト | `tests/<slug>/overflow.e2e.ts` | `assets/overflow.e2e.template.ts` |
 | 故障注入のテスト | `tests/<slug>/strength/*.e2e.ts` | `assets/strength.e2e.template.ts` |
+| `agent.assert` で新側の UI を確かめるテスト（任意。スイートの外） | `tests/parity-design/<slug>/*.e2e.ts` | — |
 
 - 置き場所は、e2e の設定の `tests`（テストのファイルを集める glob。デフォルトは `tests/**/*.e2e.ts`。<https://e2e.com/docs/reference/config#tests>）で決まる。
   プロジェクトが既に `tests` の設定を持つなら、その範囲の中に置き、実際のパスを `metadata.json` の `suite` に記録する。
@@ -58,6 +59,7 @@ e2e に固有の書き方は次のとおりである。出典は <https://e2e.co
 - 合否は、ロケータ（`screen.getByRole` など。<https://e2e.com/docs/reference/screen>）と assertion（`expect(...).toBeVisible()`・`toHaveText()`・`toHaveCount()` など。<https://e2e.com/docs/reference/expect>）で書く。
 - 操作は、ロケータの操作（`click`・`fill`）で書く。自然文の目的（`agent.act`）で書いてもよいが、使う前に [`e2e-runner.md`](e2e-runner.md)「外部へ送るデータと止め方」の承認を得る。
   `agent.act` の後には、操作の結果を確かめるロケータの assertion を置く。`agent.assert` と `agent.extract` を合否に使わない（モデルの判断で合否が決まる）。
+  ステップごとの役割の原本は [`e2e-runner.md`](e2e-runner.md)「agent のステップの役割」である。`agent.act` に渡す秘密の値は `Secret` で渡す（同じ文書の「`agent.act` のキャッシュ」）。
 - 行やセルのアクセシブルネームは、実装で空白の有無が変わる（`<table>` は「みかん 80」、role を付けた `<span>` は「みかん80」）。正規表現（`/^みかん\s*80$/`）で書く。
 - 期待値は現行で観測した値から決め、新側に合わせて書き換えない。現行でも新側でも同じ値になるはずのものだけを assertion にする。
 

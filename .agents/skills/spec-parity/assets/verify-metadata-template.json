@@ -31,7 +31,7 @@
     "findings": [
       {
         "id": "<dr-1 のように、このファイルの中で一意>",
-        "rule": "<指摘の元になった規則・観点>",
+        "rule": "<指摘の元になった規則・観点。agent.assert の判定から作った候補は agent.assert>",
         "page": "<ページの path>",
         "summary": "<指摘の内容（1 文）>",
         "decision": "<fix（直す。parity-replace へ差し戻す）| accept（受け入れる。利用者の承認が要る）>",
