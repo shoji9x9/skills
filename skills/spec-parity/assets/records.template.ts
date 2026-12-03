@@ -113,7 +113,9 @@ export async function apiSnapshot(
   init: { method?: string; body?: Json; headers?: Record<string, string> } = {},
 ): Promise<Snapshot> {
   const method = init.method ?? "GET";
-  const res = await fetch(`${apiOf(baseUrl)}${path}`, {
+  // baseURL のパス（/v1 など）は残し、末尾の / と path の先頭の / を 1 つにそろえる（現行と新側で末尾の / の有無が違っても同じ要求にする）
+  const url = `${String(apiOf(baseUrl)).replace(/\/+$/u, "")}/${path.replace(/^\/+/u, "")}`;
+  const res = await fetch(url, {
     method,
     redirect: "manual",
     headers: {
