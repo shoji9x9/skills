@@ -511,10 +511,10 @@ Issue の種類は 6 つある。ゴールデンデータセット／横断 API�
 | `current-environment-bootstrap` | 受領資産から現行のテスト環境（`side: current` の target）を再構築する。`current.origin: received-assets` のときだけ、`setup` が測定の前に任せる |
 | `golden-dataset` | 現行と新側に投入する、共通のテストデータの投入ツール（フェーズ A: 現行、フェーズ B: 新側）。すべての機能にまたがる |
 | `parity-component` | 共通 UI 部品の見た目の基準の採取・実装・カタログ上の照合。`style_policy: reproduce` で、画面より先に部品を作る方針のときだけ、`.replace/components.md` を受けて、機能の着手の前に動く |
-| `parity-suite` | パリティスイート（新旧どちらにも当てられる、実行できる合否判定の基準）の構築と、強度の検証。`style_policy: free` では使わない（`spec-parity suite` が代わりに動く） |
+| `parity-suite` | パリティスイート（新旧どちらにも当てられる、実行できる合否判定の基準）の構築と、強度の検証。`style_policy: free` では実行しない（`spec-parity suite` が代わりに動き、このスキルの文書を読む） |
 | `spec-parity` | `style_policy: free` の機能（画面のある機能・横断 API・バッチ）で、`parity-suite` と `parity-diff` の代わりに動く。`suite` が現行に対して e2e のスイートを作り、`verify` が新側だけを確かめて収束を判定する |
 | `parity-replace` | 新側の実装の薄い層。ページ単位の分割・新側のマッピングの充填・敵対的レビュー。実装の流れは `issue-start` に任せる |
-| `parity-diff` | 決定論的な差分ツール（画素の比較・特性照合・aria の比較）→ LLM のトリアージ。`style_policy: free` では使わない（`spec-parity verify` が代わりに動く） |
+| `parity-diff` | 決定論的な差分ツール（画素の比較・特性照合・aria の比較）→ LLM のトリアージ。`style_policy: free` では実行しない（`spec-parity verify` が代わりに動き、このスキルの文書とスクリプトを使う） |
 
 全体の依存の順は次のとおりである。手順 5・6 は、`style_policy`（`setup` の手順 6 で決める）で分かれる。
 

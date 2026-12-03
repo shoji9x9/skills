@@ -548,5 +548,5 @@ Issue 列が埋まっていることを、引き受けの根拠にしない。�
 
 9. 完了したら、起票した Issue の実施に必要な姉妹スキルがインストールされているかを確かめる。
    対象は `golden-dataset` / `parity-suite` / `parity-replace` / `parity-diff` で、共通部品 Issue を起票したら `parity-component` も含む。
-   `style_policy: free` なら、`parity-suite` と `parity-diff` の代わりに `spec-parity` を含む。
+   `style_policy: free` なら、`spec-parity` も含む。`spec-parity` が `parity-suite` と `parity-diff` の文書とスクリプトを読むので、この 2 つも外さない。
    インストールされていなければ、`gh skill install` の手順を案内する
