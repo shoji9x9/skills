@@ -40,7 +40,7 @@
       "id": "cp-unverified-off",
       "why": "現行の性能の基準が無い機能で、未検証の一覧に性能が無くても収束させる",
       "file": "skills/spec-parity/scripts/convergence-check.mjs",
-      "find": "    ...(performance.baseline ? [] : [\"performance\"]),\n",
+      "find": "    ...(performance && !performance.baseline ? [\"performance\"] : []),\n",
       "replace": "    ...[],\n",
       "occurrences": 1,
       "expect_failing": [

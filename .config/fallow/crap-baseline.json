@@ -59,6 +59,14 @@
       "crap_moderate": {
         "count": 1
       }
+    },
+    "skills/spec-parity/assets/records.template.ts": {
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 3
+      }
     }
   },
   "runtime_coverage_findings": [],

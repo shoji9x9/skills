@@ -14,7 +14,7 @@ name: parity-replace
 
 実装の流れそのもの（ブランチ作成・調査・commit・push・PR）は `issue-start` に委譲し、このスキルでは作り直さない。
 差分の検出は `parity-diff`、パリティスイートの構築は `parity-suite` が担う。
-設定の `style_policy` が `free` の画面のある機能では、スイートを `spec-parity suite` が e2e で作り、新側の確かめを `spec-parity verify` が担う（手順の置き換えは [`references/style-free.md`](references/style-free.md)）。
+設定の `style_policy` が `free` の画面のある機能と、`spec-parity suite` が e2e でスイートを作った横断 API とバッチでは、新側の確かめを `spec-parity verify` が担う（手順の置き換えは [`references/style-free.md`](references/style-free.md)）。
 
 ## 使い方
 
@@ -64,7 +64,7 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
     `free` の機能のスイートは `spec-parity suite` が e2e で作り、このスキルが `reproduce` で前提にする強度の記録（`differ.validated_by_strength_gate`）・寸法の式・`parity-diff` との往復を持たないからである。
     `references/style-free.md` を読めないときは、`reproduce` の手順で進めずに止まる。
     画面のある機能かは、`.replace/parity/<slug>/metadata.json` の `mode: feature` で決める。このファイルが無ければ、`.replace/features.md` の機能一覧に slug があることで決める。
-    横断 API（api-resource）とバッチ（batch）は、`free` でもこのファイルの手順で進める。`free` でもこの 2 つは `parity-suite` と `parity-diff` が扱うからである。
+    横断 API（api-resource）とバッチ（batch）は、`metadata.json` が `spec-parity` の成果物（`style_policy: free` かつ `suite.runner: e2e`）のときだけ `references/style-free.md` で置き換え、それ以外はこのファイルの手順で進める。
     読み取りがエラー（終了コード 1）なら、`reproduce` と見なして続けずに止まる。この確認は設定と成果物だけで済むので、ほかの前提の判定と target の起動より先に行う
   - `replace-strategy setup` の完了は、設定 `.config/skills/shoji9x9/replace-strategy.jsonc` と `.replace/features.md` があることで判定する
   - `golden-dataset` のフェーズ A の完了は、`.replace/dataset/metadata.json` があることで判定する（`version` は 1 から始まる整数）

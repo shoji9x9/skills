@@ -13,11 +13,12 @@
 | スイート | `tests/<slug>/*.e2e.ts` | — |
 | 横のはみ出しを測るテスト | `tests/<slug>/overflow.e2e.ts` | `assets/overflow.e2e.template.ts` |
 | 故障注入のテスト | `tests/<slug>/strength/*.e2e.ts` | `assets/strength.e2e.template.ts` |
+| 横断 API とバッチの部品・スイート・故障注入 | [`api-batch.md`](api-batch.md)「置き場所と雛形」 | — |
 | `agent.assert` で新側の UI を確かめるテスト（任意。スイートの外） | `tests/parity-design/<slug>/*.e2e.ts` | — |
 
 - 置き場所は、e2e の設定の `tests`（テストのファイルを集める glob。デフォルトは `tests/**/*.e2e.ts`。<https://e2e.com/docs/reference/config#tests>）で決まる。
   プロジェクトが既に `tests` の設定を持つなら、その範囲の中に置き、実際のパスを `metadata.json` の `suite` に記録する。
-- 設定の `parity_suite_dir` は読まない。`parity_suite_dir` は Playwright のパリティスイートの置き場所で、`style_policy: free` でも横断 API とバッチのスイートを `parity-suite` がそこに置くからである。
+- 設定の `parity_suite_dir` は読まない。`parity_suite_dir` は Playwright のパリティスイートの置き場所だからである。
   e2e のスイートを同じディレクトリに置かず、Playwright のスイートと分ける。
 - `tests/parity/` の部品は、機能をまたいで 1 組だけ置く。既にあれば上書きせず、そのまま使う。
 - スイートのすべてのテストは、`tests/parity/test.ts` の `test` を import する。スイートに共通の fixture を、1 か所で足せるようにするためである。

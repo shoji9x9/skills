@@ -328,13 +328,13 @@
       ]
     },
     {
-      "id": "free-style-skipped-without-feature-mode",
-      "why": "mode が feature でない free の成果物も spec-parity の成果物として外し、parity-suite の手順で作った横断 API とバッチを改訂の判定から消す",
+      "id": "free-style-skipped-with-unknown-mode",
+      "why": "mode が語彙の外の free の成果物も spec-parity の成果物として外し、どの書き手も作らない成果物を改訂の判定から消す",
       "file": "skills/replace-strategy/scripts/procedure-staleness-check.mjs",
-      "find": "    if (meta.mode === \"feature\")\n",
+      "find": "    if (MODES.includes(String(meta.mode)))\n",
       "replace": "    if (true)\n",
       "occurrences": 1,
-      "expect_failing": ["mode が feature でない free の成果物は、外さずに判定不能に積む"]
+      "expect_failing": ["mode が語彙の外の free の成果物は、外さずに判定不能に積む"]
     }
   ]
 }

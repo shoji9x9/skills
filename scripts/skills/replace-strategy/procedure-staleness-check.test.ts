@@ -110,8 +110,18 @@ test("語彙の外の style_policy と、置き場の slug と一致しない fr
   expect(moved.json.undeterminable.map((u) => u.slug)).toContain("search");
 });
 
-test("mode が feature でない free の成果物は、外さずに判定不能に積む", () => {
-  const r = run(workspace({ artifacts: { users: { ...SPEC_PARITY_META, mode: "api-resource" } } }));
+test.each(["api-resource", "batch"])(
+  "mode が %s の free の成果物も、spec-parity の成果物として skipped に出す",
+  (mode) => {
+    const r = run(workspace({ artifacts: { users: { ...SPEC_PARITY_META, mode } } }));
+    assert.exists(r.json);
+    expect(r.json.skipped.map((u) => u.slug)).toEqual(["users"]);
+    expect(r.json.undeterminable).toEqual([]);
+  },
+);
+
+test("mode が語彙の外の free の成果物は、外さずに判定不能に積む", () => {
+  const r = run(workspace({ artifacts: { users: { ...SPEC_PARITY_META, mode: "page" } } }));
   assert.exists(r.json);
   expect(r.json.skipped).toEqual([]);
   expect(
@@ -119,7 +129,7 @@ test("mode が feature でない free の成果物は、外さずに判定不能
       .filter((u) => u.slug === "users")
       .map((u) => u.reason)
       .join("\n"),
-  ).toContain("feature でない");
+  ).toContain("どれでもない");
 });
 
 test("成果物の改訂より新しい改訂だけが対象になり、affects に無い mode は対象にしない", () => {

@@ -13,6 +13,7 @@ assertion を弱めたテストも、assertion の無いテストも通る。ス
 - スタイルの故障クラス（要素のスタイル・文字を持つ要素のスタイル・操作したときの手応え・コンテナのスクロールバー）は、カタログに入れない。
   `style_policy: free` では見た目の一致を確かめないので、スイートがそれを検出しないことは弱点ではない。`strength.md` の未検証の故障種別の表に、理由と一緒に書く。
 - 注入には、e2e の `browser.route(...)` の `fulfill`（応答の書き換え。<https://e2e.com/docs/reference/web#route>）と `browser.evaluate`（DOM の書き換え。<https://e2e.com/docs/reference/web#evaluate>）を使う。
+  横断 API とバッチは、照合の前の値を書き換える（故障クラスと注入は [`api-batch.md`](api-batch.md)「強度の確認」）。
 
 ## カタログに入れる故障クラス
 
