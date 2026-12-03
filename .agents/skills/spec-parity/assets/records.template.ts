@@ -66,9 +66,17 @@ function headerPairs(h: Headers): { name: string; value: string }[] {
   return pairs;
 }
 
+// ボディはバイト列で受け取る。UTF-8 として読めないボディ（バイナリ・別の文字コード）は、text() が不正なバイトを置換文字に変えて
+// 違う出力を同じ記録にするので、大きさと SHA-256 で記録する。
 async function bodyOf(res: Response): Promise<Json> {
-  const text = await res.text();
-  if (text === "") return null;
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length === 0) return null;
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return fileDigest(bytes);
+  }
   const type = res.headers.get("content-type") ?? "";
   if (!type.includes("json")) return text;
   const parsed: Json = JSON.parse(text);
