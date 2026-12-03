@@ -32,6 +32,8 @@ JSON path を手書きの assertion・揮発する項目・未検証のどれか
   e2e の `waitForResponse` は Cookie のヘッダーを返さないので、`Set-Cookie` は `apiSnapshot` で採る（<https://e2e.com/docs/reference/web#waitforresponse>）。
 - 1 つの要求ごとに、手書きの assertion（状態コードと、仕様として確かめる欄）と `expectRecord` の両方を置く。
   `expectRecord` は、状態コード・正規化した応答ヘッダー・ボディの全体を現行の記録と照合する。手書きの assertion だけでは、確かめていない欄の差を見逃す。
+- 応答のボディは、種類（`kind`）を付けた形で記録される。種類は `empty`・`json`・`text`・`bytes` で、JSON の値は `value` に入る（部品の `bodyOf`）。
+  手書きの assertion と `ignore` の path は、この形に合わせて書く（例: `body.value.items.*.updated_at`）。
 - 揮発する項目（採番した id・生成した日時）は、`expectRecord` の `ignore` に理由と一緒に書く。理由が空なら部品が止まる。
   ignore は値だけを伏せ、項目の有無の違いは残す。並び順の差を消す指定は無い。並び順が意図的な差なら、`parity-suite` の `references/api-batch.md` のとおり扱う。
 - バッチは、起動（API・コマンド・スケジュールの起動の口）と出力の読み出しを、`replace-strategy` の `references/file-io.md` と `references/measurement.md` の実測に従って書く。

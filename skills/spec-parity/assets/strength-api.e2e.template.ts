@@ -59,7 +59,7 @@ async function withFault(
 const list = (app: Fx["app"]): Check => ({
   name: "items-page-1",
   take: () => apiSnapshot(app.baseUrl, "/api/items?page=1"),
-  ignore: [{ path: "body.items.*.updated_at", reason: "更新した日時で、実行ごとに変わる" }],
+  ignore: [{ path: "body.value.items.*.updated_at", reason: "更新した日時で、実行ごとに変わる" }],
 });
 
 const page = (app: Fx["app"], browser: Fx["browser"]): Check => ({
@@ -90,8 +90,9 @@ if (process.env.PARITY_STRENGTH === "1") {
   // 応答の欄
   test("故障: 応答の欄の名前を変える", async ({ app }: Fx) => {
     await withFault(app.baseUrl, list(app), (v) => {
-      const { page: value, ...rest } = fieldsOf(v.body, "body");
-      return { ...v, body: { ...rest, pageNumber: value } };
+      const body = fieldsOf(v.body, "body");
+      const { page, ...rest } = fieldsOf(body.value, "body.value");
+      return { ...v, body: { ...body, value: { ...rest, pageNumber: page } } };
     });
   });
 

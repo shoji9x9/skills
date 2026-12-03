@@ -66,20 +66,30 @@ function headerPairs(h: Headers): { name: string; value: string }[] {
   return pairs;
 }
 
-// ボディはバイト列で受け取る。UTF-8 として読めないボディ（バイナリ・別の文字コード）は、text() が不正なバイトを置換文字に変えて
-// 違う出力を同じ記録にするので、大きさと SHA-256 で記録する。
+// ボディは、種類（kind）を付けた形で記録する。
+// 種類を付けないと、空のボディと JSON の null が同じ記録になる。JSON の文字列と、同じ内容のテキストのボディも同じになる。
+// 種類は次の 4 つである。
+//   empty … ボディが無い。
+//   json  … 1 つの JSON 文書（isJsonDocument）を解析した値を value に持つ。
+//   text  … UTF-8 として読める JSON 以外のボディを value に持つ。
+//   bytes … UTF-8 として読めないボディ（バイナリ・別の文字コード）の size と sha256 を持つ。
+//           text() は不正なバイトを置換文字に変え、違う出力を同じ記録にするので、バイト列から求める。
 async function bodyOf(res: Response): Promise<Json> {
   const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes.length === 0) return null;
+  if (bytes.length === 0) return { kind: "empty" };
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
-    return fileDigest(bytes);
+    return { kind: "bytes", size: bytes.length, sha256: sha256(bytes) };
   }
-  if (!isJsonDocument(res.headers.get("content-type"))) return text;
+  if (!isJsonDocument(res.headers.get("content-type"))) return { kind: "text", value: text };
   const parsed: Json = JSON.parse(text);
-  return parsed;
+  return { kind: "json", value: parsed };
+}
+
+function sha256(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
 // 1 つの JSON 文書を返すメディアタイプ（application/json と、+json で終わるもの）だけを解析する。
@@ -139,7 +149,7 @@ export async function pageSnapshot(
 
 /** バッチが書いたファイルを、バイト列の大きさと SHA-256 で記録する（復号すると文字コードと BOM の差が消える）。 */
 export function fileDigest(bytes: Uint8Array): Json {
-  return { size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+  return { size: bytes.length, sha256: sha256(bytes) };
 }
 
 let injection: ((name: string, value: Snapshot) => Snapshot) | null = null;

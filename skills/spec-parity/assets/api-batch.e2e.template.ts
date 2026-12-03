@@ -26,10 +26,11 @@ type Fx = {
 test("API: 一覧の 1 ページ目", async ({ app }: Fx) => {
   const res = await apiSnapshot(app.baseUrl, "/api/items?page=1");
   expect(res.status).toBe(200);
-  expect(res.body).toMatchObject({ page: 1 });
+  // ボディは種類付きの形（kind と value）で記録される（tests/parity/records.ts の bodyOf）
+  expect(res.body).toMatchObject({ kind: "json", value: { page: 1 } });
   expectRecord(app.baseUrl, "items-page-1", {
     value: res,
-    ignore: [{ path: "body.items.*.updated_at", reason: "更新した日時で、実行ごとに変わる" }],
+    ignore: [{ path: "body.value.items.*.updated_at", reason: "更新した日時で、実行ごとに変わる" }],
   });
 });
 
@@ -54,6 +55,6 @@ test("バッチ: 使われていない項目を消す", async ({ app }: Fx) => {
   const report = readFileSync("<バッチが書いたファイルのパス>");
   expectRecord(app.baseUrl, "batch-cleanup", {
     value: { db: after.body, report: fileDigest(report) },
-    ignore: [{ path: "db.items.*.updated_at", reason: "更新した日時で、実行ごとに変わる" }],
+    ignore: [{ path: "db.value.items.*.updated_at", reason: "更新した日時で、実行ごとに変わる" }],
   });
 });
