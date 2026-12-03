@@ -77,6 +77,18 @@
       "reason": "利用者のリポジトリにコピーして e2e で実行する雛形で、このリポジトリでは e2e を実行に使わず読み込まない（実ブラウザを起動する）"
     },
     {
+      "path": "skills/spec-parity/assets/records.template.ts",
+      "reason": "利用者のリポジトリにコピーして e2e のテストが読み込む記録と照合の部品で、このリポジトリでは e2e を実行に使わず読み込まない（現行と新側の API へ要求を送る）"
+    },
+    {
+      "path": "skills/spec-parity/assets/api-batch.e2e.template.ts",
+      "reason": "利用者のリポジトリにコピーして e2e で実行する雛形で、このリポジトリでは e2e を実行に使わず読み込まない（現行と新側の API へ要求を送る）"
+    },
+    {
+      "path": "skills/spec-parity/assets/strength-api.e2e.template.ts",
+      "reason": "利用者のリポジトリにコピーして e2e で実行する雛形で、このリポジトリでは e2e を実行に使わず読み込まない（現行の API へ要求を送る）"
+    },
+    {
       "path": "skills/spec-parity/assets/test.template.ts",
       "reason": "利用者のリポジトリにコピーして e2e のテストの基として読み込む雛形で、このリポジトリでは e2e を実行に使わず読み込まない"
     },
