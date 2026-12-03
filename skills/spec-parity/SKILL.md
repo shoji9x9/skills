@@ -7,7 +7,7 @@ license: MIT
 
 # Spec Parity
 
-`replace-strategy` の姉妹スキル。UI の仕様は現行と同じにするが、スタイルは同じでなくてよい（人が見て違和感の無いスタイルは要る）リプレイスで、画面のある機能を確かめる。
+`replace-strategy` の姉妹スキル。UI の仕様は現行と同じにするが、スタイルは同じでなくてよい（人が見て違和感の無いスタイルは要る）リプレイスで、機能を確かめる。画面のある機能に加えて、横断 API リソースとバッチも e2e で確かめる。
 
 - 合否はロケータと assertion で決定論的に書く。LLM に「差分があるか」を聞かない。操作は、自然文の目的（`agent.act`）で書いてもよい。
 - 現行と新側の画面は比べない。スクリーンショットと計算後スタイルは、比較のために採らない。確かめるための画面の記録は、人による確認のために採ってよい。
@@ -27,8 +27,8 @@ spec-parity verify [--feature <slug>] [--target <name>] [--autonomous]
 | `verify` | 新側（`targets` の `side: new`） | 新側だけを確かめる。スイート・横のはみ出し・操作中のエラー・デザインの点検・人による確認を記録し、収束を判定する |
 
 - `slug` は `.replace/features.md` が採番したものを使い、自分では採番しない。省いたときは、features.md の機能一覧の未着手の機能から対話で選ぶ。
-- 対象は、features.md の機能一覧の行（画面のある機能。成果物の `mode: feature`）だけである。
-  横断 API リソースとバッチの slug なら、成果物を作らずに止まり、`parity-suite` と `parity-diff` を案内する。`style_policy` は画面の見た目にだけ関わるからである。
+- 対象は、features.md の機能一覧の行（画面のある機能。成果物の `mode: feature`）と、横断 API リソースとバッチの行（`mode: api-resource`・`mode: batch`）である。
+  横断 API とバッチは、応答と出力を現行の記録と照合し、画面にだけ当てる確かめ（横のはみ出し・性能・デザインの点検・人による確認）を行わない（[`references/api-batch.md`](references/api-batch.md)）。
 - `--target` を省いたときのデフォルト・候補の提示・存在しない名前や側の違いでの停止は、`replace-strategy` の `references/project-config.md`「実行対象環境」の「選択規則」に従う（ここへ転記しない）。
 - `--autonomous` は、その実行だけを自律で進める宣言である（下記「自律実行」）。省いたときは、判断のたびに確認する。
 - 自然文でも発動する。「スタイルは自由でいいのでスイートを作って」「新側を確かめて収束を判定して」など。
@@ -98,7 +98,7 @@ spec-parity verify [--feature <slug>] [--target <name>] [--autonomous]
 - `converged` を手で `true` にしない。`convergence-check.mjs --write` だけが書く（[`references/convergence.md`](references/convergence.md)）。
 - 見た目の一致を、確かめたことにしない。
 - 性能（初期表示の読み込みの速さとレイアウトの揺れ）を、単発の値やモデルの判断で決めない。現行と新側を同じ機械・同じブラウザで繰り返し測り、`perf-stats.mjs compare` で許容幅を超えた悪化だけを要対応にする（[`references/performance.md`](references/performance.md)）。
-  現行の基準を採らなかったときは、確かめたことにせず、`verify-metadata.json` の `unverified` に `performance` として書く。
+  画面のある機能で現行の基準を採らなかったときは、確かめたことにせず、`verify-metadata.json` の `unverified` に `performance` として書く。
 - 未検証の箇所を「確認済み」にしない。確かめていない箇所は、`gaps.md` と `verify-metadata.json` の `unverified` に理由と一緒に残す。
 - 1 つの機能の中で、Playwright のパリティスイートと e2e のスイートを混在させない。
 - シークレットの値を、コード・コメント・ログ・成果物・スクリーンショットに残さない（原本は `replace-strategy` の `references/project-config.md`「シークレットの扱い」）。
@@ -125,7 +125,7 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
 | `references.dependency_policy` | e2e を入れるときの方針 |
 | `secrets.wrapper` | シークレットが要るコマンドの前に付けるラッパー |
 
-`parity_suite_dir` は読まない。これは Playwright のパリティスイートの置き場所で、`free` でも横断 API とバッチのスイートを `parity-suite` がそこに置く。e2e のスイートの置き場所は、e2e の設定の `tests` で決まる（[`references/suite-authoring.md`](references/suite-authoring.md)「置き場所」）。
+`parity_suite_dir` は読まない。これは Playwright のパリティスイートの置き場所で、e2e のスイートと分ける。e2e のスイートの置き場所は、e2e の設定の `tests` で決まる（[`references/suite-authoring.md`](references/suite-authoring.md)「置き場所」）。
 
 設定と `.replace/features.md` が無ければ、`replace-strategy setup` を促して止まる。古いスキーマや古いレイアウトを見つけたら、`replace-strategy` の `references/project-config.md`「移行」に従って移行を案内し、止まる。
 
@@ -157,6 +157,7 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
    対象の slug に既存の `metadata.json` があれば、記録した現行のバージョンと今の現行を照合し、違えばスイートを書き足す前に持ち越すか再取得する（[`references/suite-authoring.md`](references/suite-authoring.md)「現行が進んだとき」）。
 2. 部品と設定を置く。`tests/parity/` の部品と `e2e.config.ts` を雛形から置く（既にあれば上書きしない）。置き場所は [`references/suite-authoring.md`](references/suite-authoring.md)「置き場所」にある。
 3. スイートを書く。操作・状態・role ごとの assertion・API を、[`references/suite-authoring.md`](references/suite-authoring.md) に従って `tests/<slug>/` に書く。
+   横断 API とバッチは、[`references/api-batch.md`](references/api-batch.md) に従って書き、現行の記録を採る。
    スイートと部品は、`references.coding_conventions` の規約に従って書く。ログインが要る画面は、同じ reference の「認証」に従う。
    API の特性化では、確定した口の features.md への書き戻しを `replace-strategy evidence` に任せ、確定できなかった口を `metadata.json` の `unmeasured` に宣言する（同じ reference「API の要求単位の根拠と未測定」）。このスキルは features.md を自分では書かない。
 4. スイートを現行で通す。スイートのパス（`metadata.json` の `suite.dir`）を付けて、`npx e2e run tests/<slug>/ --target=current` の形で実行する。
@@ -164,7 +165,7 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
    パスを付けないと、ほかの機能のテストも結果に入り、収束の判定（`convergence-check.mjs`）が判定できないとして止まる。手順 5 の記録と、`parity-replace` の新側の green の確認も、同じパスで絞る。
 5. 操作中のエラーの基準を採る。スイートを 2 回以上実行し、実行ごとに結果の JSON を `applog-records.mjs` で記録にして、`runtime-errors.mjs summarize --write` で `metadata.json` の `runtime_errors` に書く（[`references/runtime-errors.md`](references/runtime-errors.md)）。
 6. 強度を確かめる。故障注入のテストと強度の計画を書き、`strength-check.mjs --write` で `metadata.json` の `strength` に書く。exit 0 になるまで、assertion を強めるか注入を直す（[`references/strength.md`](references/strength.md)）。
-7. 現行が保証している幅を記録する。候補の幅を現行で測り、`overflow-check.mjs --side current` が exit 0 になる幅を `capture_conditions.viewports` に残す（[`references/overflow.md`](references/overflow.md)）。
+7. 現行が保証している幅を記録する（横断 API とバッチでは行わない。この手順の性能の採取も同じ）。候補の幅を現行で測り、`overflow-check.mjs --side current` が exit 0 になる幅を `capture_conditions.viewports` に残す（[`references/overflow.md`](references/overflow.md)）。
    続けて、同じページと幅で現行の性能を `--repeat-each` で繰り返し測り、`perf-records.mjs` で採取にまとめて、`perf-stats.mjs summarize --write` で `perf-metadata.json` に基準を書く（[`references/performance.md`](references/performance.md)）。
    幅を変えたら、性能も採り直す。
 8. 仕上げる。`verification_commands.full` をスイートと部品に通す（無ければ `gaps.md` に記録して進む）。
@@ -186,7 +187,7 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
    除くのは `.replace/` だけである。e2e の結果の出力先（`.e2e/`）と人による確認で撮った画面が新側のディレクトリの中にあるなら、`.replace/` の下に置くか新側の `.gitignore` に入れる。
    どちらでもないと、書くたびに `new.dirty` が `true` になり、verify は止まる（同じ節）。
 2. スイートを新側で実行する。suite の手順 4 と同じスイートのパスを付けて `--target=new` で実行し、結果の JSON を `new/<target>/suite-report.json` に保存し、実行した新側の `new.tree` を `suite.tree` に書く。
-3. 横のはみ出しと性能を測る。記録した幅で新側を測り、`overflow-check.mjs --write` で `overflow` に書く（[`references/overflow.md`](references/overflow.md)）。
+3. 横のはみ出しと性能を測る（横断 API とバッチでは、この手順と手順 5・6 を行わない。[`references/api-batch.md`](references/api-batch.md)「verify」）。記録した幅で新側を測り、`overflow-check.mjs --write` で `overflow` に書く（[`references/overflow.md`](references/overflow.md)）。
    現行の基準（`perf-metadata.json`）があれば、同じページと幅で新側の性能を測り、`perf-records.mjs --tree <new.tree>` で採取にまとめて、`perf-stats.mjs compare --write` で `performance` に書く。
    基準が無ければ、`gaps.md` と同じ理由を `unverified` に `performance` として書く（[`references/performance.md`](references/performance.md)）。
 4. 操作中のエラーを比べる。新側でスイートを 2 回以上実行し、実行ごとに結果の JSON を `applog-records.mjs` で記録にして、`runtime-errors.mjs compare --write <verify-metadata.json> --tree <new.tree>` で比べる。`--tree` には、記録を採った新側の `new.tree` を渡す。
@@ -210,7 +211,7 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
 
 | 成果物 | 場所 | 原本のテンプレート |
 |---|---|---|
-| メタデータ（suite） | `.replace/parity/<slug>/metadata.json`（`style_policy: free`・`mode: feature`・`suite.runner: e2e`・`suite.dir`・`suite.current_green`・`strength`・`capture_conditions`・`runtime_errors`・`unmeasured`） | [`assets/metadata-template.json`](assets/metadata-template.json) |
+| メタデータ（suite） | `.replace/parity/<slug>/metadata.json`（`style_policy: free`・`mode`（`feature`・`api-resource`・`batch`）・`suite.runner: e2e`・`suite.dir`・`suite.current_green`・`strength`・`capture_conditions`・`runtime_errors`・`unmeasured`） | [`assets/metadata-template.json`](assets/metadata-template.json) |
 | 現行のスイートの結果 | `.replace/parity/<slug>/suite-report.json` | — |
 | 強度の計画・結果・レポート | `.replace/parity/<slug>/strength-plan.json`・`strength-report.json`・`strength.md` | [`assets/strength-plan-template.json`](assets/strength-plan-template.json)・[`assets/strength-template.md`](assets/strength-template.md) |
 | 未検証の領域 | `.replace/parity/<slug>/gaps.md` | [`assets/gaps-template.md`](assets/gaps-template.md) |
@@ -221,6 +222,7 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
 | 新側のスイートの結果と確認のレポート | `.replace/parity/<slug>/new/<target>/suite-report.json`・`verify.md` | [`assets/verify-template.md`](assets/verify-template.md) |
 | 保留の記録（suite の自律実行） | `.replace/parity/<slug>/pending-decisions.json` | 形の原本は `replace-strategy` の `references/autonomy.md` |
 | スイートと部品 | `e2e.config.ts`・`tests/parity/`・`tests/<slug>/` | [`assets/e2e.config.template.ts`](assets/e2e.config.template.ts)・[`assets/sides.template.ts`](assets/sides.template.ts)・[`assets/test.template.ts`](assets/test.template.ts)・[`assets/strength.e2e.template.ts`](assets/strength.e2e.template.ts) |
+| 横断 API とバッチの部品・スイート・現行の記録 | `tests/parity/records.ts`・`tests/<slug>/`・`.replace/parity/<slug>/records/` | [`assets/records.template.ts`](assets/records.template.ts)・[`assets/api-batch.e2e.template.ts`](assets/api-batch.e2e.template.ts)・[`assets/strength-api.e2e.template.ts`](assets/strength-api.e2e.template.ts) |
 
 - テキストの成果物（JSON・Markdown・操作中のエラーの記録）は Git に入れる。人による確認のために撮った画面は `artifacts` の設定に従い、デフォルトでは commit しない。
   `.e2e/`（`.e2e/cache/` の扱いは [`references/e2e-runner.md`](references/e2e-runner.md)「記録を commit する」）と性能の 1 回ごとの記録（`perf-runs/`）は commit しない。
@@ -239,7 +241,8 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
   `style_policy: free` では、`spec-parity suite` → `parity-replace` → `spec-parity verify` の順で、`verify` は `parity-replace` と行き来する。
 - `parity-replace` に渡すもの: スイート（`metadata.json` の `suite`）と、差し戻しの入力の `verify.md`。新側の green（`replace-metadata.json` の `suite.new_green`）と反復の回数（`loop.*`）は、`parity-replace` が記録する。
   スイートの起動のコマンドなど、`parity-replace` の側の分岐は `parity-replace` が定める（`parity-replace` の `references/style-free.md`）。`replace-metadata.json` が無い間は、`verify` は止まって案内する。
-- `parity-suite`（`suite` の代わり）と `parity-diff`（`verify` の代わり）は、`style_policy: free` の画面のある機能では止まり、このスキルを案内する。横断 API とバッチは、`parity-suite` と `parity-diff` が扱う。
+- `parity-suite`（`suite` の代わり）と `parity-diff`（`verify` の代わり）は、`style_policy: free` の画面のある機能では止まり、このスキルを案内する。
+  横断 API とバッチは、このスキルで確かめる。1 つの slug で、`parity-suite` の Playwright のスイートと e2e のスイートを混ぜない。
   `parity-component` は、`free` ではモードに関わらず止まる。部品は、機能ごとに `parity-replace` が作る。
 - `golden-dataset`: スイートが前提にするデータを投入する。データの扱いは `parity-suite` の `references/data-discipline.md` に従う。
 - `issue-create` に任せるもの: target の `on_diff` のドキュメントが「起票して止まる」運用を指示するとき、差し戻す代わりに要約を渡して起票する（`gh` で直接起票しない）。

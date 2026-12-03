@@ -11,3 +11,7 @@ declare module "*/lib/interactions";
 // e2e と @e2e-dev/web の型は devDependencies から読む。部品は型を固定しない（import したものは any になる）。
 declare module "*/parity/sides.ts";
 declare module "*/parity/test.ts";
+// spec-parity の横断 API とバッチの雛形が import する部品（tests/parity/records.ts と、その隣の sides.ts・vendor のコピー）。
+declare module "*/parity/records.ts";
+declare module "*/sides.ts";
+declare module "*/vendor/header-normalize.mjs";

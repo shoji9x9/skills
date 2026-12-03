@@ -16,7 +16,8 @@
         "スイート 新側の結果が failed なら send-back",
         "スイート 新側の結果が timed-out なら send-back",
         "スイート 新側の結果が flaky なら send-back",
-        "スイート 新側の結果が skipped なら send-back"
+        "スイート 新側の結果が skipped なら send-back",
+        "画面を持たない機能（api-resource・batch） api-resource でも、新側でスイートのテストが失敗すれば差し戻す（応答の照合はスイートの中で行う）"
       ]
     },
     {
@@ -152,7 +153,8 @@
       "expect_failing": [
         "未検証の一覧と判断待ち 未検証の一覧に performance が無ければ exit 1",
         "操作中のエラー 現側で記録しなかった機能で、未検証の一覧に runtime_errors が無ければ exit 1",
-        "同梱の雛形をそのまま使った記録 new.tree と new.dirty だけを埋め、ほかを雛形の値のまま残すと、承認とやり直しを理由に exit 1"
+        "同梱の雛形をそのまま使った記録 new.tree と new.dirty だけを埋め、ほかを雛形の値のまま残すと、承認とやり直しを理由に exit 1",
+        "画面を持たない機能（api-resource・batch） api-resource でも、操作中のエラーの記録が無ければ未検証の一覧に求める"
       ]
     },
     {
@@ -800,6 +802,41 @@
         "操作中のエラー 現側の metadata.json の runtime_errors が declared: false の理由が雛形の値のまま なら、判定できず exit 2",
         "操作中のエラー 現側の metadata.json の runtime_errors が declared: false に理由が無い なら、判定できず exit 2",
         "前提の欠落（exit 2） metadata.json の declared: false に理由が無い"
+      ]
+    },
+    {
+      "id": "cv-mode-vocab-off",
+      "why": "語彙の外の mode を spec-parity の成果物として読む",
+      "file": "skills/spec-parity/scripts/convergence-check.mjs",
+      "find": "  if (!MODES.includes(String(m.mode)))\n",
+      "replace": "  if (false)\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "前提の欠落（exit 2） metadata.json の mode が語彙の外",
+        "前提の欠落（exit 2） metadata.json の mode が無い"
+      ]
+    },
+    {
+      "id": "cv-screen-always",
+      "why": "画面を持たない機能にも、横のはみ出し・デザインの点検・人による確認・性能を求める",
+      "file": "skills/spec-parity/scripts/convergence-check.mjs",
+      "find": "  const screen = metadata.mode === \"feature\";\n",
+      "replace": "  const screen = true;\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "画面を持たない機能（api-resource・batch） api-resource は、横のはみ出し・デザインの点検・人による確認・性能が無くても収束し、applicable: false を出す",
+        "画面を持たない機能（api-resource・batch） batch は、横のはみ出し・デザインの点検・人による確認・性能が無くても収束し、applicable: false を出す"
+      ]
+    },
+    {
+      "id": "cv-no-screen-style-policy-off",
+      "why": "画面を持たない機能で、style_policy が free でない成果物（parity-suite の形）を読む",
+      "file": "skills/spec-parity/scripts/convergence-check.mjs",
+      "find": "  if (m.style_policy !== \"free\")\n    throw new UsageError(\n      `metadata.json の style_policy が free でない（${String(m.style_policy)}。spec-parity の成果物ではない）`,\n    );\n  if (m.mode === \"feature\") readDeclaration(m);\n",
+      "replace": "  if (m.mode === \"feature\") readDeclaration(m);\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "前提の欠落（exit 2） metadata.json の api-resource で style_policy が reproduce"
       ]
     }
   ]

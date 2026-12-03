@@ -2,7 +2,7 @@
   "_note": "spec-parity suite が .replace/parity/<slug>/metadata.json として書く。形式の原本は spec-parity である。すべての値はプレースホルダの例で、実測した値に置き換える（JSON はコメントを書けないので、説明を値の文字列で示す）。style_policy が free のリプレイスの成果物で、parity-suite の metadata.json とは形が違う（視覚のベースライン・差分ツール・ノイズの基準値を持たない）。自律実行の保留はこのファイルに書かず、同じディレクトリの pending-decisions.json に書く（下流がこのファイルを完了の証拠に使うため）。",
   "slug": "<features.md が採番した slug（自分で採番しない）>",
   "style_policy": "free",
-  "mode": "feature",
+  "mode": "<feature（画面のある機能）| api-resource（横断 API）| batch（バッチ）>",
   "target": {
     "name": "<選んだ current の target の名前（replace-strategy の targets の side: current）>",
     "ui_url": "<解決した UI の baseURL。url_command の target では \"runtime\">",
@@ -39,7 +39,8 @@
     "runtime_errors": {
       "capture": "appLog"
     },
-    "overflow": "<横のはみ出しを測るテストのパス（例: tests/<slug>/overflow.e2e.ts）>",
+    "overflow": "<横のはみ出しを測るテストのパス（例: tests/<slug>/overflow.e2e.ts）。api-resource と batch では null>",
+    "records": "<api-resource と batch だけ。現行の記録のディレクトリ（.replace/parity/<slug>/records）。feature では null>",
     "strength": "<故障注入のテストのディレクトリ（例: tests/<slug>/strength/）>",
     "auth_roles": ["<特性化に使った auth.roles のロール名（認証が要らなければ空の配列）>"]
   },
@@ -47,6 +48,7 @@
     "_note": "strength-check.mjs --write が書く。validated が true になるのは、対照が通り、計画のすべての故障が assertion で赤くなったときだけ。手で書かない",
     "validated": false
   },
+  "_capture_conditions": "feature だけが持つ。api-resource と batch では、横のはみ出しと性能を測らないので、キーごと書かない",
   "capture_conditions": {
     "pages": ["<横のはみ出しを測るページの path（/ で始める。例: /orders）>"],
     "viewports": [

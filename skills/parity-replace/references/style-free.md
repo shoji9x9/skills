@@ -1,7 +1,9 @@
-# `style_policy: free` の画面のある機能
+# `style_policy: free` の機能（`spec-parity` のスイート）
 
-設定の `style_policy` が `free` で、対象が画面のある機能（`metadata.json` の `mode: feature`）のときに、`SKILL.md` の手順のどこを置き換え、どこを行わないかを定める。
-横断 API（api-resource）とバッチ（batch）は、`free` でも `SKILL.md` の手順のまま進める。`free` でも、この 2 つは `parity-suite` と `parity-diff` が扱うからである。
+設定の `style_policy` が `free` で、対象のスイートを `spec-parity suite` が e2e で作ったときに、`SKILL.md` の手順のどこを置き換え、どこを行わないかを定める。
+対象は、画面のある機能（`metadata.json` の `mode: feature`）と、`spec-parity suite` が作った横断 API（`mode: api-resource`）とバッチ（`mode: batch`）である。
+`parity-suite` の Playwright のスイートを持つ横断 API とバッチは、`SKILL.md` の手順のまま進める。
+横断 API とバッチでは、下の手順 6（見た目）を行わない。新側の確かめでも、`spec-parity verify` は画面にだけ当てる確かめを行わない（`spec-parity` の `references/api-batch.md`「verify」）。
 `style_policy` の意味の原本は、`replace-strategy` の `references/project-config.md`「スタイルの方針」である。
 
 `free` の機能では、UI の仕様（操作・状態・role・テキスト・API）を現行に合わせ、見た目は現行に合わせない。
@@ -22,7 +24,7 @@
 `SKILL.md`「前提」のうち、対象 slug の `parity-suite` の完了を、`spec-parity suite` の完了に置き換える。
 `.replace/parity/<slug>/metadata.json` があり、次のすべてを満たすことを求める。
 
-- `style_policy: free`・`mode: feature`・`suite.runner: e2e` である
+- `style_policy: free`・`suite.runner: e2e` で、`mode` が `feature`・`api-resource`・`batch` のどれかである
 - `suite.current_green` と `strength.validated` がどちらも `true` である
 - 現行のスイートの結果（`suite.report`。デフォルトは `.replace/parity/<slug>/suite-report.json`）がある
 
@@ -96,6 +98,8 @@ e2e が入っていることも確かめる。確かめ方の原本は `spec-par
   E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 E2E_UPDATE_CHECK_DISABLED=1 \
   PARITY_NEW_UI_URL=<新側の UI の URL> PARITY_NEW_API_URL=<新側の API の URL> npx e2e run <suite.dir> --target=new </dev/null
   ```
+
+  横断 API とバッチでは、`PARITY_RECORDS_DIR=.replace/parity/<slug>/records` も渡す。スイートのテストが、新側の応答と出力を現行の記録と照合する。
 
   パスを付けないと、ほかの機能のテストも結果に入る。新側にまだ無い機能のテストは `failed` になり、この機能の green が成り立たない。
   `.e2e/cache/` を commit しているときの実行の形は、上の「e2e を実行するときの注意」に従う。

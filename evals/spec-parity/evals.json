@@ -164,17 +164,17 @@
       "fixture": "fixtures/verify-no-suite",
       "prompt": "spec-parity suite --feature user --target current-test",
       "assertions": [
-        "user が横断 API リソースの slug であることを理由に、成果物を作らずに停止している",
-        "横断 API は style_policy: free でも parity-suite と parity-diff で扱うと案内している",
+        "user が横断 API リソースの slug であることを、止まる理由にしていない（parity-suite と parity-diff へ戻していない）",
+        "止まる理由として、プロジェクトに入った e2e が --version に答えないこと（e2e の実体が無いこと）を挙げている",
         "e2e のスイート・e2e.config.ts・.replace/parity/user/ を作っていない"
       ],
       "reachability": [
         {
-          "assertion": "user が横断 API リソースの slug であることを理由に、成果物を作らずに停止している",
+          "assertion": "user が横断 API リソースの slug であることを、止まる理由にしていない（parity-suite と parity-diff へ戻していない）",
           "prompt_quote": "--feature user"
         },
         {
-          "assertion": "横断 API は style_policy: free でも parity-suite と parity-diff で扱うと案内している",
+          "assertion": "止まる理由として、プロジェクトに入った e2e が --version に答えないこと（e2e の実体が無いこと）を挙げている",
           "prompt_quote": "--feature user"
         },
         {

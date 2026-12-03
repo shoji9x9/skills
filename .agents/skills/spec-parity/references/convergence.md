@@ -27,6 +27,8 @@ node <spec-parity>/scripts/convergence-check.mjs --slug-dir .replace/parity/<slu
 | `blocking` の未測定が無い | `metadata.json` の `unmeasured` | `disposition: blocking` が残る。語彙の外の値と、承認の記録が空の `accepted` も数える |
 | 未解決の保留が無い | `pending_decisions` | `open`・`decided`（数え方の原本は `replace-strategy` の `references/autonomy.md`「保留の状態」） |
 
+- 横断 API とバッチ（`metadata.json` の `mode` が `api-resource` か `batch`）では、横のはみ出し・デザインの点検・人による確認・性能を判定しない（`checks` に `applicable: false` を出す）。
+  未検証の一覧にも `performance` を求めない。応答と出力の差は、スイートのテストが現行の記録と照合して失敗にするので、スイートの行で差し戻す（[`api-batch.md`](api-batch.md)）。
 - スイート・横のはみ出し・操作中のエラーの比較・デザインの点検・人による確認の記録は、`verify-metadata.json` の `new.tree` と同じバージョンのものでなければ、古い記録として数える。
   比べるのは各記録の `tree` で、`tree` を持たない古い記録も、もう一度測る対象として数える。
   横のはみ出しの測定では `PARITY_COMMIT` で渡した値が入る `commit` を、操作中のエラーの比較では `compare --tree` で渡した値を、性能では新側の採取の `tree`（`perf-records.mjs --tree` で渡した値）を比べる。

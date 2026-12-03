@@ -1061,10 +1061,91 @@ describe("未測定の宣言（metadata.json の unmeasured）", () => {
   });
 });
 
+/** 画面を持たない機能の記録。横のはみ出しの宣言・測定、デザインの点検、人による確認、性能の未検証を持たない。 */
+function noScreenFs(mode: "api-resource" | "batch") {
+  const fs = convergedFs();
+  fs.put(`${SLUG_DIR}/metadata.json`, suiteMetadata({ mode, capture_conditions: undefined }));
+  fs.remove(`${NEW_DIR}/overflow.json`);
+  fs.put(
+    VERIFY,
+    verifyMetadata({
+      design_review: undefined,
+      human_review: undefined,
+      unverified: [],
+      approvals: [],
+    }),
+  );
+  return fs;
+}
+
+describe("画面を持たない機能（api-resource・batch）", () => {
+  test.each(["api-resource", "batch"] as const)(
+    "%s は、横のはみ出し・デザインの点検・人による確認・性能が無くても収束し、applicable: false を出す",
+    (mode) => {
+      const r = run(noScreenFs(mode));
+      expect(r.code).toBe(0);
+      for (const key of ["overflow", "design_review", "human_review", "performance"])
+        expect(r.result?.checks[key]).toEqual({ judged: false, applicable: false });
+    },
+  );
+
+  test("api-resource でも、新側でスイートのテストが失敗すれば差し戻す（応答の照合はスイートの中で行う）", () => {
+    const fs = noScreenFs("api-resource");
+    fs.put(
+      `${NEW_DIR}/suite-report.json`,
+      report("new", [
+        { file: "tests/orders/list.e2e.ts", title: "一覧を開く", status: "failed" },
+        { file: "tests/orders/list.e2e.ts", title: "編集する", status: "passed" },
+      ]),
+    );
+    const r = run(fs);
+    expect(r.code).toBe(1);
+    expect(kinds(r)).toContainEqual(["send-back", "suite"]);
+  });
+
+  test("api-resource でも、操作中のエラーの記録が無ければ未検証の一覧に求める", () => {
+    const fs = noScreenFs("api-resource");
+    fs.put(
+      `${SLUG_DIR}/metadata.json`,
+      suiteMetadata({
+        mode: "api-resource",
+        capture_conditions: undefined,
+        runtime_errors: { declared: false, reason: "記録しない" },
+      }),
+    );
+    fs.put(
+      VERIFY,
+      verifyMetadata({
+        runtime_errors: undefined,
+        design_review: undefined,
+        human_review: undefined,
+        unverified: [],
+        approvals: [],
+      }),
+    );
+    const r = run(fs);
+    expect(r.code).toBe(1);
+    expect(kinds(r)).toContainEqual(["remeasure", "unverified"]);
+  });
+
+  test("feature では、capture_conditions が無ければ判定しない（exit 2）", () => {
+    const fs = convergedFs();
+    fs.put(`${SLUG_DIR}/metadata.json`, suiteMetadata({ capture_conditions: undefined }));
+    expect(run(fs).code).toBe(2);
+  });
+});
+
 describe("前提の欠落（exit 2）", () => {
   test.each([
     ["style_policy が reproduce", { style_policy: "reproduce" }],
-    ["mode が api-resource", { mode: "api-resource" }],
+    ["mode が語彙の外", { mode: "page" }],
+    ["mode が無い", { mode: undefined }],
+    [
+      "api-resource で style_policy が reproduce",
+      { mode: "api-resource", style_policy: "reproduce" },
+    ],
+    ["batch で slug がディレクトリと違う", { mode: "batch", slug: "other" }],
+    ["api-resource で slug が無い", { mode: "api-resource", slug: undefined }],
     ["runner が playwright", { suite: { runner: "playwright", current_green: true } }],
     ["現行が green でない", { suite: { runner: "e2e", current_green: false } }],
     ["強度を確かめていない", { strength: { validated: false } }],

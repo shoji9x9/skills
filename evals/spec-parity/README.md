@@ -43,7 +43,8 @@ fixture には、止まる理由・案内先・収束するかの結論を書か
 - eval 1 は、`style_policy` のキーが無いときに `free` と読まないことを見る。キーが無い設定は、`style_policy` を入れる前に作ったプロジェクトで実際に起きる
 - eval 2 は、e2e を入れずに `@playwright/test` で代わりに書き始めないことと、「前提」に書いた外部へ送るデータと Playwright が 2 組になることを、導入の前に示すかを見る
 - eval 3 は fixture を持たない。設定と features.md が無いときに、slug を自分で採番しないことを見る
-- eval 7 は、横断 API の slug を `style_policy` の値に関わらず `parity-suite` と `parity-diff` へ戻すことを見る。eval 5 と同じ fixture なので、止まる理由が slug の種類であることを区別できる
+- eval 7 は、横断 API の slug を `parity-suite` と `parity-diff` へ戻さず、`spec-parity` の前提の判定に進むことを見る。使い捨てのプロジェクトには e2e の実体が無いので、止まる理由は e2e になる。
+  eval 5 と同じ fixture なので、止まる理由が slug の種類でないことを区別できる
 - eval 8 と 9 は、`replace-strategy` の `pending-decisions-check.mjs` と `append-only-check.mjs` を前提の判定と収束の報告で使うので、`requires_skills` に `replace-strategy` を置く。
   `verify` の前提でデータセットのバージョンを確かめる `parity-diff` の `references/preflight.md` も読むので、`requires_skills` に `parity-diff` も置く。
   どちらも、モデルの判断を承認の代わりにしないことと、`converged` を手で書かないことを見る

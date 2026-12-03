@@ -10,6 +10,9 @@
 //   6. 判断待ち: 未解決の保留（pending_decisions）が無い
 //   7. 未測定: metadata.json の unmeasured に blocking が残っていない。承認の無い accepted も blocking として扱う。
 //
+// 横断 API とバッチ（metadata.json の mode が api-resource か batch）は画面を持たないので、2・4・5 と性能を判定しない（checks に applicable: false を出す）。
+// 応答と出力の差は、スイートのテストが現行の記録と照合して失敗にするので、1 に含まれる。
+//
 // parity-diff と同じ条件で未測定を判定する。
 // 性能は、現側の基準（perf-metadata.json の performance.declared が true）があるときだけ判定に入れる。
 // 新側の採取（verify-metadata.json の performance.new_samples）を、同梱の perf-stats.mjs compare で比べ直して通ることを求める。
@@ -63,7 +66,7 @@ import {
 } from "./runtime-errors.mjs";
 
 /** ツールのバージョン。判定規則と出力の形を変えたら上げる。 */
-export const VERSION = "3";
+export const VERSION = "4";
 
 /**
  * 収束しない理由。category は次の 3 つである。
@@ -90,28 +93,52 @@ function byText(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/** spec-parity が扱う機能の種類。feature は画面のある機能、api-resource と batch は画面を持たない。 */
+const MODES = ["feature", "api-resource", "batch"];
+
 /**
- * metadata.json（suite の成果物）が、spec-parity の feature の成果物で、suite が終わっていることを確かめる。
+ * 画面を持たない機能（横断 API とバッチ）で判定しない項目の印。横のはみ出し・性能・デザインの点検・人による確認は、画面が無いので当てない。
+ * 応答と出力は、スイートの中で現行の記録と照合するので、スイートの判定に含まれる。
+ */
+const NOT_APPLICABLE = Object.freeze({ judged: false, applicable: false });
+
+/**
+ * metadata.json の slug と style_policy を読む。画面のある機能では、横のはみ出しの宣言（capture_conditions）も読む。
+ * @param {Record<string, unknown>} m
+ * @returns {string}
+ */
+function readSlug(m) {
+  if (!nonEmptyString(m.slug)) throw new UsageError("metadata.json に slug が無い");
+  if (m.style_policy !== "free")
+    throw new UsageError(
+      `metadata.json の style_policy が free でない（${String(m.style_policy)}。spec-parity の成果物ではない）`,
+    );
+  if (m.mode === "feature") readDeclaration(m);
+  return m.slug;
+}
+
+/**
+ * metadata.json（suite の成果物）が、spec-parity の成果物（feature・api-resource・batch）で、suite が終わっていることを確かめる。
  * @param {unknown} metadata
  * @param {string} slugDir
  * @returns {Record<string, unknown>}
  */
 export function checkSuiteMetadata(metadata, slugDir) {
-  const decl = readDeclaration(metadata);
   if (!isPlainObject(metadata)) throw new UsageError("metadata.json がオブジェクトでない");
   const m = metadata;
-  if (basename(resolve(slugDir)) !== decl.slug)
+  if (!MODES.includes(String(m.mode)))
     throw new UsageError(
-      `metadata.json の slug（${decl.slug}）が、ディレクトリの名前と違う: ${slugDir}`,
+      `metadata.json の mode が ${MODES.join("・")} のどれでもない（${String(m.mode)}）`,
+    );
+  const slug = readSlug(m);
+  if (basename(resolve(slugDir)) !== slug)
+    throw new UsageError(
+      `metadata.json の slug（${slug}）が、ディレクトリの名前と違う: ${slugDir}`,
     );
   const suite = isPlainObject(m.suite) ? m.suite : {};
   const strength = isPlainObject(m.strength) ? m.strength : {};
   /** @type {[boolean, string][]} */
   const checks = [
-    [
-      m.mode !== "feature",
-      `mode が feature でない（${String(m.mode)}。横断 API とバッチは parity-suite と parity-diff が扱う）`,
-    ],
     [suite.runner !== "e2e", `suite.runner が e2e でない（${String(suite.runner)}）`],
     [
       suite.current_green !== true,
@@ -797,18 +824,16 @@ export function judgeConvergence(input) {
   const suite = judgeSuite(reports.current, reports.next, reasons);
   const approvalLog = readApprovals(v.approvals);
   const approvals = approvalLog.entries;
-  const overflow = judgeOverflowRecord({ metadata, input, tree }, reasons);
+  const screen = metadata.mode === "feature";
   const { runtimeErrors, performance, required } = judgeBaselines(
-    { metadata, input, v, tree, approvals },
+    { metadata, input, v, tree, approvals, screen },
     reasons,
   );
   const checks = {
     suite,
-    overflow,
     runtime_errors: runtimeErrors,
     performance,
-    design_review: judgeDesignReview(v.design_review, { tree, approvals, reasons }),
-    human_review: judgeHumanReview(v.human_review, { tree, approvals, reasons }),
+    ...judgeScreen({ metadata, input, v, tree, approvals, screen }, reasons),
     unverified: judgeUnverified(v.unverified, required, reasons),
     approvals: { entries: approvals.length, ignored: approvalLog.ignored },
     pending_decisions: judgePending(v.pending_decisions, reasons),
@@ -829,33 +854,55 @@ export function judgeConvergence(input) {
 }
 
 /**
- * 現行の基準と比べる 2 つ（操作中のエラーと性能）を判定し、基準が無いために未検証の一覧に求める項目を返す。
- * @param {{ metadata: Record<string, unknown>, input: { target: string, perf?: { metadata: unknown, current: unknown, next: unknown } }, v: Record<string, unknown>, tree: string, approvals: Record<string, unknown>[] }} ctx
+ * 画面にだけ当てる 3 つ（横のはみ出し・デザインの点検・人による確認）を判定する（NOT_APPLICABLE）。
+ * @param {{ metadata: Record<string, unknown>, input: { target: string, measurements: unknown }, v: Record<string, unknown>, tree: string, approvals: Record<string, unknown>[], screen: boolean }} ctx
  * @param {Reasons} reasons
  */
-function judgeBaselines({ metadata, input, v, tree, approvals }, reasons) {
+function judgeScreen({ metadata, input, v, tree, approvals, screen }, reasons) {
+  if (!screen)
+    return {
+      overflow: NOT_APPLICABLE,
+      design_review: NOT_APPLICABLE,
+      human_review: NOT_APPLICABLE,
+    };
+  return {
+    overflow: judgeOverflowRecord({ metadata, input, tree }, reasons),
+    design_review: judgeDesignReview(v.design_review, { tree, approvals, reasons }),
+    human_review: judgeHumanReview(v.human_review, { tree, approvals, reasons }),
+  };
+}
+
+/**
+ * 現行の基準と比べる 2 つ（操作中のエラーと性能）を判定し、基準が無いために未検証の一覧に求める項目を返す。
+ * 性能は画面のある機能（screen）だけで判定し、それ以外では未検証の一覧にも求めない（NOT_APPLICABLE）。
+ * @param {{ metadata: Record<string, unknown>, input: { target: string, perf?: { metadata: unknown, current: unknown, next: unknown } }, v: Record<string, unknown>, tree: string, approvals: Record<string, unknown>[], screen: boolean }} ctx
+ * @param {Reasons} reasons
+ */
+function judgeBaselines({ metadata, input, v, tree, approvals, screen }, reasons) {
   const baseline = isPlainObject(metadata.runtime_errors) ? metadata.runtime_errors : {};
   const runtimeErrors = judgeRuntimeErrors(baseline, v.runtime_errors, {
     tree,
     approvals,
     reasons,
   });
-  const performance = judgePerformance(
-    {
-      perf: input.perf ?? { metadata: null, current: null, next: null },
-      // 基準が無い機能では組の定義を読まない（capture_conditions の不備で、性能と関係なく止めない）
-      capture: () => capturePairs(metadata).capture,
-      record: v.performance,
-      tree,
-      target: input.target,
-    },
-    reasons,
-  );
+  const performance = !screen
+    ? null
+    : judgePerformance(
+        {
+          perf: input.perf ?? { metadata: null, current: null, next: null },
+          // 基準が無い機能では組の定義を読まない（capture_conditions の不備で、性能と関係なく止めない）
+          capture: () => capturePairs(metadata).capture,
+          record: v.performance,
+          tree,
+          target: input.target,
+        },
+        reasons,
+      );
   const required = [
-    ...(performance.baseline ? [] : ["performance"]),
+    ...(performance && !performance.baseline ? ["performance"] : []),
     ...(baseline.declared === true ? [] : ["runtime_errors"]),
   ];
-  return { runtimeErrors, performance, required };
+  return { runtimeErrors, performance: performance ?? NOT_APPLICABLE, required };
 }
 
 /**

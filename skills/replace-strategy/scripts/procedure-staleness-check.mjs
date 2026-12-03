@@ -555,17 +555,17 @@ function artifactFromMetadata(doc, name, latestRevision) {
   }
   // spec-parity の成果物は run.procedure_revision を持たないので、改訂番号 0 として全改訂の対象にすると誤って古いと判定する。
   // 置き場の slug と一致したものだけを外す（一致しなければ、別の機能の成果物を外すことになる）。
-  // spec-parity が作るのは mode: feature の成果物だけで、parity-suite は style_policy を書かない。
-  // free で mode が feature でない成果物はどちらの書き手も作らないので、外さずに判定不能に積む。
+  // spec-parity は feature・api-resource・batch の成果物を作り、parity-suite は style_policy を書かない。
+  // free で mode が語彙の外の成果物はどちらの書き手も作らないので、外さずに判定不能に積む。
   if (isFreeStyle(meta, problems) && problems.length === 0) {
-    if (meta.mode === "feature")
+    if (MODES.includes(String(meta.mode)))
       return {
         slug: name,
         reason:
           "style_policy: free（spec-parity の成果物）。parity-suite の改訂も台帳の観点も当てない",
       };
     problems.push(
-      `style_policy: free の成果物の mode (${JSON.stringify(meta.mode)}) が feature でない（spec-parity が作るのは feature の成果物だけ）`,
+      `style_policy: free の成果物の mode (${JSON.stringify(meta.mode)}) が ${MODES.join(" / ")} のどれでもない`,
     );
   }
   // MODES は文字列だけなので、typeof は型を絞るためだけにある（判定は変わらない）。
