@@ -183,3 +183,9 @@ force push と `--amend` は使わない。PR をマージするかは、人が�
 `/doctor prompt-audit`（`CLAUDE.md`・skills・agents 向け）と `/claude-api prompt-audit`（プロンプト・ツールの説明向け）は、どちらも `claude -p` で非対話で実行できる。
 週次の点検には入れない。指摘の多くが、週次の点検の「文書の間の食い違いと重複」と重なり、使用量だけが増えるためである。
 モデルを替えたときや、`AGENTS.md` を大きく書き換えたときに、手で実行する。
+
+`/claude-api harness-audit` は、古いモデル向けに書いたハーネスのコード（ループの上限・サブエージェント・注入するリマインダー・セッション開始時のコード）を探し、直し方を示す。
+これも週次の点検には入れない。手順がシェル（`find`・`test -L`・`git blame`）を前提にするので、`Read`・`Grep`・`Glob` だけを使う週次の点検のエージェントでは、手順どおりに動かないためである。
+このリポジトリには Claude API を呼ぶコードが無いので、指摘は上限の値（`claude-review.yml` の `DEFAULT_MAX_TURNS`・各ワークフローの `timeout-minutes`・`CLAUDE_REVIEW_EFFORT`）を測り直す案になる。
+モデルを替えたときに、`prompt-audit` と一緒に手で実行する。
+`/claude-api` のほかのサブコマンド（`migrate`・`cost-optimize` など）は、対象のコード（SDK・Messages API・Managed Agents）が無いので使わない。
