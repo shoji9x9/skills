@@ -2,7 +2,7 @@
 
 import { assert, expect, test } from "vitest";
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeTempDir } from "../../../lib/testing/test-tmpdir.ts";
@@ -697,16 +697,32 @@ function filledTemplate() {
   return t;
 }
 
+/** CLI を別のプロセスで起動し、一覧と応答ヘッダーを渡す。 */
+function runCli(path: string, listPath: string, headersPath: string) {
+  return spawnSync(process.execPath, [path, "--header-list", listPath, headersPath], {
+    timeout: CHILD_TIMEOUT_MS,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
 test("CLI: 正規化した JSON を出して exit 0（node で起動しても main が実行される）", () => {
   const { listPath, headersPath } = writeInputs(filledTemplate(), {
     "X-Content-Type-Options": "nosniff",
     Date: "now",
   });
-  const r = spawnSync(process.execPath, [script, "--header-list", listPath, headersPath], {
-    timeout: CHILD_TIMEOUT_MS,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
+  const r = runCli(script, listPath, headersPath);
+  expect(r.status).toBe(0);
+  expect(JSON.parse(r.stdout)).toEqual({ "x-content-type-options": "nosniff" });
+});
+
+test("CLI: 別の名前のシンボリックリンクから起動しても main が実行される", () => {
+  const { listPath, headersPath } = writeInputs(filledTemplate(), {
+    "X-Content-Type-Options": "nosniff",
   });
+  const link = join(makeTempDir("header-normalize-link-"), "hn-link.mjs");
+  symlinkSync(script, link);
+  const r = runCli(link, listPath, headersPath);
   expect(r.status).toBe(0);
   expect(JSON.parse(r.stdout)).toEqual({ "x-content-type-options": "nosniff" });
 });

@@ -363,7 +363,7 @@
     "trait_compare": "<プロジェクト側 trait-compare.mjs のパスと VERSION 値>",
     "header_normalize": {
       "_note": "応答ヘッダーを録画したときだけ書く（録画しないなら header_normalize 自体を null にする。api-resource / batch モードでも省略しない）。parity-diff は新側を同じバージョン・同じ一覧で正規化できるときだけヘッダーを比べる。原本は parity-suite の references/api-batch.md「応答ヘッダー」。",
-      "path": "<プロジェクト側 header-normalize.mjs のパス（suite.tools のコピー専用ディレクトリの中）>",
+      "path": "<プロジェクト側 header-normalize.mjs のパス（suite.tools のコピー専用ディレクトリの中。ファイルの名前は header-normalize.mjs のまま）>",
       "version": "<そのコピーの VERSION 値>",
       "headers": [
         "<録画に使った一覧。同じコピーの --header-list .replace/response-headers.json --list の出力をそのまま転記する>"

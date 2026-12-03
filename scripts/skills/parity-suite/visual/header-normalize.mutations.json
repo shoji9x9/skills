@@ -28,6 +28,7 @@
       "occurrences": 1,
       "expect_failing": [
         "CLI: 正規化した JSON を出して exit 0（node で起動しても main が実行される）",
+        "CLI: 別の名前のシンボリックリンクから起動しても main が実行される",
         "Set-Cookie: cookie ごとの名前と属性（HttpOnly・Secure の有無と SameSite の値）にする",
         "nonce: 複数行の CSP を結合しても各行の nonce を伏せる",
         "小文字化: allHeaders() と headersArray() の同じ応答は同じ出力になる",
@@ -47,6 +48,7 @@
       "expect_failing": [
         "CLI: --list は比べるヘッダー名を名前順の配列で出す（録画時の一覧の記録用）",
         "CLI: 正規化した JSON を出して exit 0（node で起動しても main が実行される）",
+        "CLI: 別の名前のシンボリックリンクから起動しても main が実行される",
         "Set-Cookie: SameSite は値ごと比べる（Lax と None を同じにしない）",
         "Set-Cookie: cookie ごとの名前と属性（HttpOnly・Secure の有無と SameSite の値）にする",
         "Set-Cookie: cookie 名で並べ替え、受け取った順に依らない",
