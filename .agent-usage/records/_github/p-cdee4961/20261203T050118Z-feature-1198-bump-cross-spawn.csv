@@ -12,3 +12,4 @@ ci:47038044847:1,ci,2026-12-03T05:01:18.983Z,p-cdee4961,github-actions,,,,2026-1
 ci:47038044883:1,ci,2026-12-03T05:01:18.983Z,p-cdee4961,github-actions,,,,2026-12-03T04:49:19.000Z,2026-12-03T04:49:27.000Z,Asia/Tokyo,feature/1206-header-normalize-commonjs,1206,,,,,,,,,,Claude review PR #1216 6c1254396bd6ac6ce16cc2c0ed23e653d9422d4f;pull_request;skipped,
 coverage:github:2026-12-02T04:47:11.482Z:2026-12-03T05:01:18.983Z,coverage,2026-12-03T05:01:18.983Z,p-cdee4961,,,,,2026-12-02T04:47:11.482Z,2026-12-03T05:01:18.983Z,Asia/Tokyo,,,,,,,,,,,,ok,
 coverage:github:2026-12-02T05:01:18.983Z:2026-12-03T05:03:18.049Z,coverage,2026-12-03T05:03:18.049Z,p-cdee4961,,,,,2026-12-02T05:01:18.983Z,2026-12-03T05:03:18.049Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2026-12-02T05:03:18.049Z:2026-12-03T05:04:10.090Z,coverage,2026-12-03T05:04:10.090Z,p-cdee4961,,,,,2026-12-02T05:03:18.049Z,2026-12-03T05:04:10.090Z,Asia/Tokyo,,,,,,,,,,,,ok,
