@@ -8,7 +8,7 @@ GitHub Actions の `schedule` と Dependabot で毎週動く処理の、曜日�
 
 | 曜日 | JST（UTC） | 系統 | 処理 |
 | --- | --- | --- | --- |
-| 月 | 09:30（00:30） | 依存 | Dependabot（npm・github-actions）・`outdated.yml`・`ignored-advisories.yml` |
+| 月 | 09:30（00:30） | 依存 | Dependabot（npm・github-actions）・`outdated.yml`・`ignored-advisories.yml`・`mise-audit.yml` |
 | 月 | 10:30（01:30） | 振り返り | `kaizen-schedule.yml` |
 | 火 | 09:30（00:30） | セキュリティ・全件の測定 | `codeql.yml`・`mutation-proof.yml`・`prose-lint.yml` |
 | 火 | 09:30（00:30） | 点検 | `check-cost-metrics.yml` |
@@ -65,7 +65,8 @@ GitHub Actions の `schedule` と Dependabot で毎週動く処理の、曜日�
 
 - JST の 09:00〜11:59（UTC の 00:00〜02:59）に置く。この時間帯なら UTC と JST で曜日が変わらないので、一覧と各ファイルのコメントを曜日 1 つで書ける。
   追跡 Issue を書くワークフローは、タイトルの日付を UTC で採り（`date -u +%F`）、JST でも同じ日付になることを前提にしている。
-  当たるのは、`outdated.yml`・`kaizen-schedule.yml`・`ignored-advisories.yml`・`check-cost-metrics.yml`・`check-pricing-drift.yml`・`self-review.yml`・`security-audit.yml` である。
+  当たるのは、`outdated.yml`・`kaizen-schedule.yml`・`ignored-advisories.yml`・`mise-audit.yml`・`check-cost-metrics.yml` である。
+  `check-pricing-drift.yml`・`self-review.yml`・`security-audit.yml` も当たる。
   `self-review-fix.yml` も、点検の run の日付を UTC で採り、前の日の日付と比べる
 - 分は :00 を避けて :30 にする。GitHub の[ドキュメント](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)は、`schedule` が毎時 0 分に混みあって遅れると書いている。
   このリポジトリでも、:00 の起動は 6〜28 分遅れた
