@@ -1,8 +1,8 @@
 ---
 date: 2026-12-03
 type: config
-priority: low
-confidence: medium
+priority: medium
+confidence: high
 status: pending
 applied-to: []
 session: claude-code
@@ -17,6 +17,9 @@ Issue #1154 の commit で、kaizen の commit 前のチェックが 3 回続け
 `kaizen-status-check.sh` を単独で実行すると、負荷が高いときは 9.5 秒、負荷が下がった後（load average 3）は 3.8 秒かかった。
 利用者に確かめ、負荷が下がるのを待ってから commit した。
 
+同じ日の Issue #1043 の commit で、同じ理由で 2 回続けて止められた。load average は 13.98 だった。
+利用者に確かめて負荷が下がるのを待ち、その間は PR の作成と pr-finalize-loop に進めなかった。
+
 ## 根本原因
 
 - なぜ止まったか → lifecycle の検査が締め切りの 8 秒を超え、チェックが判定できないとしてブロックした
@@ -25,9 +28,11 @@ Issue #1154 の commit で、kaizen の commit 前のチェックが 3 回続け
 
 ## 根拠
 
-確信度は medium。所要時間は同じマシンで負荷の高いときと低いときの両方を測った。
+確信度は high。#1154 の記録と同じ原因（締め切りがデフォルトの 8 秒のままで、負荷の高いときに lifecycle の検査が超える）で再発した。
+所要時間は同じマシンで負荷の高いときと低いときの両方を測った。
 学びの件数が増えると所要時間がどう増えるかは測っていない。
-KEDB 照合（「締め切り」と `kaizen-precommit-gate`、「lifecycle」と `precommit_deadline_seconds`）で、同じ事象の記録は見つからなかった。
+最初の記録の時点では、KEDB 照合（「締め切り」と `kaizen-precommit-gate`、「lifecycle」と `precommit_deadline_seconds`）で同じ事象の記録は見つからなかった。
+Issue #1043 での再発では、同じ KEDB 照合がこのノートに一致した。`kaizen.jsonc` に `precommit_deadline_seconds` はまだ無い。
 
 ## 既存の規約
 
