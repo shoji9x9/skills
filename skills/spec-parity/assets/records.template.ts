@@ -72,6 +72,7 @@ function headerPairs(h: Headers): { name: string; value: string }[] {
 //   empty … ボディが無い。
 //   json  … 1 つの JSON 文書（isJsonDocument）を解析した値を value に持つ。
 //   text  … UTF-8 として読める JSON 以外のボディを value に持つ。
+//   json と text は、先頭の UTF-8 の BOM の有無を bom に持ち、BOM を取り除いてから解析する（Response.json() と同じく BOM 付きの JSON を読む）。
 //   bytes … UTF-8 として読めないボディ（バイナリ・別の文字コード）の size と sha256 を持つ。
 //           text() は不正なバイトを置換文字に変え、違う出力を同じ記録にするので、バイト列から求める。
 async function bodyOf(res: Response): Promise<Json> {
@@ -83,9 +84,12 @@ async function bodyOf(res: Response): Promise<Json> {
   } catch {
     return { kind: "bytes", size: bytes.length, sha256: sha256(bytes) };
   }
-  if (!isJsonDocument(res.headers.get("content-type"))) return { kind: "text", value: text };
-  const parsed: Json = JSON.parse(text);
-  return { kind: "json", value: parsed };
+  const bom = text.startsWith("\uFEFF");
+  const content = bom ? text.slice(1) : text;
+  if (!isJsonDocument(res.headers.get("content-type")))
+    return { kind: "text", bom, value: content };
+  const parsed: Json = JSON.parse(content);
+  return { kind: "json", bom, value: parsed };
 }
 
 function sha256(bytes: Uint8Array): string {
