@@ -44,7 +44,7 @@ spec-parity verify [--feature <slug>] [--target <name>] [--autonomous]
 - 外部へ送るデータ: e2e はテレメトリをデフォルトで送り、`agent.act` などの agent のステップでは指示・アクセシビリティツリー・URL（求められたときはスクリーンショット）をモデルの提供元へ送る。
   このスキルが起動する e2e には、必ず `E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 E2E_UPDATE_CHECK_DISABLED=1` を付ける。
   agent のステップは、送る内容を利用者が承認したときだけ使う（[`references/e2e-runner.md`](references/e2e-runner.md)「外部へ送るデータと止め方」）。
-- `agent.act` のキャッシュ: `.e2e/cache/` に、入力した値がそのまま残る。commit せず、再生を合否の根拠にしない（[`references/e2e-runner.md`](references/e2e-runner.md)「`agent.act` のキャッシュ」）。
+- `agent.act` のキャッシュ: `.e2e/cache/` に、`Secret` で渡さなかった入力の値がそのまま残る。CI で実行するときだけ commit し、再生を合否の根拠にしない（[`references/e2e-runner.md`](references/e2e-runner.md)「`agent.act` のキャッシュ」）。CI での実行の形は、同じ文書の「CI での実行」に従う。
 - Playwright との共存: e2e は `*.e2e.ts` だけを集めるので、Playwright のスイートと互いのテストを拾わない。`@e2e-dev/web` が自分の `playwright-core` を持つので、`playwright-core` と Chromium が 2 組になる。
 - ツール: `git`、Node.js。判定のスクリプトと、新側のバージョンを取る `scripts/source-version.mjs` は依存パッケージを使わない。
 - 前提スキル（依存の順）: `replace-strategy`（`setup` が完了）→ `golden-dataset`（`suite` はフェーズ A、`verify` は選んだ target のフェーズ B）。
@@ -87,6 +87,7 @@ spec-parity verify [--feature <slug>] [--target <name>] [--autonomous]
 - モデルの「違和感は無いように見える」を、デザインの点検や人による確認の代わりにしない。人による確認は利用者が行い、承認を記録する。
 - 現行と新側のスクリーンショットや計算後スタイルを比べない。採った画面の記録を、比較の材料としてモデルに渡さない。
 - `agent.assert`・`agent.extract` で合否を決めない。`agent.act` の後には、結果を確かめるロケータの assertion を置く。
+  ステップごとの役割は [`references/e2e-runner.md`](references/e2e-runner.md)「agent のステップの役割」に従う。
 - 合否の期待値を、新側に合わせて書き換えない。期待値は現行で観測した値から決める（[`references/suite-authoring.md`](references/suite-authoring.md)）。
 - e2e は、テレメトリと更新の確認を止めて実行する（`E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 E2E_UPDATE_CHECK_DISABLED=1` を付ける）。agent のステップを、送る内容の承認なしに書かない。テストのデータに秘密の値を入れない。
 - 強度の確認を通っていないスイートで、`verify` を始めない。注入しても緑のままの故障・注入が届かなかった故障・実行が止まった故障を、検出として数えない（[`references/strength.md`](references/strength.md)）。
@@ -190,7 +191,9 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
    基準が無ければ、`gaps.md` と同じ理由を `unverified` に `performance` として書く（[`references/performance.md`](references/performance.md)）。
 4. 操作中のエラーを比べる。新側でスイートを 2 回以上実行し、実行ごとに結果の JSON を `applog-records.mjs` で記録にして、`runtime-errors.mjs compare --write <verify-metadata.json> --tree <new.tree>` で比べる。`--tree` には、記録を採った新側の `new.tree` を渡す。
    現行に無かった署名は 3 値に分類する。許容と環境ノイズは利用者が承認し、承認を `approvals` に追記する（[`references/runtime-errors.md`](references/runtime-errors.md)）。
-5. デザインを点検する。同梱の観点で点検し、`web-design-guidelines` が入っていれば、その規則も加える。指摘は「直す」か「受け入れる」に分け、受け入れるものは利用者が承認し、承認を `approvals` に追記する（[`references/design-review.md`](references/design-review.md)）。
+5. デザインを点検する。同梱の観点で点検し、`web-design-guidelines` が入っていれば、その規則も加える。
+   `agent.assert` で確かめたなら、失敗した判定を指摘の候補として加える（[`references/design-review.md`](references/design-review.md)「`agent.assert` の判定を候補にする」）。
+   指摘は「直す」か「受け入れる」に分け、受け入れるものは利用者が承認し、承認を `approvals` に追記する（[`references/design-review.md`](references/design-review.md)）。
 6. 人に確かめてもらう。新側の画面を記録した幅で見てもらい、承認を記録して `approvals` に追記する（[`references/design-review.md`](references/design-review.md)「人による確認」と「承認の記録」）。
 7. 収束を判定し、差し戻す。判定の直前に、手順 1 と同じ `source-version.mjs` で新側のバージョンを取得し直す。
    出力の `tree` が `new.tree` と違えば、手順 2〜6 の記録がどのバージョンのものか分からないので、止まって手順 1 からやり直す。
@@ -219,7 +222,8 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
 | 保留の記録（suite の自律実行） | `.replace/parity/<slug>/pending-decisions.json` | 形の原本は `replace-strategy` の `references/autonomy.md` |
 | スイートと部品 | `e2e.config.ts`・`tests/parity/`・`tests/<slug>/` | [`assets/e2e.config.template.ts`](assets/e2e.config.template.ts)・[`assets/sides.template.ts`](assets/sides.template.ts)・[`assets/test.template.ts`](assets/test.template.ts)・[`assets/strength.e2e.template.ts`](assets/strength.e2e.template.ts) |
 
-- テキストの成果物（JSON・Markdown・操作中のエラーの記録）は Git に入れる。人による確認のために撮った画面は `artifacts` の設定に従い、デフォルトでは commit しない。`.e2e/` と性能の 1 回ごとの記録（`perf-runs/`）は commit しない。
+- テキストの成果物（JSON・Markdown・操作中のエラーの記録）は Git に入れる。人による確認のために撮った画面は `artifacts` の設定に従い、デフォルトでは commit しない。
+  `.e2e/`（`.e2e/cache/` の扱いは [`references/e2e-runner.md`](references/e2e-runner.md)「記録を commit する」）と性能の 1 回ごとの記録（`perf-runs/`）は commit しない。
   commit しない成果物が新側のディレクトリの中にあるなら、新側の `.gitignore` に入れる（入れないと `new.dirty` が `true` になる。上の verify の手順 1）。
 - 新側の成果物は環境ごとに置く（`new/<target>/` の下）。環境を切り替えても、他の環境の記録を上書きしない。
 - 同梱の判定のスクリプトは、プロジェクトへコピーせず、スキルのディレクトリの中から実行する（`gh skill update` で更新されるようにするため）。

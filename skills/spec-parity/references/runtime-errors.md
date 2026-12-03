@@ -101,6 +101,7 @@ node <spec-parity>/scripts/runtime-errors.mjs compare \
 fi
 ```
 
+- `.e2e/cache/` を commit しているなら、上の実行に `--strict-cache` を付け、記録を書き換えない（[`e2e-runner.md`](e2e-runner.md)「記録を commit する」）。書き換えると `new.dirty` が `true` になる。
 - `--tree` には、記録を採った新側のバージョン（verify の手順 1 で書いた `verify-metadata.json` の `new.tree`）を渡す。
   記録（`run-<回>/` のファイル）はバージョンを持たないので、`compare` は渡した値が記録を採ったときの値かを確かめられない。記録のディレクトリを消してから採り直した直後に、その `new.tree` を渡す。`compare` は、渡した値を結果の `tree` に書く。
   収束の判定は、この `tree` が `new.tree` と違う比較の結果と、`tree` を持たない比較の結果を、古い記録として採り直させる。`none` と空の値は exit 2 で受けない。

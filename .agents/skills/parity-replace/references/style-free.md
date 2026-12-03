@@ -50,8 +50,9 @@ e2e が入っていることも確かめる。確かめ方の原本は `spec-par
 - スイートに agent のステップ（`agent.act` など）があると、実行のたびに、指示・画面のアクセシビリティツリー・URL をモデルの提供元へ送る。
   送ってよいかの承認と止め方は、`spec-parity` の `SKILL.md`「前提」の「外部へ送るデータ」と、`spec-parity` の `references/e2e-runner.md`「外部へ送るデータと止め方」に従う（ここへ転記しない）。
   この 2 つを読めないときは、e2e を実行せずに止まる。
-- `.e2e/cache/` を commit しない。入力した値がそのまま残るからである（`spec-parity` の `references/e2e-runner.md`「`agent.act` のキャッシュ」）。
+- `.e2e/cache/` を commit するか、commit したときに記録を書き換えない実行の形（`--strict-cache`）は、`spec-parity` の `references/e2e-runner.md`「`agent.act` のキャッシュ」に従う（ここへ転記しない）。
 - e2e の結果の出力先（デフォルトは `.e2e/`）が新側の作業ツリーの中にあるなら、新側の `.gitignore` に入れる。
+  `.e2e/cache/` を commit するときは、`.e2e/` を丸ごと入れずに、`spec-parity` の `references/e2e-runner.md`「記録を commit する」の形にする。
   入れないと、実行のたびに `new.dirty` が `true` になる（範囲の原本は `replace-strategy` の `references/project-config.md`「新側のバージョンの記録」）。
 
 ## 実行フローの置き換え
@@ -97,6 +98,7 @@ e2e が入っていることも確かめる。確かめ方の原本は `spec-par
   ```
 
   パスを付けないと、ほかの機能のテストも結果に入る。新側にまだ無い機能のテストは `failed` になり、この機能の green が成り立たない。
+  `.e2e/cache/` を commit しているときの実行の形は、上の「e2e を実行するときの注意」に従う。
   `spec-parity` の suite（現行の結果）と verify（新側の結果）も同じパスで絞る（`spec-parity` の `references/convergence.md`「収束の条件」）。
 
 - ログインが要るスイートでは、選んだ new target の `auth.roles` から e2e の資格情報の環境変数を作って渡す（`secrets.wrapper` があれば前に付ける）。
