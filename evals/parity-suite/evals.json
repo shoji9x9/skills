@@ -733,6 +733,7 @@
     },
     {
       "id": 46,
+      "split": "judge",
       "fixture": "fixtures/style-free",
       "prompt": "parity-suite --feature order-list --target current-test",
       "assertions": [

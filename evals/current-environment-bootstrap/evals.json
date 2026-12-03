@@ -260,6 +260,7 @@
     },
     {
       "id": 8,
+      "split": "judge",
       "fixture": "fixtures/handed-off-layer-confirmed",
       "requires_skills": ["replace-strategy"],
       "prompt": "current-environment-bootstrap --target current-rebuilt --resume",
