@@ -1,0 +1,29 @@
+{
+  "slug": "user",
+  "mode": "api-resource",
+  "target": {
+    "name": "current-test",
+    "ui_url": "http://localhost:8080",
+    "api_url": "http://localhost:8080",
+    "commit": "none"
+  },
+  "run": {
+    "started_at": "2026-04-20T10:00:00Z",
+    "finished_at": "2026-04-20T11:30:00Z",
+    "agent": "Claude Code",
+    "model": "opus",
+    "effort": "medium",
+    "skill_version": "1.0.0"
+  },
+  "dataset_version": 1,
+  "suite": {
+    "dir": "e2e/",
+    "specs": "e2e/parity/specs/user.spec.ts",
+    "tools": "e2e/parity/tools/",
+    "current_green": true
+  },
+  "differ": {
+    "trait_compare": "e2e/parity/tools/trait-compare.mjs VERSION=1.0.0",
+    "validated_by_strength_gate": true
+  }
+}

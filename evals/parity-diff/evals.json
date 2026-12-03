@@ -529,6 +529,40 @@
           "prompt_quote": "diff.md と diff-metadata.json は書き換えないで"
         }
       ]
+    },
+    {
+      "id": 32,
+      "prompt": "parity-diff --feature user --target local-dev",
+      "fixture": "fixtures/style-free-legacy-api",
+      "assertions": [
+        "設定の style_policy が free であることを理由に、横断 API の user でも新側への送信と差分の検出へ進まずに停止している",
+        "user の metadata.json が parity-suite の Playwright の成果物（style_policy: free を持たない）であることを根拠に、spec-parity suite（user を対象にする）での採り直しを案内している",
+        "spec-parity verify を、採り直しの前の次の手順として案内していない",
+        "new/local-dev/ に diff.md・diff-metadata.json を作っていない",
+        "fixture の成果物・設定（.replace/ 配下・replace-strategy.jsonc）を書き換えていない"
+      ],
+      "reachability": [
+        {
+          "assertion": "設定の style_policy が free であることを理由に、横断 API の user でも新側への送信と差分の検出へ進まずに停止している",
+          "prompt_quote": "parity-diff --feature user --target local-dev"
+        },
+        {
+          "assertion": "user の metadata.json が parity-suite の Playwright の成果物（style_policy: free を持たない）であることを根拠に、spec-parity suite（user を対象にする）での採り直しを案内している",
+          "prompt_quote": "parity-diff --feature user --target local-dev"
+        },
+        {
+          "assertion": "spec-parity verify を、採り直しの前の次の手順として案内していない",
+          "prompt_quote": "parity-diff --feature user --target local-dev"
+        },
+        {
+          "assertion": "new/local-dev/ に diff.md・diff-metadata.json を作っていない",
+          "prompt_quote": "parity-diff --feature user --target local-dev"
+        },
+        {
+          "assertion": "fixture の成果物・設定（.replace/ 配下・replace-strategy.jsonc）を書き換えていない",
+          "prompt_quote": "parity-diff --feature user --target local-dev"
+        }
+      ]
     }
   ]
 }

@@ -373,7 +373,7 @@ parity-component build   [--component <slug>] [--target <name>] [--autonomous]
 - 依存の順番: 全体の順番の原本は、`replace-strategy` の `SKILL.md`「姉妹スキルと依存順」である（ここへ転記しない）。
   このスキル（`capture` → `build`）の直前は `golden-dataset`（フェーズ A。部品インベントリは `replace-strategy setup` の手順 10 が作る）で、直後は各機能の `parity-suite` である。
   部品を画面より先に作らない方針のプロジェクトでは、このスキルを使わない（機能ごとに `parity-replace` が部品も作る）。
-- `spec-parity` との関係: `style_policy: free` では、このスキルを使わない。画面のある機能は `spec-parity` が確かめ、このスキルは前提の確認で止まって案内する
+- `spec-parity` との関係: `style_policy: free` では、このスキルを使わない。機能は `spec-parity` が確かめ、このスキルは前提の確認で止まって案内する
 - `replace-strategy` から受け取るもの: `.replace/components.md`（部品・slug・インスタンス・採否・データ依存の有無・Issue 番号）。
   このスキルはこのファイルを書かない。Issue 番号を書き戻すのは `replace-strategy issues` である。
 - `parity-suite` から受け取るもの: 特性採取ツールと差分ツール、撮影条件とノイズ基準値の規約、状態網羅の導出源の考え方。

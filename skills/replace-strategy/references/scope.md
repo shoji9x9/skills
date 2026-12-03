@@ -64,9 +64,9 @@
 
 ### `style_policy: free` のとき（比較・検証）
 
-`style_policy: free`（意味は [`project-config.md`](project-config.md)「スタイルの方針」）では、画面のある機能を `spec-parity` が確かめる。
+`style_policy: free`（意味は [`project-config.md`](project-config.md)「スタイルの方針」）では、画面のある機能と、横断 API とバッチを `spec-parity` が確かめる。
 次の表の行だけが、上の一覧と区分か確かめ方が変わる。表に無い行（画面の表示・操作・状態・権限の差、API など）は、上の一覧の区分のまま、`spec-parity` が role ごとの assertion と操作で確かめる。
-横断 API とバッチは、値に関わらず上の一覧のとおりである。
+横断 API とバッチには、表のうち画面にだけ当たる行（見た目の一致・性能・見た目の違和感・横のはみ出し）を当てない。`spec-parity` が、応答と出力を現行の記録と照合して確かめる（`spec-parity` の `references/api-batch.md`）。
 
 | 領域 | `free` での区分 | 条件・補足 | 実行するときの行動（原本） |
 |---|---|---|---|

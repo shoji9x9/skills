@@ -17,12 +17,12 @@ Skills: replace-strategy, current-environment-bootstrap, golden-dataset, parity-
    `reproduce` (the default) also matches the appearance, and parity-suite and parity-diff compare the screens of both apps.
    `free` matches only UI behavior (actions, states, roles, text, API), and the appearance only needs to look right to people. spec-parity checks only the new app and does not compare screens.
    You choose the value when setup decides the strategy, and keep it once work on features starts.
-   If you must change it, first decide for each started feature whether to rebuild its outputs. Cross-cutting APIs and batches use parity-suite and parity-diff with either value.
+   If you must change it, first decide for each started feature whether to rebuild its outputs. Under `free`, spec-parity also checks cross-cutting APIs and batches.
    Sources: `skills/replace-strategy/references/project-config.md` "スタイルの方針（`style_policy`）", `skills/replace-strategy/SKILL.md` "姉妹スキルと依存順"
 4. Overall order (diagram). Once at the start: replace-strategy setup → current-environment-bootstrap only when needed → measurement, strategy and feature list → golden-dataset phase A.
    If you build components before screens under `reproduce`, run parity-component.
    Then, for each feature, repeat parity-suite → parity-replace → parity-diff under `reproduce`, or spec-parity suite → parity-replace → spec-parity verify under `free`.
-   Cross-cutting APIs and batches follow the `reproduce` flow even under `free`. parity-replace calls golden-dataset phase B after the new app's schema is decided.
+   Under `free`, features with screens, cross-cutting APIs, and batches all follow this flow. parity-replace calls golden-dataset phase B after the new app's schema is decided.
    Sources: `skills/replace-strategy/SKILL.md` "姉妹スキルと依存順"
 5. replace-strategy. Measures the current app, decides the strategy, splits the work into features and hands them to the sibling skills. It does not implement anything itself. If it cannot
    measure, it stops.
@@ -43,22 +43,25 @@ Skills: replace-strategy, current-environment-bootstrap, golden-dataset, parity-
    Sources: `description` in `skills/parity-component/SKILL.md`, the opening, "使い方", "姉妹スキルとの連携"
 9. parity-suite. Builds pass/fail criteria with Playwright that apply to both the current app and the new app. It refers to elements by logical name, and records and replays API responses.
    It injects faults on purpose to confirm the criteria are strong enough to detect them, and hands the visual baselines and noise ranges to parity-diff.
-   When `style_policy` is `free`, it handles only cross-cutting APIs and batches.
+   When `style_policy` is `free`, it is not used; it stops and points to spec-parity.
    Sources: `description` in `skills/parity-suite/SKILL.md`, the opening, "使い方", "姉妹スキルとの連携"
 10. parity-replace. Implements the new app against the pass/fail suite (from parity-suite or spec-parity).
     It splits a feature into phases by page, and a reviewer role separate from the implementer reviews the diff.
     It leaves creating branches, commits and PRs to issue-start.
-    For features with screens under `free`, the spec-parity suite checks the new app, and it goes back and forth with spec-parity verify.
+    Under `free`, for features with screens, cross-cutting APIs, and batches, the spec-parity suite checks the new app, and it goes back and forth with spec-parity verify.
     Sources: `description` in `skills/parity-replace/SKILL.md`, the opening, "使い方", `skills/parity-replace/references/style-free.md` "相手のスキルと判定の置き換え"
 11. parity-diff. Deterministic tools detect differences, and the model only classifies them by asking "Does this difference matter?".
     Detection is split between pixel comparison, style comparison (computed styles, pseudo-elements and positions of elements with logical names) and structure comparison (aria snapshots).
     In the parity-diff skill's terms, style comparison is characteristic matching, and structure comparison is aria comparison.
-    Differences that need action go back to parity-replace. When `style_policy` is `free`, it handles only cross-cutting APIs and batches.
+    Differences that need action go back to parity-replace. When `style_policy` is `free`, it is not used; it stops and points to spec-parity.
     Sources: the opening of `skills/parity-diff/SKILL.md`, "使い方", "姉妹スキルとの連携", `skills/parity-diff/references/detect.md` "3 つの比較方法の分担"
-12. spec-parity. Replaces parity-suite and parity-diff for features with screens when `style_policy` is `free`. It does not compare screens, or ask the model "Is this OK?" to decide pass/fail.
+12. spec-parity. Replaces parity-suite and parity-diff for features with screens, cross-cutting APIs, and batches when `style_policy` is `free`.
+    It does not compare screens, or ask the model "Is this OK?" to decide pass/fail.
     `suite` builds an e2e suite (actions, states, assertions per role, API) against the current app, makes it pass, injects faults to check its strength, and records the baseline of runtime
     errors and the screen widths where the current app does not overflow.
     `verify` checks only the new app. Tools judge the suite, horizontal overflow and runtime errors, and approval records judge the design review and the human check.
+    For cross-cutting APIs and batches, it skips horizontal overflow, performance, the design review and the human check.
+    It compares responses and outputs with the records of the current app.
     Must-fix items go back to parity-replace. Approvals are kept in append-only records, and it checks none shrank before calling it done.
     Sources: the opening of `skills/spec-parity/SKILL.md`, "使い方", "実行フロー"
 13. Where people decide. Approving the strategy and whether to match the current appearance (`style_policy`),

@@ -1,6 +1,6 @@
 ---
 argument-hint: <suite|verify> [--feature <slug>] [--target <name>] [--autonomous]
-description: 仕様を変えないアプリケーションリプレイスで、UI のスタイルを現行に合わせない方針（replace-strategy の style_policy が free）のときに、parity-suite と parity-diff の代わりに画面のある機能を確かめる姉妹スキル。suite は現行に対して e2e のスイート（操作・状態・role ごとの assertion・API）を作り、故障注入で強度を確かめ、操作中のエラーの基準と現行が保証する幅を記録する。verify は新側だけを確かめ、スイート・横のはみ出し・操作中のエラーをツールで、デザインの点検と人による確認を承認の記録で判定し、要対応を parity-replace へ差し戻す。画面を現行と比べない。1 回で 1 機能。style_policy が free でない・e2e が無い・前提が無いときは止まる。「スタイルは自由でリプレイスを確かめて」「spec-parity」や suite / verify を伴う依頼で発動する。
+description: 仕様を変えないアプリケーションリプレイスで、UI のスタイルを現行に合わせない方針（replace-strategy の style_policy が free）のときに、parity-suite と parity-diff の代わりに画面のある機能・横断 API・バッチを確かめる姉妹スキル。suite は現行に対して e2e のスイート（操作・状態・role ごとの assertion）を作り、故障注入で強度を確かめ、操作中のエラーの基準と現行が保証する幅を記録する。verify は新側だけを確かめ、スイート・横のはみ出し・操作中のエラーをツールで、デザインの点検と人による確認を承認の記録で判定し、要対応を parity-replace へ差し戻す。画面を現行と比べない。1 回で 1 機能。style_policy が free でない・e2e が無い・前提が無いときは止まる。「スタイルは自由でリプレイスを確かめて」「spec-parity」や suite / verify を伴う依頼で発動する。
 license: MIT
 name: spec-parity
 ---
@@ -25,7 +25,7 @@ spec-parity verify [--feature <slug>] [--target <name>] [--autonomous]
 | `suite` | 現行（`targets` の `side: current`） | 現行に対して e2e のスイートを作って通し、故障注入で強度を確かめ、操作中のエラーの基準と、現行が保証している幅を記録する |
 | `verify` | 新側（`targets` の `side: new`） | 新側だけを確かめる。スイート・横のはみ出し・操作中のエラー・デザインの点検・人による確認を記録し、収束を判定する |
 
-- `slug` は `.replace/features.md` が採番したものを使い、自分では採番しない。省いたときは、features.md の機能一覧の未着手の機能から対話で選ぶ。
+- `slug` は `.replace/features.md` が採番したものを使い、自分では採番しない。省いたときは、features.md の機能一覧・横断 API リソース・バッチの未着手の行から対話で選ぶ。
 - 対象は、features.md の機能一覧の行（画面のある機能。成果物の `mode: feature`）と、横断 API リソースとバッチの行（`mode: api-resource`・`mode: batch`）である。
   横断 API とバッチは、応答と出力を現行の記録と照合し、画面にだけ当てる確かめ（横のはみ出し・性能・デザインの点検・人による確認）を行わない（[`references/api-batch.md`](references/api-batch.md)）。
 - `--target` を省いたときのデフォルト・候補の提示・存在しない名前や側の違いでの停止は、`replace-strategy` の `references/project-config.md`「実行対象環境」の「選択規則」に従う（ここへ転記しない）。
@@ -153,7 +153,12 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
 
 1. 前提の確認。`style_policy`・features.md の機能一覧の行か・e2e・`golden-dataset` のフェーズ A を、データセットの確認と target の起動より先に確かめる（上記「前提」）。
    target を解決し、`check_urls` で稼働を確かめる。
-   対象の slug に既存の `metadata.json` があれば、記録した現行のバージョンと今の現行を照合し、違えばスイートを書き足す前に持ち越すか再取得する（[`references/suite-authoring.md`](references/suite-authoring.md)「現行が進んだとき」）。
+   対象の slug に `parity-suite` が Playwright で作った `metadata.json`（`style_policy: free` を持たない）があれば、`mode` で分ける。
+   画面のある機能なら、`style_policy` を着手の後に変えた食い違いなので、作り直すかを利用者に確かめる（確かめ方は下記「自律実行」に従う）。作り直さないなら、成果物を作らずに止まる。
+   横断 API とバッチなら、持ち越さずに雛形から作り直し、記録とスイートを採り直す。画面のある機能で作り直すと決めたときも同じにする。
+   `metadata.json` 以外の Playwright のスイートと記録は動かさず、消すかを利用者に確かめるよう報告に書く（原本は `replace-strategy` の `references/project-config.md`「スタイルの方針」）。
+   新側の `new/<target>/replace-metadata.json` は Playwright のスイートで取った green なので、`verify` の前に同じ target の `parity-replace` で green を記録し直すよう、報告に書く。
+   このスキルが作った `metadata.json` があれば、記録した現行のバージョンと今の現行を照合し、違えばスイートを書き足す前に持ち越すか再取得する（[`references/suite-authoring.md`](references/suite-authoring.md)「現行が進んだとき」）。
 2. 部品と設定を置く。`tests/parity/` の部品と `e2e.config.ts` を雛形から置く（既にあれば上書きしない）。置き場所は [`references/suite-authoring.md`](references/suite-authoring.md)「置き場所」にある。
 3. スイートを書く。操作・状態・role ごとの assertion・API を、[`references/suite-authoring.md`](references/suite-authoring.md) に従って `tests/<slug>/` に書く。
    横断 API とバッチは、[`references/api-batch.md`](references/api-batch.md) に従って書き、現行の記録を採る。
@@ -240,8 +245,8 @@ node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mj
   `style_policy: free` では、`spec-parity suite` → `parity-replace` → `spec-parity verify` の順で、`verify` は `parity-replace` と行き来する。
 - `parity-replace` に渡すもの: スイート（`metadata.json` の `suite`）と、差し戻しの入力の `verify.md`。新側の green（`replace-metadata.json` の `suite.new_green`）と反復の回数（`loop.*`）は、`parity-replace` が記録する。
   スイートの起動のコマンドなど、`parity-replace` の側の分岐は `parity-replace` が定める（`parity-replace` の `references/style-free.md`）。`replace-metadata.json` が無い間は、`verify` は止まって案内する。
-- `parity-suite`（`suite` の代わり）と `parity-diff`（`verify` の代わり）は、`style_policy: free` の画面のある機能では止まり、このスキルを案内する。
-  横断 API とバッチは、このスキルで確かめる。1 つの slug で、`parity-suite` の Playwright のスイートと e2e のスイートを混ぜない。
+- `parity-suite`（`suite` の代わり）と `parity-diff`（`verify` の代わり）は、`style_policy: free` では対象に関わらず止まり、このスキルを案内する。
+  1 つの slug で、`parity-suite` の Playwright のスイートと e2e のスイートを混ぜない。
   `parity-component` は、`free` ではモードに関わらず止まる。部品は、機能ごとに `parity-replace` が作る。
 - `golden-dataset`: スイートが前提にするデータを投入する。データの扱いは `parity-suite` の `references/data-discipline.md` に従う。
 - `issue-create` に任せるもの: target の `on_diff` のドキュメントが「起票して止まる」運用を指示するとき、差し戻す代わりに要約を渡して起票する（`gh` で直接起票しない）。

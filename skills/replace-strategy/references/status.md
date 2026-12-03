@@ -106,6 +106,10 @@ open とも closed とも仮定せず、features.md の記述で代わりにし�
    - `overflow`・`runtime_errors`・`design_review`・`human_review` のうち、通っていないものと承認が無いものを名前で挙げる。承認の欄と同じ値が `approvals` に無い承認も、承認が無いものとして挙げる`unverified` は項目 3 の未検証の領域に入れる
    - キーが無ければ「未記録」として示し、通ったとも 0 件とも読まない
    - スイートの有無と強度は、`reproduce` と同じく `metadata.json` と `strength.md` から導く（`suite.current_green` と `strength.validated`）
+
+   設定の `style_policy` が `free` なのに、`metadata.json` が `style_policy: free` を持たない slug は、`parity-suite` が Playwright で作った成果物である。
+   この slug は、「`spec-parity suite` で採り直しが要る」と示す（[`project-config.md`](project-config.md)「スタイルの方針」）。
+   `free` では `parity-diff` がこの slug で止まるので、`diff-metadata.json` の `converged` を収束として示さない。
 2. 他の機能を待っている差分が解けたかの検出。`diff-metadata.json` の `blocked_by[]` をすべての slug × target で集める。
    依存先が同じ target で新側の green（`new/<target>/replace-metadata.json` の `suite.new_green` が true）になっているものを並べる。
    これは「依存先が実装されたので、依存元の `parity-diff` を実行し直せば解ける可能性がある差分」である。

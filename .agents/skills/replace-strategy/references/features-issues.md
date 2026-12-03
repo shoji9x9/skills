@@ -200,7 +200,7 @@
 - 横断 API は、リソース単位で Issue にまとめる。同じリソースを扱う横断 API は 1 つの Issue にする（例: ユーザー一覧の取得とユーザー詳細の取得は「ユーザー」の Issue）。
   すべての横断 API を 1 つの Issue にまとめず、API ごとに 1 Issue も作らない。粒度の基準はリソースである
 - 横断 API はバックエンドだけで、パリティスイートの作り方も画面駆動ではなく API の record/replay になる。
-  そのため、機能 Issue とはワークフローが違う（`parity-suite` / `parity-replace` の API モード）
+  そのため、機能 Issue とはワークフローが違う（`parity-suite` か `spec-parity` と、`parity-replace` の API モード）
 
 ## Issue の種類（6 つ）
 
@@ -237,11 +237,11 @@
   `parity-replace` の完了（新側の green と検証コマンド）は、値・ラベル・役割しか見ない。機能 Issue の余白・幅・罫線・背景といった見た目は、`parity-diff` だけが見る。
   横断 API・バッチ Issue でも、例外の承認・判断待ちの解消・採取物の健全性を含む収束の条件は、`parity-diff` だけが判定する。
   この項が無いと、チェックを埋めきった Issue が、`parity-diff` を通らないまま閉じられる
-- 設定の `style_policy` が `free`（意味は [`project-config.md`](project-config.md)「スタイルの方針」）なら、機能 Issue に限って、上の項を次の文面に置き換える。
-  横断 API・バッチ Issue は、`free` でも上の文面のままにする。
+- 設定の `style_policy` が `free`（意味は [`project-config.md`](project-config.md)「スタイルの方針」）なら、機能・横断 API・バッチ Issue の上の項を、次の文面に置き換える。
   「`<slug>` について、`parity-replace` と同じ target で `spec-parity verify` を実行する。
   `.replace/parity/<slug>/new/<target>/verify-metadata.json` の `converged: true` まで進める。デザインの点検と、人が新側の画面を確かめた承認の記録と、操作中のエラーを許容か環境ノイズとした承認の記録を含む。スイートが green なことだけで完了と報告しない」
-  `free` の機能 Issue に `parity-diff` の項を置くと、`parity-diff` は画面のある機能で止まるので、その項は満たせないまま残る
+  横断 API・バッチ Issue では、「デザインの点検と、人が新側の画面を確かめた承認の記録と、」を除く。`spec-parity verify` は、横断 API とバッチで画面にだけ当てる確かめを行わないからである。
+  `free` の Issue に `parity-diff` の項を置くと、`parity-diff` は `free` で止まるので、その項は満たせないまま残る
 
 ### 機能 Issue
 
@@ -313,13 +313,14 @@
   書いて渡すだけでは、消費側に届かない。
   消費側が未起票なら、その機能 Issue の本文に入れる。すでに起票済みなら、その本文に足すところまでが、この Issue の起票の作業である（手順は下記「[塞ぎ方](#塞ぎ方)」）
 - 画面が無くても旧 API の実際の応答が正解になるので、消費側の機能を待たずに仕様は確定する。パリティスイートは 1 度だけ書いて共有し、機能ごとに重複して書かない
-- 新側の検証（`parity-replace` の green 化・`parity-diff`）の前に、対象のリソースのテーブルに `golden-dataset`（フェーズ B）で投入されている必要がある。新側の DB にデータが入っていないと、値の比較が成り立たない
+- 新側の検証（`parity-replace` の green 化・`parity-diff`。`style_policy: free` では `spec-parity verify`）の前に、対象のリソースのテーブルに `golden-dataset`（フェーズ B）で投入されている必要がある。新側の DB にデータが入っていないと、値の比較が成り立たない
 
 ### バッチ Issue
 
 - 対象のバッチ、入力（ゴールデンデータセットと入力ファイル）、比較する出力（DB 状態・生成ファイル）
 - ワークフローは、姉妹スキルのバッチモードで次の順に進む。
   `parity-suite` が現行の出力をベースラインとして採る → `parity-replace` が新側を実装する → `golden-dataset`（フェーズ B）で新側に投入する → `parity-diff` が決定論的に比べる
+  `style_policy: free` なら、`parity-suite` を `spec-parity suite` に、`parity-diff` を `spec-parity verify` に置き換える
 
 ### その他 Issue
 
@@ -345,7 +346,7 @@
 **起票で保証されるのは「行に Issue 番号が付いた」ことまでで、その行が誰かの完了の条件になったことではない。**
 起票の単位はインベントリの行で（種類ごとの単位は上記「Issue の種類」）、ページ単位の分割は Issue の中のフェーズで行う（上記「機能 Issue」）。
 機能・横断 API・バッチ・共通部品の行は Issue を 1 対 1 で持ち、番号を他の行と共有しない。
-下流（`parity-replace` / `parity-suite` / `parity-diff`、`style_policy: free` の機能は `spec-parity`、部品は `parity-component`）は、slug ごとに、その行の Issue 番号で着手する。
+下流（`parity-replace` / `parity-suite` / `parity-diff`、`style_policy: free` では `spec-parity`、部品は `parity-component`）は、slug ごとに、その行の Issue 番号で着手する。
 そのため、番号を共有した 2 行は同じブランチ・PR の流れにまとめられ、別々に進められなくなる。
 
 それでも、実際の起票は行の粒度からずれる。複数の行が 1 つの番号を共有したり、受け入れ条件が行の一部しか名前で示さなかったり、1 行が複数の Issue に散ったりする。
@@ -547,5 +548,5 @@ Issue 列が埋まっていることを、引き受けの根拠にしない。�
 
 9. 完了したら、起票した Issue の実施に必要な姉妹スキルがインストールされているかを確かめる。
    対象は `golden-dataset` / `parity-suite` / `parity-replace` / `parity-diff` で、共通部品 Issue を起票したら `parity-component` も含む。
-   `style_policy: free` で機能 Issue を起票したら、`spec-parity` も含む（横断 API・バッチ Issue のために、`parity-suite` と `parity-diff` も外さない）。
+   `style_policy: free` なら、`parity-suite` と `parity-diff` の代わりに `spec-parity` を含む。
    インストールされていなければ、`gh skill install` の手順を案内する

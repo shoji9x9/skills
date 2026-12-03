@@ -8,12 +8,16 @@
 target を解決する前に、設定の `style_policy` を読む（`skill-config.mjs get replace-strategy style_policy --raw`。キーが無ければ `reproduce`）。
 意味の原本は `replace-strategy` の `references/project-config.md`「スタイルの方針」である。
 
-- `free` で、対象の slug が画面のある機能なら、成果物を作らずに止まり、同じ target の `spec-parity verify --feature <slug> --target <target>` を案内する。
-  `spec-parity` は新側の記録を target ごとに分けて置くので、target を省いた案内では、利用者が別の target で確かめうる。
-  画面のある機能かは、`.replace/parity/<slug>/metadata.json` の `mode: feature` で決める。このファイルが無ければ、`.replace/features.md` の機能一覧に slug があることで決める。
-  `free` の機能の `metadata.json` は `spec-parity suite` が作るもので、このスキルが比べる視覚ベースラインもノイズ基準値も持たない。
+- `free` なら、対象の slug に関わらず（画面のある機能・横断 API・バッチ）、成果物を作らずに止まる。案内の先は、`.replace/parity/<slug>/metadata.json` で決める。
+  - `spec-parity suite` の成果物（`style_policy: free`・`suite.runner: e2e`）なら、同じ target の `spec-parity verify --feature <slug> --target <target>` を案内する。
+    `spec-parity` は新側の記録を target ごとに分けて置くので、target を省いた案内では、利用者が別の target で確かめうる。
+  - ファイルが無ければ、`spec-parity suite --feature <slug>` を案内する。
+  - それ以外（`parity-suite` が Playwright で作った成果物で `style_policy: free` を持たないものなど）は、`metadata.json` の `mode` で分ける。
+    横断 API（`api-resource`）とバッチ（`batch`）なら、`spec-parity suite --feature <slug>` での採り直しを案内する。
+    画面のある機能（`feature`）なら、`style_policy` を着手の後に変えた食い違いとして報告し、作り直すかを利用者に確かめるよう案内する。作り直すと決めたときの実行先が `spec-parity suite` である。
+    どちらも原本は `replace-strategy` の `references/project-config.md`「スタイルの方針」である。
+  - `spec-parity suite` の成果物は、このスキルが比べる視覚ベースラインもノイズ基準値も持たない。Playwright の成果物は `free` では採り直す対象なので、このスキルは比べない。
 - `free` では、`--component-change` も止まる。共通部品を画面より先に作る方針（`parity-component`）を使わないので、再検証する部品の照合が無いからである。
-- 横断 API（`api-resource`）とバッチ（`batch`）は、`free` でも止めずに次へ進む。
 - 読み取りがエラー（終了コード 1）なら、`reproduce` と見なして続けずに止まる。
 - この確認は設定と成果物だけで済むので、target の起動より先に行う。止まる機能のために新側を起動しない。
 
