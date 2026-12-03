@@ -13,9 +13,11 @@
 
 import { test, expect } from "vitest";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { Script } from "node:vm";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { makeTempDir } from "../../lib/testing/test-tmpdir.ts";
 import { CHILD_TIMEOUT_MS } from "../../lib/testing/child-timeout.ts";
 
@@ -88,4 +90,24 @@ test.each(VENDORED_WITH_PAGE)("%s は %s を欠くと import できない", (too
   const r = importCopy(copyTool(tool, []));
   expect(r.status).not.toBe(0);
   expect(r.stderr).toMatch(/ERR_MODULE_NOT_FOUND/);
+});
+
+/** スペックから import しない（CLI としてだけ起動する）ので、CommonJS で読める必要の無いツール。 */
+const CLI_ONLY_TOOLS = new Set(["skills/parity-suite/scripts/trait-compare.mjs"]);
+
+/** スペックから import するツールと、一緒にコピーする page ファイル。 */
+const SPEC_IMPORTED_FILES = [
+  ...VENDORED_TOOLS.filter((tool) => !CLI_ONLY_TOOLS.has(tool)),
+  ...VENDORED_WITH_PAGE.flatMap(([tool, page]) => [tool, join(dirname(tool), page)]),
+];
+
+// package.json に "type": "module" の無いプロジェクトでは、Playwright はスペックが import するファイルを CommonJS に変換して読む。
+// 同じ変換を TypeScript の transpileModule で当て、スクリプトとして構文を解析できることを確かめる（Issue #1206）。
+// import.meta が残ると、解析の時点で SyntaxError になる。実行はしないので、隣のファイルの解決には依らない。
+// Playwright の変換そのものではないので、確かめるのは CommonJS のスクリプトとして解析できない構文（import.meta・top-level await）だけである。
+test.each(SPEC_IMPORTED_FILES)("%s は CommonJS に変換しても構文を解析できる", (file) => {
+  const out = ts.transpileModule(readFileSync(join(repoRoot, file), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  expect(() => new Script(out, { filename: file })).not.toThrow();
 });

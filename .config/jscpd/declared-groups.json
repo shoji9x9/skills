@@ -215,7 +215,6 @@
       "skills/parity-diff/scripts/source-version.mjs",
       "skills/parity-replace/scripts/skill-config/skill-config.mjs",
       "skills/parity-replace/scripts/source-version.mjs",
-      "skills/parity-suite/scripts/header-normalize.mjs",
       "skills/parity-suite/scripts/lib/cli.mjs",
       "skills/parity-suite/scripts/skill-config/skill-config.mjs",
       "skills/parity-suite/scripts/source-version.mjs",

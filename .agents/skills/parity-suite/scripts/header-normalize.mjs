@@ -19,11 +19,10 @@
 // TypeScript 構文は使わない（型は JSDoc）。スイートからはコピー（suite.tools）を import して使う。
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, dirname } from "node:path";
 
 // 利用者のプロジェクトへ 1 ファイルだけコピーして使うので、隣のファイルを import しない。
-// `scripts/lib/` の helper（配列・オブジェクト・空でない文字列の型ガード、引数の読み取り、CLI の起動の判定）を同じ内容でここに持つ（一致は identical-copies の組で確かめる）。
+// `scripts/lib/` の helper（配列・オブジェクト・空でない文字列の型ガード、引数の読み取り）を同じ内容でここに持つ（一致は identical-copies の組で確かめる）。
 // is-array-js:begin
 /**
  * `T` のうち配列の部分。`unknown` と `any` は `unknown[]`、配列を含みうる型は `unknown[]` との交差にする。
@@ -758,29 +757,29 @@ function writeNormalized(path, list, io) {
   return 0;
 }
 
-// CLI として起動されたかは、両辺を実パスに解決してから突き合わせて判定する。起動時のパス（process.argv[1]）は
-// シンボリックリンクを解決せず、--preserve-symlinks-main では import.meta.url も解決しない。片側だけを解決すると、
-// シンボリックリンクから起動したときに main() が呼ばれず、何も出力せずに exit 0 で終わる。
-// 1 ファイルだけコピーして使うので import せず、parity-suite スキルの `scripts/lib/cli.mjs` の印の間と同じ関数をここに持つ。
-// cli-entry-js:begin
+// CLI として起動されたかは、起動時のパス（process.argv[1]）を実パスに解決し、ファイルの名前が CLI_FILE_NAME かで判定する。
+// 自分のパスを知るには import.meta.url が要る。
+// しかし、package.json に "type": "module" の無いプロジェクトでは、Playwright はスペックが import するこのファイルを
+// CommonJS に変換して読むので、import.meta の構文で読み込みに失敗する。
+// そのため import.meta を使わず、コピーはこの名前のまま置く取り決めにする（references/api-batch.md「応答ヘッダー」）。
+// 実パスに解決するので、別の名前のシンボリックリンクから起動しても main() が呼ばれる。
+const CLI_FILE_NAME = "header-normalize.mjs";
+
 /**
  * CLI として起動されたか。
- * @param {string} moduleUrl 呼び出し元のモジュールの URL
  * @returns {boolean}
  */
-function isCliEntry(moduleUrl) {
+function isCliEntry() {
   const entry = process.argv[1];
   if (!entry) return false;
-  const self = fileURLToPath(moduleUrl);
   try {
-    return realpathSync(entry) === realpathSync(self);
+    return basename(realpathSync(entry)) === CLI_FILE_NAME;
   } catch {
     // 実パスへの解決に失敗したら、起動時のパスのまま突き合わせる（何もせずに終わるより、誤って起動する方を選ぶ）。
-    return entry === self;
+    return basename(entry) === CLI_FILE_NAME;
   }
 }
-// cli-entry-js:end
 
-if (isCliEntry(import.meta.url)) {
+if (isCliEntry()) {
   process.exit(main(process.argv.slice(2)));
 }
