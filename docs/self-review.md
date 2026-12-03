@@ -106,7 +106,7 @@ gh run download <run の ID> --name self-review-execution-<試行の番号> --di
 | 文書に書いた内容が事実として正しいか（外部のツールの挙動・API の形など）。点検は文書の間の食い違いを見るだけで、外部の事実とは比べない | 無い。外部ツールの形は、書く人が公式のドキュメントで確かめる（`.agents/rules/external-tool-format-verification.md`） |
 | コードの誤り（バグ） | ユニットテストとミューテーションテスト（[`testing.md`](testing.md)）、`oxlint`・`tsc`、push の前のレビュー |
 | セキュリティ（リポジトリのコード・ワークフロー） | `security-audit.yml`・CodeQL・zizmor・`/security-review`（[`security-scanning.md`](security-scanning.md)） |
-| 依存の脆弱性 | Dependabot alerts と `pnpm audit`（[`vulnerability-handling.md`](vulnerability-handling.md)） |
+| 依存の脆弱性 | Dependabot alerts（[`vulnerability-handling.md`](vulnerability-handling.md)） |
 | 文章の表現（使わない語・時期に依る記述） | textlint（`scripts/gates/prose/lint-prose.ts`）と `check-time-sensitive-prose.ts` |
 | 文書の参照・節名の実在と、参照の向き | `check-doc-refs.ts` |
 | JavaScript・TypeScript の使われていないコードと、重複したコード | fallow と jscpd |

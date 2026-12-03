@@ -25,9 +25,9 @@ import { extsOf, read, repoImports, repoRoot } from "./lint-scope-helpers.ts";
 
 const expected = agentCopyGlobs(repoRoot);
 
-test("実リポジトリにコピーと private skill がそれぞれ 1 件以上ある（以下の比較が空集合どうしにならない）", () => {
+// private skill は 0 件でもよい（見つける処理は source-scope.test.ts が合成したディレクトリで確かめる）。
+test("実リポジトリにコピーが 1 件以上ある（以下の比較が空集合どうしにならない）", () => {
   expect(copySkillNames(repoRoot).length).toBeGreaterThan(0);
-  expect(sourceSkillNames(repoRoot).length).toBeGreaterThan(0);
 });
 
 // ---- markdownlint-cli2 ----
@@ -37,7 +37,7 @@ const reincluded = globs
   .map((g) => /^\.agents\/skills\/([^/!*]+)\/\*\*\/\*\.md$/.exec(g)?.[1])
   .filter((name) => name !== undefined);
 
-test("private skill が 1 件以上あり、すべてを名前で含め直している", () => {
+test("実リポジトリの private skill をすべて名前で含め直し、それ以外を含め直さない", () => {
   expect(reincluded.sort()).toEqual(sourceSkillNames(repoRoot));
 });
 
