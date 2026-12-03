@@ -77,10 +77,16 @@ async function bodyOf(res: Response): Promise<Json> {
   } catch {
     return fileDigest(bytes);
   }
-  const type = res.headers.get("content-type") ?? "";
-  if (!type.includes("json")) return text;
+  if (!isJsonDocument(res.headers.get("content-type"))) return text;
   const parsed: Json = JSON.parse(text);
   return parsed;
+}
+
+// 1 つの JSON 文書を返すメディアタイプ（application/json と、+json で終わるもの）だけを解析する。
+// application/x-ndjson のように複数の文書を並べる形は、文字列のまま記録する。
+function isJsonDocument(contentType: string | null): boolean {
+  const type = (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  return type === "application/json" || type.endsWith("+json");
 }
 
 /**
