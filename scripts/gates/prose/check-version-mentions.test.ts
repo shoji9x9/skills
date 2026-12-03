@@ -10,7 +10,9 @@
 // |              | package.json と mise.toml の食い違い / 依存が null / packageManager が文字列でない       |
 // |              | 依存と packageManager の食い違い                                                         |
 // | mise ls      | object でない / 値が配列でない / source.path が無い（環境変数など）/ requested_version が無い |
-// |              | リポジトリの中の別の設定（mise.<env>.toml など）の宣言 / 宣言したと解決したの違い        |
+// |              | version が無い / リポジトリの中の別の設定（mise.<env>.toml など）の宣言                  |
+// | 宣言と解決   | 同じ X.Y.Z / 範囲（major・minor）と、その範囲で解決した X.Y.Z / 範囲の外で解決した値     |
+// |              | 宣言を接頭辞に持つが区切りの違う値（26 と 260.1.0）/ 解決できず範囲のまま残った値        |
 // |              | mise.toml の宣言が 1 件も無い / 起動できない・0 以外で終わる（例外をそのまま返す）       |
 // |              | 1 つのツールに複数のバージョン                                                           |
 // | 名前の書き方 | 空白 / v / @ / バッククォート / 大文字 / 呼び名（Playwright・Node.js）                   |
@@ -186,6 +188,7 @@ test("mise.toml が 1 つのツールに複数のバージョンを宣言する�
   const miseList: MiseList = (root) =>
     JSON.stringify({
       node: ["26.12.1", "24.0.0"].map((v) => ({
+        version: v,
         requested_version: v,
         source: { path: join(root, "mise.toml") },
       })),
@@ -212,21 +215,57 @@ test("リポジトリの中の別の設定が mise.toml の宣言を上書きし
   expect(() => declaredVersions(makeRepo({}), miseList)).toThrow("上書き");
 });
 
-test("mise.toml の宣言は宣言した値と比べ、X.Y.Z で固定しない宣言は比べられないとして例外にする", () => {
-  const miseList =
-    (requested: string): MiseList =>
-    (root) =>
-      JSON.stringify({
-        node: [
-          {
-            version: "26.12.1",
-            requested_version: requested,
-            source: { path: join(root, "mise.toml") },
-          },
-        ],
-      });
-  expect(declaredVersions(makeRepo({}), miseList("26.12.1")).get("node")).toBe("26.12.1");
-  expect(() => declaredVersions(makeRepo({}), miseList("26"))).toThrow("X.Y.Z でなく");
+/** mise.toml の node の宣言（requested）と、mise が解決したバージョン（version）を返す mise ls の偽物。 */
+const resolvedMise =
+  (requested: string, version: string): MiseList =>
+  (root) =>
+    JSON.stringify({
+      node: [{ version, requested_version: requested, source: { path: join(root, "mise.toml") } }],
+    });
+
+test.each([
+  ["X.Y.Z の宣言", "26.12.1", "26.12.1"],
+  ["major の範囲", "26", "26.13.1"],
+  ["minor の範囲", "3.15", "3.15.2"],
+])("mise.toml の宣言は、その範囲で解決したバージョンと比べる: %s", (_name, requested, version) => {
+  expect(declaredVersions(makeRepo({}), resolvedMise(requested, version)).get("node")).toBe(
+    version,
+  );
+});
+
+test.each([
+  {
+    name: "範囲の外で解決した",
+    requested: "26",
+    version: "25.9.0",
+    message: "範囲に、解決したバージョン",
+  },
+  {
+    name: "宣言を接頭辞に持つが区切りが違う",
+    requested: "26",
+    version: "260.1.0",
+    message: "範囲に、解決したバージョン",
+  },
+  {
+    name: "X.Y.Z の宣言と違う値に解決した",
+    requested: "26.12.1",
+    version: "26.12.2",
+    message: "範囲に、解決したバージョン",
+  },
+  { name: "解決できず範囲のまま残った", requested: "26", version: "26", message: "X.Y.Z でなく" },
+])(
+  "mise.toml の宣言と解決したバージョンを比べられないときは例外にする: $name",
+  ({ requested, version, message }) => {
+    expect(() => declaredVersions(makeRepo({}), resolvedMise(requested, version))).toThrow(message);
+  },
+);
+
+test("mise.toml の宣言に version が無いときは例外にする", () => {
+  const miseList: MiseList = (root) =>
+    JSON.stringify({
+      node: [{ requested_version: "26", source: { path: join(root, "mise.toml") } }],
+    });
+  expect(() => declaredVersions(makeRepo({}), miseList)).toThrow("version が無い");
 });
 
 test("mise を起動するときは、mise.toml を上書きする環境変数を外し、上書きの設定を読ませない", () => {

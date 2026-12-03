@@ -12,6 +12,23 @@ npm は使わず、`package-lock.json` を作らない。誤ってほかのパ�
 配布スキルに同梱するパッケージ（`docs/tooling.md`「同梱するパッケージの更新」）も、キャレットで指定する。
 同梱物の先頭のコメントと `NOTICE.md` に書くバージョンは、`node_modules` に入ったバージョンから作るので、`package.json` の範囲とは関係しない。
 
+## mise のツールのバージョンの指定
+
+`mise.toml` のツールは、`package.json` の依存と同じく範囲で指定する。実際に入るバージョンは `mise.lock` で決まり、CI は `mise.lock` のとおりに入れるからである。
+範囲で書くと、`mise upgrade` と `mise upgrade --vulnerable` が、`--bump` を付けずに範囲の中の新しいバージョンへ上げられる。
+
+範囲の粒度は、ツールの互換が無くなるバージョンの区切りで決める。
+
+- semver に従うツール（node・gitleaks・zizmor など）は、major だけを書く（`node = "26"`）
+- minor で互換が無くなるツールは、minor まで書く。python は minor で非推奨の機能を削除し、0.x のツール（shellcheck）は minor が互換の区切りになる
+
+pnpm だけは、厳密なバージョン（`pnpm = "12.23.0"`）で書く。
+pnpm は `package.json` の `packageManager` と同じバージョンにそろえる（「pnpm を bump する」）。`packageManager` は完全なバージョンしか書けない。
+範囲で書くと、`mise upgrade` が `mise.lock` の pnpm だけを上げ、`packageManager` と食い違う。
+
+範囲を変えたら、`mise lock` を実行して `mise.lock` を作り直し、空の環境から `mise install --locked` で入ることを確かめる（「lock を作る mise を CI とそろえる」）。
+`mise.lock` の entry に範囲の指定（`specifiers`）を書く形式では、範囲を変えると `mise.lock` を作り直すまで `mise install --locked` が失敗する。
+
 ## pnpm を bump する
 
 バージョンを書いた 4 か所をすべて同じバージョンにそろえる。手順は次のとおりである。

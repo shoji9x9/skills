@@ -1,0 +1,106 @@
+name: mise audit
+
+# mise で管理するツール（mise.toml）のバージョンを、`mise audit` で OSV.dev の advisory と照合し、見つかったものを追跡 Issue に載せる。
+# Dependabot alerts と pnpm audit は pnpm-lock.yaml の npm の依存だけを見るので、mise のツールはこのワークフローで確かめる。
+# 判定は scripts/weekly/mise-audit.ts にあり、見つかったときの直し方は docs/vulnerability-handling.md「mise のツールの脆弱性」にある。
+# PR の必須チェックにしない。advisory は PR と関係なく公開されるので、必須にすると無関係な PR が止まる。
+on:
+  schedule:
+    # 毎週月曜 09:30 JST（00:30 UTC）。週次の処理の一覧と、cron を変えるときの確かめ方は docs/weekly-schedule.md にある。
+    - cron: "30 0 * * 1"
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  audit:
+    name: Audit mise tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      # 追跡 Issue のタイトルは「接頭辞 + 確認した日」。実行のたびにリネームし、open な 1 本は最後に確認した日を示す。
+      ISSUE_TITLE_PREFIX: "mise audit vulnerable tool versions"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # mise のバージョンを指定しないので、mise-action は最新の mise を入れる（`mise audit` は 2026.11.12 から）。
+      # mise audit はツールを入れずに mise.lock のバージョンで照合するので、スクリプトを動かす node だけを入れる。
+      # mise-audit.ts は外部のパッケージを import しないので、pnpm install はしない。
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node
+      # 作成・更新・クローズを 1 ステップに置く。照会は outdated.yml と同じ同梱スクリプトを使う。
+      # 前回の本文から差分（新規・継続・解消）を出すので、検出の前に追跡 Issue を照会する。
+      # 確かめられなかったとき（OSV.dev に接続できない・mise audit が無い・出力の形が違う）は、スクリプトが 1 で終わり、
+      # 追跡 Issue を触る前にジョブを失敗させる。そのため、「advisory なし」として閉じることは無い。
+      - name: Detect advisories and update tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRACKING_LIB: skills/kaizen/scripts/tracking-issue-lib.sh
+        run: |
+          set -o pipefail
+          mise --version
+          title="$ISSUE_TITLE_PREFIX ($(date -u +%F))"
+          # shellcheck source=/dev/null
+          . "$TRACKING_LIB"
+          resolve_tracking_issues
+          number="${numbers[0]-}"
+          if [ "${#numbers[@]}" -gt 1 ]; then
+            echo "追跡 Issue が ${#numbers[@]} 件ある（番号: ${numbers[*]}）" >&2
+          fi
+
+          body="$RUNNER_TEMP/issue-body.md"
+          comment="$RUNNER_TEMP/issue-comment.md"
+          previous_args=()
+          if [ -n "$number" ]; then
+            gh issue view "$number" --json body --jq .body >"$RUNNER_TEMP/previous-body.md"
+            previous_args=(--previous "$RUNNER_TEMP/previous-body.md")
+          fi
+          node scripts/weekly/mise-audit.ts --out "$body" --comment-out "$comment" "${previous_args[@]}" |
+            tee "$RUNNER_TEMP/detect.log"
+          due="$(sed -n 's/^due=//p' "$RUNNER_TEMP/detect.log" | tail -n 1)"
+          case "$due" in
+          '' | *[!0-9]*)
+            echo "due の件数を読めない: \"$due\"。追跡 Issue を触らずに失敗させる" >&2
+            exit 1
+            ;;
+          esac
+          cat "$body" "$comment"
+
+          if [ "$due" -eq 0 ]; then
+            if [ "${#numbers[@]}" -gt 0 ]; then
+              # 一致した全部を閉じる。タイトルは最後に確認した日のまま残す。
+              # 差分は number の本文と比べたものなので、number にだけ書く。通知を 1 件にするため、クローズの文も同じコメントに入れる。
+              warn_if_truncated "窓の外に閉じ残した追跡 Issue がある可能性がある"
+              closing="mise のツールに advisory はありません。自動でクローズします。"
+              printf '\n%s\n' "$closing" >>"$comment"
+              gh issue comment "$number" --body-file "$comment"
+              gh issue close "$number"
+              for n in "${numbers[@]:1}"; do
+                gh issue close "$n" --comment "$closing"
+              done
+            else
+              echo "advisory は無く、追跡 Issue も無いので何もしない"
+            fi
+          elif [ -n "$number" ]; then
+            warn_if_truncated "本物の追跡 Issue が窓の外にあり、別の Issue を更新している可能性がある"
+            gh issue edit "$number" --title "$title" --body-file "$body"
+            # 本文の更新だけでは通知が届かないので、差分を書いたコメントを 1 件足す（#508 の追跡 Issue の更新規則）。
+            gh issue comment "$number" --body-file "$comment"
+          else
+            warn_if_truncated "既存の追跡 Issue を取りこぼして重複を作った可能性がある"
+            gh issue create --title "$title" --body-file "$body" --label dependencies
+          fi

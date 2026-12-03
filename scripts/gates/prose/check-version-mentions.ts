@@ -5,8 +5,8 @@
 //
 // - 宣言: package.json の dependencies と devDependencies（バージョンは pnpm-lock.yaml の importers の `.` で解決したもの）、
 //   package.json の packageManager、mise.toml の [tools]。
-//   mise.toml は `mise ls --current --json` で mise に解決させて読む。mise.toml を上書きする設定（mise.local.toml など）は読ませず、
-//   それでも上書きが残ったときは比べられないとして exit 2 にする。
+//   mise.toml は `mise ls --current --json` で mise に解決させて読む。範囲の指定（`node = "26"`）は、mise.lock で解決したバージョンと比べる。
+//   mise.toml を上書きする設定（mise.local.toml など）は読ませず、それでも上書きが残ったときは比べられないとして exit 2 にする。
 //   宣言の無いツール（gh・git・Chrome など）は見ない。
 // - 名前: 宣言の名前と、文書で使う呼び名（ALIASES）。大文字と小文字を区別しない。
 // - 記述: 名前の直後の `X.Y.Z`（`v` と `@` を前に付けた形を含む）。`X` と `X.Y` だけの記述は見ない。
@@ -189,8 +189,9 @@ const runMiseList: MiseList = (root) => {
 /**
  * mise.toml の [tools] の宣言を、mise 自身に解決させて読む（TOML を自前で解析しない）。
  * mise はグローバルの設定の宣言も返すので、`source.path` がリポジトリの mise.toml のものだけを使う。
- * バージョンは宣言した値（`requested_version`）である。X.Y.Z でなければ declaredVersions が例外にする。
- * X.Y.Z で固定しない宣言（`node = "26"`）は、解決した値が mise.lock の有無やマシンごとに変わり、比べる値が決まらないからである。
+ * バージョンは、mise が mise.lock で解決したバージョン（`version`）である。X.Y.Z でなければ declaredVersions が例外にする。
+ * mise.toml はツールを範囲（`node = "26"`）で宣言し、実際に入るバージョンは mise.lock が決める（docs/package-manager.md）。
+ * 解決したバージョンが宣言の範囲に無いとき（mise.lock を作り直していないなど）は、比べる値が決まらないので例外にする。
  * mise.toml が無ければ mise を起動しない。在るのに 1 件も読めない・形が違うときは例外にする。
  */
 function miseTools(root: string, miseList: MiseList): [string, string][] {
@@ -214,7 +215,7 @@ function miseTools(root: string, miseList: MiseList): [string, string][] {
 }
 
 /**
- * mise ls の 1 件が own（リポジトリの mise.toml）の宣言なら、宣言したバージョン（requested_version）を返す。
+ * mise ls の 1 件が own（リポジトリの mise.toml）の宣言なら、解決したバージョン（version）を返す。
  * リポジトリの外の設定（グローバルの設定）の宣言なら undefined。
  * リポジトリの中の別の設定（mise.<env>.toml・mise.local.toml など）と、ファイルを持たない出所（環境変数など）の宣言は、
  * mise.toml の宣言を上書きしていて比べられないので例外にする。読み飛ばすと、そのツールだけが警告なしに突き合わせから抜ける。
@@ -233,9 +234,16 @@ function ownVersion(name: string, entry: unknown, own: string): string | undefin
       `${source.path} が ${name} の宣言を上書きしていて、mise.toml の宣言と比べられない`,
     );
   }
-  const version = entry.requested_version;
-  if (typeof version !== "string")
+  const requested = entry.requested_version;
+  if (typeof requested !== "string")
     throw new Error(`mise ls の ${name} に requested_version が無い`);
+  const version = entry.version;
+  if (typeof version !== "string") throw new Error(`mise ls の ${name} に version が無い`);
+  // 宣言と同じ値か、宣言を先頭に持つ値（"26" に対する "26.13.1"）だけを、宣言の範囲で解決したバージョンとして受け取る。
+  if (version !== requested && !version.startsWith(`${requested}.`))
+    throw new Error(
+      `mise.toml の ${name} の宣言「${requested}」の範囲に、解決したバージョン「${version}」が無く、比べられない`,
+    );
   return version;
 }
 
