@@ -175,7 +175,7 @@ jobs:
       # install_args を渡さないと、mise-action は mise.toml のツールをすべて入れる。資格情報を持つこのジョブで、要らないツールを取得しない。
       # 入力の名前と意味は、固定した SHA の action.yml（install_args: Arguments to pass to `mise install`）で確かめた。
       # 失敗しても点検は止めない。表が無ければ、手順が項目 9 を点検せずに notes にそう書く。
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         id: mise
         if: steps.model.outputs.valid == 'true'
         continue-on-error: true
@@ -192,7 +192,7 @@ jobs:
         continue-on-error: true
         # ジョブの上限（60 分）より先に止め、時間切れを outcome の failure として tracking-issue に渡す。
         timeout-minutes: 50
-        uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -309,7 +309,7 @@ jobs:
           persist-credentials: false
       # 本文を作るスクリプトを動かすのは、結果を受け取れた週だけなので、node と依存もその週だけ入れる。
       # 準備が失敗しても、次のステップで理由を Issue に書けるよう、ここではジョブを止めない。
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         id: mise
         if: needs.review.outputs.outcome == 'success'
         continue-on-error: true
