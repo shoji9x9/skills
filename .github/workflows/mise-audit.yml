@@ -39,7 +39,7 @@ jobs:
       # mise のバージョンを指定しないので、mise-action は最新の mise を入れる（`mise audit` は 2026.11.12 から）。
       # mise audit はツールを入れずに mise.lock のバージョンで照合するので、スクリプトを動かす node だけを入れる。
       # mise-audit.ts は外部のパッケージを import しないので、pnpm install はしない。
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           install_args: node
       # 作成・更新・クローズを 1 ステップに置く。照会は outdated.yml と同じ同梱スクリプトを使う。
