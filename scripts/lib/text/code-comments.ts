@@ -386,7 +386,7 @@ function execErrorDetail(error: unknown): string {
 }
 
 /** 実行環境にツールが無いことを表す取り出しの失敗（shellComments が missingTool を付けて投げる）。 */
-export type MissingToolError = Error & { missingTool: true };
+type MissingToolError = Error & { missingTool: true };
 
 /** 取り出しの失敗が、ツールが無いことによるものか。 */
 export function isMissingToolError(error: unknown): error is MissingToolError {

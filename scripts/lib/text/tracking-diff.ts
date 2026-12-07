@@ -130,7 +130,7 @@ export function trackingKeys<T>(spec: {
   };
 }
 
-export type TrackingCli = { out: string; commentOut: string; previous: string | undefined };
+type TrackingCli = { out: string; commentOut: string; previous: string | undefined };
 const CLI_NAMES = ["out", "comment-out", "previous"];
 
 /**
@@ -171,7 +171,7 @@ export function parseTrackingCli(args: readonly string[]): TrackingCli | null {
 /** 種類・対象・内容を持つ検出。種類と対象から識別子を作る点検（費用の指標・単価表の差）が使う。 */
 export type KindFinding<K extends string> = { kind: K; target: string; detail: string };
 
-export type KindTracking<K extends string> = ReturnType<typeof trackingKeys<KindFinding<K>>> & {
+type KindTracking<K extends string> = ReturnType<typeof trackingKeys<KindFinding<K>>> & {
   keyOf: (finding: KindFinding<K>) => string;
   /** 検出の表（種類・対象・内容・前回から）の行。検出が 0 件なら空の配列にする。 */
   table: (

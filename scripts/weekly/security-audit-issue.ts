@@ -36,9 +36,9 @@ const SEVERITIES = ["critical", "high", "medium", "low", "informational"] as con
 const PROFILES = ["quick", "standard", "deep"] as const;
 const RUN_STATUSES = ["complete", "incomplete"] as const;
 
-export type Verdict = (typeof VERDICTS)[number];
-export type Severity = (typeof SEVERITIES)[number];
-export type Item = { id: string; verdict: Verdict; severity: Severity | null };
+type Verdict = (typeof VERDICTS)[number];
+type Severity = (typeof SEVERITIES)[number];
+type Item = { id: string; verdict: Verdict; severity: Severity | null };
 export type Summary = {
   run_status: (typeof RUN_STATUSES)[number];
   incomplete_reason: string | null;

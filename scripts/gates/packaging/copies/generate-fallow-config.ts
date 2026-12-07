@@ -47,10 +47,10 @@ export const OUTPUT_PATH = ".fallowrc.json";
 /** fallow が読む拡張子。 */
 const SOURCE_EXT = /\.(?:[cm]?[jt]sx?)$/;
 
-export type IgnoreExport = { file: string; exports: string[] };
+type IgnoreExport = { file: string; exports: string[] };
 
 /** 生成の元にするファイルを、作業ツリーか index から読む。 */
-export type Source = { fromIndex?: boolean };
+type Source = { fromIndex?: boolean };
 
 function readSource(root: string, path: string, { fromIndex = false }: Source): string {
   if (!fromIndex) {

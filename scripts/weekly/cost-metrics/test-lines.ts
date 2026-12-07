@@ -43,7 +43,7 @@ export type TestLinesConfig = {
 };
 
 /** 1 つの時点の、パスごとの行数。 */
-export type Snapshot = {
+type Snapshot = {
   commit: string;
   tests: Map<string, number>;
   implementation: Map<string, number>;

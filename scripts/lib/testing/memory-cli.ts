@@ -2,7 +2,7 @@
 import { parseJsonAs } from "../parse-as.ts";
 
 /** main が受け取る入出力。 */
-export type MemoryIo = {
+type MemoryIo = {
   cwd: string;
   readFile: (path: string) => string;
   write: (s: string) => void;

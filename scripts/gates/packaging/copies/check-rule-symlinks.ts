@@ -46,7 +46,7 @@ export const WIRINGS = [
 // Copilot のコードレビューは instructions の先頭 4,000 文字しか読まない
 // （https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/copilot-code-review）。
 // そのため、レビューで確かめる節を文書の前に置き、その後に続く最初の見出し（reviewedUntil）が 4,000 文字の内側にあることを確かめる。
-export type DocInstruction = { name: string; canon: string; reason: string; reviewedUntil: string };
+type DocInstruction = { name: string; canon: string; reason: string; reviewedUntil: string };
 export const DOC_INSTRUCTIONS: DocInstruction[] = [
   {
     name: "writing-style",

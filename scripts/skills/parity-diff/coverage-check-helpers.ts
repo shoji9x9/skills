@@ -26,10 +26,10 @@ import { CHILD_TIMEOUT_MS } from "../../lib/testing/child-timeout.ts";
 // 必須の欄を消す箇所は `removeField(x, "field")` で書く。
 
 /** 矩形。 */
-export type Rect = { x: number; y: number; width: number; height: number };
+type Rect = { x: number; y: number; width: number; height: number };
 
 /** 非描画の原因になった要素と、その計算後スタイル。 */
-export type HiddenBy = {
+type HiddenBy = {
   target_locator: string;
   locator: string;
   relation: string;
@@ -38,7 +38,7 @@ export type HiddenBy = {
 };
 
 /** 非描画の状態ごとの実測。 */
-export type RenderState = {
+type RenderState = {
   name: string;
   transition: string;
   locator_match_count: number;
@@ -59,7 +59,7 @@ export type NonRenderableEvidence = {
 };
 
 /** fired-without-response の送り方。hit-test の欄は座標操作のときだけ書く。 */
-export type FiredAction = {
+type FiredAction = {
   locator: string;
   method: string;
   detail: string;
@@ -71,7 +71,7 @@ export type FiredAction = {
 };
 
 /** fired-without-response の発火の確認。 */
-export type Fired = { signal: string; detail: string; verified: boolean };
+type Fired = { signal: string; detail: string; verified: boolean };
 
 /** absence_evidence の kind: fired-without-response。 */
 export type FiredEvidence = {
@@ -101,7 +101,7 @@ export type ApplicableStates = {
 };
 
 /** プロファイル部品のインスタンスの列挙。 */
-export type Enumeration = {
+type Enumeration = {
   source: {
     kind: string;
     ref: string;
@@ -128,7 +128,7 @@ export type Item = {
 };
 
 /** 同値クラスの宣言。 */
-export type EquivalenceClass = {
+type EquivalenceClass = {
   id: string;
   axis: string;
   rationale: string;
@@ -137,7 +137,7 @@ export type EquivalenceClass = {
 };
 
 /** 集合の出所の宣言（形は coverage-set-provenance-fixture.ts の setInventory・itemSource が決める）。 */
-export type SetDeclaration = Record<string, unknown>;
+type SetDeclaration = Record<string, unknown>;
 
 export type Component<I> = {
   id: string;
@@ -180,7 +180,7 @@ export type Coverage<I = Instance> = {
 export type ProfiledCoverage = Coverage<ProfiledInstance>;
 
 /** countCoverage と runCli が受け取る網羅表。型崩れの網羅表は invalidInput で渡す。 */
-export type AnyCoverage = Coverage | ProfiledCoverage;
+type AnyCoverage = Coverage | ProfiledCoverage;
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 export const script = join(repoRoot, "skills/parity-diff/scripts/coverage-check.mjs");

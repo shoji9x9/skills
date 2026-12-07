@@ -27,9 +27,9 @@ export const KNOWN_RULES = [
 
 /** 許可が一覧と突き合わせる組（ファイル・規則・一致した文字列）。 */
 type EntryKey = { file: string; rule: string; text: string };
-export type AllowedEntry = EntryKey & { reason: string };
+type AllowedEntry = EntryKey & { reason: string };
 /** チェックが見つけた違反。message があれば失敗の行に text の代わりに出す。 */
-export type Finding = EntryKey & { line: number; message?: string };
+type Finding = EntryKey & { line: number; message?: string };
 
 /** 配布スキルのファイルなら、スキルのディレクトリ（`skills/<name>`）。 */
 export const distributedSkillDir = (file: string): string | null =>
