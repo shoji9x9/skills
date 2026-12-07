@@ -51,6 +51,54 @@
       "rule": "version-mention",
       "text": "pnpm 12.18.0",
       "reason": "pnpm exec の終了コードを実測で確かめたバージョンの記録。配布先の pnpm はこのリポジトリの宣言と関係しない"
+    },
+    {
+      "file": "scripts/skills/spec-parity/applog-records.test.ts",
+      "rule": "version-mention",
+      "text": "@e2e-dev/web 0.16.1",
+      "reason": "spec-parity を e2e 0.24.0・@e2e-dev/web 0.16.1 で確かめた記録（またはそのバージョンからコピーした値の出典）で、入っているバージョンの記述ではない"
+    },
+    {
+      "file": "scripts/skills/spec-parity/applog-records.test.ts",
+      "rule": "version-mention",
+      "text": "e2e 0.24.0",
+      "reason": "spec-parity を e2e 0.24.0・@e2e-dev/web 0.16.1 で確かめた記録（またはそのバージョンからコピーした値の出典）で、入っているバージョンの記述ではない"
+    },
+    {
+      "file": "scripts/skills/spec-parity/perf-records.test.ts",
+      "rule": "version-mention",
+      "text": "e2e 0.24.0",
+      "reason": "spec-parity を e2e 0.24.0・@e2e-dev/web 0.16.1 で確かめた記録（またはそのバージョンからコピーした値の出典）で、入っているバージョンの記述ではない"
+    },
+    {
+      "file": "scripts/skills/spec-parity/runtime-errors-e2e.test.ts",
+      "rule": "version-mention",
+      "text": "@e2e-dev/web 0.16.1",
+      "reason": "spec-parity を e2e 0.24.0・@e2e-dev/web 0.16.1 で確かめた記録（またはそのバージョンからコピーした値の出典）で、入っているバージョンの記述ではない"
+    },
+    {
+      "file": "skills/spec-parity/assets/perf.e2e.template.ts",
+      "rule": "version-mention",
+      "text": "e2e 0.24.0",
+      "reason": "spec-parity を e2e 0.24.0・@e2e-dev/web 0.16.1 で確かめた記録（またはそのバージョンからコピーした値の出典）で、入っているバージョンの記述ではない"
+    },
+    {
+      "file": "skills/spec-parity/references/e2e-runner.md",
+      "rule": "version-mention",
+      "text": "e2e 0.24.0",
+      "reason": "spec-parity を e2e 0.24.0・@e2e-dev/web 0.16.1 で確かめた記録（またはそのバージョンからコピーした値の出典）で、入っているバージョンの記述ではない"
+    },
+    {
+      "file": "skills/spec-parity/references/e2e-runner.md",
+      "rule": "version-mention",
+      "text": "@e2e-dev/web 0.16.1",
+      "reason": "spec-parity を e2e 0.24.0・@e2e-dev/web 0.16.1 で確かめた記録（またはそのバージョンからコピーした値の出典）で、入っているバージョンの記述ではない"
+    },
+    {
+      "file": "skills/spec-parity/scripts/applog-records.mjs",
+      "rule": "version-mention",
+      "text": "e2e 0.24.0",
+      "reason": "spec-parity を e2e 0.24.0・@e2e-dev/web 0.16.1 で確かめた記録（またはそのバージョンからコピーした値の出典）で、入っているバージョンの記述ではない"
     }
   ]
 }
