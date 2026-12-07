@@ -26,6 +26,12 @@ pnpm だけは、厳密なバージョン（`pnpm = "X.Y.Z"` の形）で書く�
 pnpm は `package.json` の `packageManager` と同じバージョンにそろえる（「pnpm を bump する」）。`packageManager` は完全なバージョンしか書けない。
 範囲で書くと、`mise upgrade` が `mise.lock` の pnpm だけを上げ、`packageManager` と食い違う。
 
+`mise.toml` の `minimum_release_age` は、公開から期間がたっていないバージョンを `mise upgrade` と `mise lock` に選ばせない。
+ただし mise は、公開の時刻が日付しか分からないツール（node）を、その日の 0 時に公開されたとして数えるので、最大でほぼ 1 日早く選ぶ。
+そのため、CI の `Supply chain` ジョブで `scripts/gates/supply-chain/check-mise-release-age.ts` を実行し、範囲で書いたツールの `mise.lock` のバージョンが期間を満たすかを、公開の時刻まで含めて確かめる。
+日付しか分からないツールは、スクリプトの `DATE_ONLY_SOURCES` に挙げた GitHub Release の公開時刻で数える。挙げていないツールが日付しか返さなければ、判定できないとして失敗する。そのときは、時刻を取得する先を一覧に足す。
+ツールを上げたら、push の前に手元でも実行する（`gh` の認証が要る）。期間を満たさないと出たら、期間がたってから取り込むか、`mise.lock` を前のバージョンに戻す。
+
 範囲を変えたら、`mise lock` を実行して `mise.lock` を作り直し、空の環境から `mise install --locked` で入ることを確かめる（「lock を作る mise を CI とそろえる」）。
 `mise.lock` の entry に範囲の指定（`specifiers`）を書く形式では、範囲を変えると `mise.lock` を作り直すまで `mise install --locked` が失敗する。
 

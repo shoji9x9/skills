@@ -195,32 +195,40 @@ const runMiseList: MiseList = (root) => {
  * mise.toml が無ければ mise を起動しない。在るのに 1 件も読めない・形が違うときは例外にする。
  */
 function miseTools(root: string, miseList: MiseList): [string, string][] {
+  return ownMiseTools(root, miseList).map(({ name, version }) => [name, version]);
+}
+
+/** mise.toml の 1 件の宣言。requested は書いた値（範囲を含む）、version は mise.lock で解決したバージョン。 */
+export type MiseTool = { name: string; requested: string; version: string };
+
+/** miseTools と同じ読み方で、宣言した値（requested）も返す。 */
+export function ownMiseTools(root: string, miseList: MiseList = runMiseList): MiseTool[] {
   const path = join(root, "mise.toml");
   if (!existsSync(path)) return [];
   const own = realpathSync(path);
   const listed: unknown = JSON.parse(miseList(root));
   if (!isRecord(listed)) throw new Error("mise ls の出力が object でない");
-  const out: [string, string][] = [];
+  const out: MiseTool[] = [];
   for (const [name, entries] of Object.entries(listed)) {
     if (!isArray(entries)) throw new Error(`mise ls の ${name} が配列でない`);
-    const versions = entries.flatMap((entry) => ownVersion(name, entry, own) ?? []);
-    if (versions.length > 1)
+    const tools = entries.flatMap((entry) => ownVersion(name, entry, own) ?? []);
+    if (tools.length > 1)
       throw new Error(
-        `mise.toml が ${name} に複数のバージョン（${versions.join("、")}）を宣言していて、比べるバージョンを決められない`,
+        `mise.toml が ${name} に複数のバージョン（${tools.map((t) => t.version).join("、")}）を宣言していて、比べるバージョンを決められない`,
       );
-    if (versions.length === 1) out.push([name, versions[0]]);
+    if (tools.length === 1) out.push(tools[0]);
   }
   if (out.length === 0) throw new Error("mise.toml の宣言を mise ls から 1 件も読めない");
   return out;
 }
 
 /**
- * mise ls の 1 件が own（リポジトリの mise.toml）の宣言なら、解決したバージョン（version）を返す。
+ * mise ls の 1 件が own（リポジトリの mise.toml）の宣言なら、宣言した値と解決したバージョンを返す。
  * リポジトリの外の設定（グローバルの設定）の宣言なら undefined。
  * リポジトリの中の別の設定（mise.<env>.toml・mise.local.toml など）と、ファイルを持たない出所（環境変数など）の宣言は、
  * mise.toml の宣言を上書きしていて比べられないので例外にする。読み飛ばすと、そのツールだけが警告なしに突き合わせから抜ける。
  */
-function ownVersion(name: string, entry: unknown, own: string): string | undefined {
+function ownVersion(name: string, entry: unknown, own: string): MiseTool | undefined {
   if (!isRecord(entry)) throw new Error(`mise ls の ${name} の要素が object でない`);
   const source = isRecord(entry.source) ? entry.source : {};
   if (typeof source.path !== "string")
@@ -244,7 +252,7 @@ function ownVersion(name: string, entry: unknown, own: string): string | undefin
     throw new Error(
       `mise.toml の ${name} の宣言「${requested}」の範囲に、解決したバージョン「${version}」が無く、比べられない`,
     );
-  return version;
+  return { name, requested, version };
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");

@@ -36,6 +36,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Verify registry signatures
         run: pnpm audit signatures
+      # mise のツールが、公開の時刻から minimum_release_age の期間たったか（docs/package-manager.md「mise のツールのバージョンの指定」）。
+      - name: mise release age
+        run: node scripts/gates/supply-chain/check-mise-release-age.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   lint:
     name: Lint

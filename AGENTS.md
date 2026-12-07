@@ -67,6 +67,7 @@ scripts/                リポジトリ内のツールとテスト（配布し�
     code/               コード・設定ファイルの中身（拡張子・配置・制御文字・YAML・抑止コメント）
     types/              型の検査を外す書き方（JSDoc の型）
     tooling/            lint と整形のツールの対象範囲と起動
+    supply-chain/       依存とツールの取り込み（mise のツールが公開から期間を経たか）
   mutation/             ミューテーションテストのランナー
   coverage/             カバレッジの測定のランナーと、ファイルごとの閾値のチェック
   eval/                 eval の実行・隔離・集計と、evals/ の fixture の生成・チェック
