@@ -110,7 +110,7 @@ exit 91
   return { claudeMarker, directory, invocationLog, stub };
 }
 
-export type RunEvalOptions = {
+type RunEvalOptions = {
   executor?: string;
   config: string;
   prompt: string;

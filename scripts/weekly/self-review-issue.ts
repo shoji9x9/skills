@@ -45,7 +45,7 @@ export type Finding = {
   evidence: string;
   suggestion: string;
 };
-export type Report = { findings: Finding[]; notes: string[] };
+type Report = { findings: Finding[]; notes: string[] };
 
 const isCategory = (value: unknown): value is Category =>
   typeof value === "string" && Object.hasOwn(CATEGORY_LABEL, value);

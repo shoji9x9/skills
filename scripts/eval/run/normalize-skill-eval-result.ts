@@ -32,7 +32,7 @@ type RawUsage = {
   cache_read_input_tokens?: unknown;
 };
 
-export type NormalizedUsage = {
+type NormalizedUsage = {
   input_tokens: number;
   cached_input_tokens: number;
   cache_write_input_tokens: number;
@@ -41,7 +41,7 @@ export type NormalizedUsage = {
   total_tokens: number;
 };
 
-export type SkillEvidence = {
+type SkillEvidence = {
   visibleSkills: string[] | null;
   invokedSkills: string[] | null;
   toolInputTexts: string[] | null;
@@ -99,7 +99,7 @@ type PendingEvidence = {
   input: ToolInput | undefined;
 };
 
-export type ParsedTrace = {
+type ParsedTrace = {
   finalResponse: string;
   usage: NormalizedUsage;
   toolCalls: Record<string, number> | null;
@@ -115,7 +115,7 @@ type SkillFile = { path: string; text: string };
 // Candidate line -> the subject skill's files that contain it.
 export type SkillContentIndex = Map<string, Set<string>>;
 
-export type SkillUsage = {
+type SkillUsage = {
   schema_version: number;
   config: string;
   skill: string;

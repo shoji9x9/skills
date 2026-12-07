@@ -64,7 +64,7 @@ export const updateMarker = (date: string): string => `${UPDATE_MARKER} ${date} 
 const MARKER_DATE = /^<!-- self-review-fix:update (\d{4}-\d{2}-\d{2}) -->/u;
 
 export type Candidate = Pick<Finding, "category" | "path" | "summary" | "suggestion">;
-export type Result = { applied: string[]; skipped: { key: string; reason: string }[] };
+type Result = { applied: string[]; skipped: { key: string; reason: string }[] };
 
 /** パスが直してよいファイルの形か。`.` と `..` の区切りを持つパスは、形が合っても外す（docs/../AGENTS.md など）。 */
 export function isAllowedPath(path: string): boolean {
@@ -197,7 +197,7 @@ export type PrState = {
   comments: { author: Author | null; body: string }[];
 } | null;
 
-export type Decision = { action: "create" | "update" | "hold" | "stop"; reason: string };
+type Decision = { action: "create" | "update" | "hold" | "stop"; reason: string };
 
 /** 日付を含む週の月曜（UTC）を返す。 */
 function weekOf(date: string): string {
@@ -283,7 +283,7 @@ function rows(candidates: readonly Candidate[], keys: readonly string[]): string
   });
 }
 
-export type PrInput = {
+type PrInput = {
   candidates: readonly Candidate[];
   result: Result;
   date: string;

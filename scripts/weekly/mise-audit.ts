@@ -35,12 +35,12 @@ export type Advisory = {
   fixed: string[];
   summary: string;
 };
-export type Unchecked = { tool: string; version: string };
-export type AuditResult = { advisories: Advisory[]; unchecked: Unchecked[] };
+type Unchecked = { tool: string; version: string };
+type AuditResult = { advisories: Advisory[]; unchecked: Unchecked[] };
 
 /** `mise audit --json` を実行した結果。status は終了コード（起動できなければ null）。 */
 export type RunResult = { status: number | null; stdout: string; stderr: string; error?: Error };
-export type Runner = () => RunResult;
+type Runner = () => RunResult;
 
 /** リポジトリの直下。呼び出した位置に関わらず、mise にリポジトリの mise.toml と mise.lock を読ませる。 */
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));

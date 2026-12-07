@@ -25,8 +25,8 @@ export const TEMPLATE = readFileSync(
 );
 
 /** --write の先に書き出された replace-metadata.json のうち、テストが読む項目。 */
-export type DeliveredFile = { kind: string; bytes_match: boolean; referenced: boolean };
-export type Written = {
+type DeliveredFile = { kind: string; bytes_match: boolean; referenced: boolean };
+type Written = {
   slug: string;
   asset_delivery_check: {
     ok: boolean;
@@ -97,7 +97,7 @@ export const SAME_FONTS = {
 };
 
 /** runCheck の入力。省いた項目には、欠陥の無いデフォルトを使う。 */
-export type RunCheckOptions = {
+type RunCheckOptions = {
   ledgerText?: string;
   record?: unknown;
   recordText?: string;

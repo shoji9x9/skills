@@ -16,7 +16,7 @@ const script = join(repoRoot, "skills/replace-strategy/scripts/append-only-check
 export const tempDir = makeTempDirFactory("append-only-check-");
 
 /** parity の metadata.json の未測定の項目（PARITY_METADATA の形）。 */
-export type UnmeasuredEntry = {
+type UnmeasuredEntry = {
   item: string;
   reason: string;
   disposition: string;
@@ -661,7 +661,7 @@ export const historyEntry = (
 });
 
 /** parity の metadata.json の performance（seededPerformance の形）。 */
-export type Performance = {
+type Performance = {
   floors: Record<string, number>;
   relative_floors: Record<string, number>;
   floor_history: ReturnType<typeof historyEntry>[];

@@ -296,7 +296,7 @@ export const VENDORED_PACKAGES = [
   ...MDAST_GFM_PACKAGES,
 ] as const;
 
-export type Finding = { path: string; message: string };
+type Finding = { path: string; message: string };
 
 /** root からの相対パス rel の途中（rel 自身を含む）で、最初に見つかったシンボリックリンクの相対パス。無ければ null。 */
 function symlinkOnPath(root: string, rel: string): string | null {

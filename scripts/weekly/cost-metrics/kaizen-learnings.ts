@@ -282,7 +282,7 @@ function readLogLine(state: LogState, line: string, dir: string): void {
   readHunkLine(state, line);
 }
 
-export type StatusHistory = { events: Map<string, StatusEvent[]>; skipped: number };
+type StatusHistory = { events: Map<string, StatusEvent[]>; skipped: number };
 
 /**
  * `git log -p` の出力（新しい順）から、学びごとの status の事象を古い順に返す。
@@ -434,7 +434,7 @@ function changedTo(
   return count;
 }
 
-export type Recurrence = { name: string; of: string[]; at: number };
+type Recurrence = { name: string; of: string[]; at: number };
 
 export type KaizenMetrics = {
   counts: Record<Status, number>;

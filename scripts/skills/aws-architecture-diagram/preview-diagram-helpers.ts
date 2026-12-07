@@ -36,7 +36,7 @@ case "\${FAKE_CHROME_MODE:-ok}" in
 esac
 `;
 
-export type Run = {
+type Run = {
   args?: string[];
   svg?: string | null;
   svgName?: string;

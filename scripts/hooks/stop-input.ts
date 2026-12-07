@@ -40,7 +40,7 @@ export function parseHookInput(hook: string, input: string): Record<string, unkn
   return payload;
 }
 
-export type StopResponse = { payload: Record<string, unknown>; message: string };
+type StopResponse = { payload: Record<string, unknown>; message: string };
 
 /**
  * 読んだ Stop の入力から、確かめる応答を返す。確かめずに終えるときは終了コードを返す。

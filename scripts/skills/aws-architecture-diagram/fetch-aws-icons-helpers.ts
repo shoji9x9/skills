@@ -13,7 +13,7 @@ export const ICONS_PAGE = "https://aws.amazon.com/architecture/icons/";
 export const PACKAGE_URL =
   "https://d1.awsstatic.com/webteam/architecture-icons/q3-2026/Icon-package_07312026.zip";
 
-export type ZipFile = { name: string; data: string; method?: 0 | 8 | 12 };
+type ZipFile = { name: string; data: string; method?: 0 | 8 | 12 };
 
 /** 標準の ZIP（local header・central directory・EOCD）を組み立てる。 */
 export function zip(files: ZipFile[]): Buffer {
@@ -80,7 +80,7 @@ const fullZip = () =>
     },
   ]);
 
-export type Route = { status?: number; body: string | Buffer };
+type Route = { status?: number; body: string | Buffer };
 
 /** 偽物の fetch（応答の本文・preload のスクリプト）を fake に書き、子プロセスに渡す表を返す。 */
 function writeFakeFetch(fake: string, routes: Record<string, Route>) {

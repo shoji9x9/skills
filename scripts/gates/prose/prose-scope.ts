@@ -41,7 +41,7 @@ export const ENTRY = "scripts/gates/prose/lint-prose.ts";
 
 const TOOL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-export type ProseScope =
+type ProseScope =
   | { kind: "full"; reason: string }
   | { kind: "changed"; files: string[]; reason: string };
 

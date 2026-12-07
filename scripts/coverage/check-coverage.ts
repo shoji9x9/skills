@@ -19,19 +19,19 @@ import { isArray } from "../lib/is-array.ts";
 export const CONFIG_PATH = "scripts/coverage/coverage-thresholds.json";
 
 export const METRICS = ["lines", "branches", "functions"] as const;
-export type Metric = (typeof METRICS)[number];
-export type Rule = {
+type Metric = (typeof METRICS)[number];
+type Rule = {
   path: string;
   thresholds: Partial<Record<Metric, number>>;
   reason?: string;
 };
-export type Exclusion = { path: string; reason: string };
+type Exclusion = { path: string; reason: string };
 export type Config = { rules: Rule[]; exclude: Exclusion[] };
 
 /** 1 ファイルの測定値（百分率）。c8 は 3 つの指標をすべて測る。 */
 export type FileMeasure = Record<Metric, number>;
 
-export type Finding =
+type Finding =
   | { type: "below"; file: string; metric: Metric; actual: number; threshold: number; rule: string }
   | { type: "no-rule"; file: string }
   | { type: "not-measured"; file: string }

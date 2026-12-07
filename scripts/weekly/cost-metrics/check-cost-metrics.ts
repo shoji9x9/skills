@@ -87,9 +87,9 @@ export type CountRule =
   | { kind: "json-object"; key: string }
   | { kind: "json-arrays"; exclude: string[] }
   | { kind: "ts-export"; export: string };
-export type FixExclude = { file: string; reason: string };
+type FixExclude = { file: string; reason: string };
 /** keepEmpty は、意図して空にしている一覧の理由。書いた一覧は空でも候補に挙げない。 */
-export type ListTarget = { file: string; count: CountRule; readers: string[]; keepEmpty?: string };
+type ListTarget = { file: string; count: CountRule; readers: string[]; keepEmpty?: string };
 export type Config = {
   lists: ListTarget[];
   /** exclude は、チェックの本体ではないので数えないファイル（起動の設定・宣言の一覧）と、その理由。 */
@@ -461,8 +461,8 @@ export async function fixHeavyChecks(
 
 // ---- 指標 3: GitHub Actions のジョブの所要時間
 
-export type JobSample = { key: string; seconds: number; at: number };
-export type Stats = { runs: number; median: number; max: number };
+type JobSample = { key: string; seconds: number; at: number };
+type Stats = { runs: number; median: number; max: number };
 
 async function pages(run: Runner, path: string): Promise<Record<string, unknown>[]> {
   const value: unknown = JSON.parse(await run("gh", ["api", "--paginate", "--slurp", path]));
@@ -701,7 +701,7 @@ function contextTable(files: readonly ContextFile[], ctx: Config["sessionContext
   return [...lines, "", "</details>", ""];
 }
 
-export type Result = {
+type Result = {
   findings: Finding[];
   rows: JobRow[];
   context: ContextFile[];

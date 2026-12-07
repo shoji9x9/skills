@@ -18,7 +18,7 @@ const GIT_TIMEOUT_MS = 60_000;
 const GIT_MAX_BUFFER = 1 << 28;
 
 /** 打ち切りの時間と起動するコマンド。テストが打ち切りと起動の失敗を作るために変えられる。 */
-export interface GitOptions {
+interface GitOptions {
   /** 打ち切る時間（ミリ秒）。デフォルトは GIT_TIMEOUT_MS */
   readonly timeoutMs?: number;
   /** 起動するコマンド。デフォルトは `git` */

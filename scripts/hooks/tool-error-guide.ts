@@ -30,7 +30,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const GUIDES_PATH = join(REPO_ROOT, "scripts/hooks/tool-error-guides.json");
 
 /** 一覧の 1 行。tool・input は省略でき、省略したときはその軸で絞らない。 */
-export type Guide = {
+type Guide = {
   id: string;
   tool?: RegExp;
   error: RegExp;
@@ -40,7 +40,7 @@ export type Guide = {
 };
 
 /** 照合に使う失敗の情報。input は tool_input を JSON の文字列にしたもの。 */
-export type Failure = { toolName: string; error: string; input: string };
+type Failure = { toolName: string; error: string; input: string };
 
 export const REPEAT_GUIDE =
   "tool-error-guide: 直前に失敗した呼び出しと同じ呼び出しが、同じエラーで失敗しました。" +

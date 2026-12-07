@@ -32,7 +32,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const DURATIONS_FILE = "scripts/mutation/mutation-durations.json";
 
 /** 宣言ごとの実測の合計。`runs` はテストファイルを実行した回数（変異の数 + 基準 run の数）。 */
-export type Measured = Map<string, { seconds: number; runs: number }>;
+type Measured = Map<string, { seconds: number; runs: number }>;
 
 export type Durations = { default_seconds: number; seconds_per_run: Record<string, number> };
 
@@ -138,7 +138,7 @@ const DRIFT_LINE =
   /見積もりとのずれ: (\S+\.mutations\.json) 1 回 (\d+(?:\.\d+)?) 秒（見積もり (\d+(?:\.\d+)?) 秒）/;
 
 /** ランナーが「見積もりとのずれ:」の行で挙げた宣言。分けた宣言は一部ごとに 1 行になるので、行ごとに返す。 */
-export type Drift = { spec: string; perRun: number; estimate: number };
+type Drift = { spec: string; perRun: number; estimate: number };
 
 export function parseDrifts(text: string): Drift[] {
   return text.split("\n").flatMap((line) => {
@@ -152,7 +152,7 @@ function countSpecs(drifts: Drift[]): number {
   return new Set(drifts.map((d) => d.spec)).size;
 }
 
-export type Change = { spec: string; before: number | undefined; after: number };
+type Change = { spec: string; before: number | undefined; after: number };
 
 /**
  * 実測で見積もりを更新する。ログに無い宣言の見積もりは残し、新しい宣言は末尾に足す。`changes` は値が変わった宣言だけを持つ。

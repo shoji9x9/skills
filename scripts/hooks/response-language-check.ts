@@ -36,7 +36,7 @@ const HOOK = "response-language-check";
 export const DISABLE_ENV = "RESPONSE_LANGUAGE_CHECK_DISABLE";
 
 /** ラテン文字が minLatin 以上あり、日本語の文字の ratio 倍を超えるときに英語とみなす。 */
-export type Threshold = { minLatin: number; ratio: number };
+type Threshold = { minLatin: number; ratio: number };
 
 /** 最後の本文と wrap_up の箱のしきい値。 */
 const FINAL: Threshold = { minLatin: 25, ratio: 5 };
@@ -98,7 +98,7 @@ function languageBody(message: string): string {
   return prose(stripLinks(message));
 }
 
-export type Verdict = { english: boolean; japanese: number; latin: number };
+type Verdict = { english: boolean; japanese: number; latin: number };
 
 export function judge(message: string, threshold: Threshold = FINAL): Verdict {
   const body = languageBody(message);
@@ -133,7 +133,7 @@ function isJsonOnly(message: string): boolean {
   }
 }
 
-export type Passage = { kind: "report" | "final"; text: string };
+type Passage = { kind: "report" | "final"; text: string };
 
 /**
  * transcript の行のうち、人が入力した発言か。
