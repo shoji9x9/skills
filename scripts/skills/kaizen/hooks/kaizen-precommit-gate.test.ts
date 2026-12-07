@@ -3238,7 +3238,7 @@ describe("今の作業ツリーの .kaizen が symlink なら止める", () => {
 });
 
 // 止められた呼び出しは、git commit 以外のコマンド（commit message のファイルの作成・git add）も実行されない。
-// 案内がそれを示さないと、commit だけを再実行して `could not read log file` で失敗する（.kaizen/2026-11-04-commit-gate-skips-message-file.md と、その archive の前身の学び）。
+// 案内がそれを示さないと、commit だけを再実行して `could not read log file` で失敗する。
 // 止める出口は複数あるので、2 つの出口で案内が出ることと、止めない出口（警告・通す）では出ないことを確かめる。
 describe.concurrent("止めたときに、同じ呼び出しの準備も実行されていないと案内する", () => {
   const notice =
