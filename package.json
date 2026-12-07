@@ -21,8 +21,8 @@
   },
   "devDependencies": {
     "@bcoe/v8-coverage": "^1.0.2",
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@e2e-dev/web": "^0.16.1",
     "@playwright/test": "^1.65.1",
     "@prantlf/jsonlint": "^17.0.1",
