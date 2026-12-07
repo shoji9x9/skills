@@ -39,7 +39,7 @@ const ALLOWLIST = join(
   "ignored-advisories-dependents.json",
 );
 
-export type Dependent = { name: string; depField: string };
+type Dependent = { name: string; depField: string };
 export type AllowEntry = { package: string; dependents: Dependent[] };
 export type Finding =
   | { id: string; kind: "patched"; detail: string[] }

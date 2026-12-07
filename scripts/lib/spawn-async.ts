@@ -11,14 +11,14 @@
 // - 返す形: `pid`・`status`・`signal`・`stdout`・`stderr`・`error`（起動できなかったときだけ。`spawnSync` と同じく reject しない）
 import { spawn } from "node:child_process";
 
-export type SpawnAsyncOptions = {
+type SpawnAsyncOptions = {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
   input?: string;
   timeout: number;
 };
 
-export type SpawnAsyncResult = {
+type SpawnAsyncResult = {
   pid: number | undefined;
   status: number | null;
   signal: NodeJS.Signals | null;

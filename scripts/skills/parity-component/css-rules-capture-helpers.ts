@@ -59,7 +59,7 @@ type CaptureOptions = {
   structuralPseudoClasses: readonly string[];
 };
 // 採取を呼ぶ関数。テストは、モジュールの関数と、ページへ渡すソースから作り直した関数の両方を当てる。
-export type Collect = (el: FakeElement, options: CaptureOptions) => Promise<CaptureResult>;
+type Collect = (el: FakeElement, options: CaptureOptions) => Promise<CaptureResult>;
 
 /**
  * captureMatchedRules に偽の locator を渡し、ページへ渡されるソースから作り直した関数で採る。

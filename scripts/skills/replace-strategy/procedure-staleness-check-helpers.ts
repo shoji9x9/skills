@@ -33,8 +33,8 @@ type Output = {
   errors: string[];
 };
 /** readRevisions・readProcedureLedger が失敗したときの結果。各テストは直前に `ok` が false であることを確かめる。 */
-export type Failed = { ok: false; errors: string[] };
-export type ReadLedger = Extract<ReturnType<typeof readProcedureLedger>, { ok: true }>;
+type Failed = { ok: false; errors: string[] };
+type ReadLedger = Extract<ReturnType<typeof readProcedureLedger>, { ok: true }>;
 
 /** 読み取りが失敗した結果として扱う。成功していたらテストを失敗させる。 */
 export function failedOf(

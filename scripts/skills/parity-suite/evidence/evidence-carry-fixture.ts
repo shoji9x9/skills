@@ -21,7 +21,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..",
 export type JsonObject = { [key: string]: unknown };
 
 /** 機能 metadata の capture_scope の 1 件。 */
-export type CaptureScopeEntry = JsonObject & { page: string; state: string; viewport: string };
+type CaptureScopeEntry = JsonObject & { page: string; state: string; viewport: string };
 
 /** 機能 metadata の形のうち、fixture と呼び出し側が触る部分。 */
 export type FeatureMetadata = JsonObject & {

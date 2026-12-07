@@ -45,7 +45,7 @@ export function readNote(content: string, keys: string[]) {
   return readValues(join(dir, ".kaizen", NOTE_NAME), keys);
 }
 
-export type Key = "status" | "type" | "priority" | "date";
+type Key = "status" | "type" | "priority" | "date";
 export const KEYS: Key[] = ["status", "type", "priority", "date"];
 export const CANONICAL: Record<Key, string> = {
   status: "pending",

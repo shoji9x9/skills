@@ -24,7 +24,7 @@ type Enumeration = {
   elements: Record<string, EnumElement[]>;
   incomplete_reason?: string;
 };
-export type Candidate = { rule: string; axes: Record<string, string> };
+type Candidate = { rule: string; axes: Record<string, string> };
 /** expandCandidates が返す候補。 */
 type ExpandedCandidate = Candidate & { id: string };
 /** fillSetProvenance の setInventory が書く形。 */
@@ -34,19 +34,19 @@ type SetInventory = {
   incomplete_reason?: string;
 };
 /** fillSetProvenance の itemSource が書く形。 */
-export type ItemSource = { kind: string; ref: string; retrieved_at: string };
+type ItemSource = { kind: string; ref: string; retrieved_at: string };
 /** 集合の出所。fixture は書かず、fillSetProvenance が補う。 */
-export type Provenance = { instance_inventory?: SetInventory; source?: ItemSource };
-export type ProfiledItem = { id: string; candidate: Candidate };
-export type ProfiledInstance = { id: string; enumeration: Enumeration; candidates: string[] };
-export type ProfiledComponent = Provenance & {
+type Provenance = { instance_inventory?: SetInventory; source?: ItemSource };
+type ProfiledItem = { id: string; candidate: Candidate };
+type ProfiledInstance = { id: string; enumeration: Enumeration; candidates: string[] };
+type ProfiledComponent = Provenance & {
   id: string;
   profile: string;
   profile_version: string;
   items: ProfiledItem[];
   instances: ProfiledInstance[];
 };
-export type GenericComponent = Provenance & {
+type GenericComponent = Provenance & {
   id: string;
   profile: string | null;
   profile_absent_reason: string;
@@ -61,14 +61,14 @@ type Cell = {
   evidence: string;
   covered_by: string[];
 };
-export type CoverageOf<C> = {
+type CoverageOf<C> = {
   slug: string;
   components: C[];
   cells: Cell[];
   component_inventory?: SetInventory;
 };
-export type ProfiledFixture = CoverageOf<ProfiledComponent>;
-export type GenericFixture = CoverageOf<GenericComponent>;
+type ProfiledFixture = CoverageOf<ProfiledComponent>;
+type GenericFixture = CoverageOf<GenericComponent>;
 export type Fixture = ProfiledFixture | GenericFixture;
 
 // 集合の出所（component_inventory / instance_inventory / components[].source）は、

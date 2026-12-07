@@ -19,12 +19,12 @@ import { errorMessage } from "../lib/errors.ts";
 import { isCliEntry } from "../lib/cli/entry.ts";
 
 const KINDS = ["main", "test", "fixture"] as const;
-export type Kind = (typeof KINDS)[number];
+type Kind = (typeof KINDS)[number];
 
 /** 集計の行の名前。スキルの名前か、リポジトリ共通（COMMON）。 */
 export const COMMON = "(リポジトリ共通)";
 
-export type Classified =
+type Classified =
   | { excluded: true; reason: string }
   | { excluded: false; owner: string; kind: Kind };
 
@@ -142,8 +142,8 @@ export function countLines(content: Buffer): number | null {
   return lines;
 }
 
-export type Cell = { files: number; lines: number };
-export type Row = { owner: string } & Record<Kind, Cell>;
+type Cell = { files: number; lines: number };
+type Row = { owner: string } & Record<Kind, Cell>;
 export type Report = { commit: string; rows: Row[]; excluded: Record<string, number> };
 
 function emptyRow(owner: string): Row {

@@ -5,7 +5,7 @@ import { CHILD_TIMEOUT_MS } from "./child-timeout.ts";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** gitAt が返す、git を実行する関数。 */
-export type GitAt = (args: string[], daysAgo?: number) => void;
+type GitAt = (args: string[], daysAgo?: number) => void;
 
 /**
  * root で git を実行する関数を返す。daysAgo を渡すと、author と committer の日時を now の daysAgo 日前にする。

@@ -102,7 +102,7 @@ const SCANS: readonly Scan[] = [
 ];
 
 /** jscpd のレポートの 1 つの断片。行番号は 1 始まりで、両端を含む。 */
-export type Fragment = { name: string; start: number; end: number };
+type Fragment = { name: string; start: number; end: number };
 export type Clone = {
   format: string;
   lines: number;

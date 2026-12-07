@@ -34,5 +34,4 @@ function isArray<T>(value: T): value is ArrayNarrowed<T> {
 }
 // is-array:end
 
-export type { ArrayNarrowed, ArrayPart };
 export { isArray };

@@ -37,7 +37,7 @@ export function project(options?: Parameters<typeof makeCarryProject>[0]) {
 export type Project = ReturnType<typeof project>;
 
 /** amend-verify の記録の 1 組。 */
-export type RecordPair = ReturnType<typeof amendVerifyPair>;
+type RecordPair = ReturnType<typeof amendVerifyPair>;
 
 /** amend-verify の記録のうち、テストが書き換える欄。 */
 export type AmendRecord = { tool: string; change_id: string; pairs: RecordPair[] };

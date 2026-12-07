@@ -31,7 +31,7 @@ export const bundledProfiles = join(repoRoot, "skills/parity-suite/assets/covera
 // このテストが組み立てて書き換える網羅表・プロファイル・撮影条件の形。
 // 被験の .mjs は動的 import なので型を持たない。ここではテストが触るフィールドだけを宣言する。
 export type ExpandedCandidate = { id: string; rule: string; axes: Record<string, string> };
-export type VisualStateRow = {
+type VisualStateRow = {
   component: string;
   instance: string;
   kind: string;
@@ -40,15 +40,15 @@ export type VisualStateRow = {
   reason: string | null;
   shared_capture_reason?: string;
 };
-export type SetInventory = {
+type SetInventory = {
   // fillSetProvenance の setInventory が書く形
   source: { kind: string; ref: string; version: string; condition: string };
   complete?: boolean;
   incomplete_reason?: string;
   stronger_source_unavailable_reason?: string;
 };
-export type EnumElement = { id: string; flags: Record<string, boolean> };
-export type Enumeration = {
+type EnumElement = { id: string; flags: Record<string, boolean> };
+type Enumeration = {
   source: {
     kind: string;
     ref: string;
@@ -62,20 +62,20 @@ export type Enumeration = {
   justified_absences?: { scope: string; reason: string }[];
   elements: Record<string, EnumElement[]>;
 };
-export type ApplicableStates = {
+type ApplicableStates = {
   source: { kind: string; ref: string; version: string; condition: string };
   complete: boolean;
   items: { id: string; transition: string }[];
 };
-export type BoundingBox = { x: number; y: number; width: number; height: number };
-export type HiddenBy = {
+type BoundingBox = { x: number; y: number; width: number; height: number };
+type HiddenBy = {
   target_locator: string;
   locator: string;
   relation: string;
   relationship_verified: boolean;
   computed_style: Record<string, string>;
 };
-export type AbsenceState = {
+type AbsenceState = {
   name: string;
   transition: string;
   locator_match_count?: number;
@@ -84,7 +84,7 @@ export type AbsenceState = {
   hidden_by?: HiddenBy | null;
 };
 /** absent の証拠。kind ごとに使うフィールドが違うので、kind に依るフィールドは省略できる。 */
-export type AbsenceEvidence = {
+type AbsenceEvidence = {
   kind: string;
   locator?: string;
   state_source?: string;
@@ -130,7 +130,7 @@ export type Item = {
   visual_states?: string[];
   no_visual_state_reason?: string | null;
 };
-export type Instance = {
+type Instance = {
   id: string;
   page: string;
   locator: string;
@@ -145,7 +145,7 @@ export type EquivalenceClass = {
   members: string[];
   representative: string;
 };
-export type Component = {
+type Component = {
   id: string;
   profile?: string | null;
   profile_version: string;
@@ -181,7 +181,7 @@ export type GenericCoverage = {
   }[];
   cells: Cell[];
 };
-export type CandidateRule = {
+type CandidateRule = {
   id: string;
   name?: string;
   axes: string[];
@@ -201,9 +201,9 @@ export type Profile = {
   required_rules: (string | string[])[];
   equivalence: { reducible_axes: string[]; constraints?: string[] };
 };
-export type CaptureConditions = { pageNames: string[]; states: string[]; popupStates: string[] };
+type CaptureConditions = { pageNames: string[]; states: string[]; popupStates: string[] };
 /** visual_state_coverage をまだ導出していない網羅表（resolveVisualStates が埋める）。 */
-export type UnresolvedCoverage = Omit<Coverage, "visual_state_coverage"> &
+type UnresolvedCoverage = Omit<Coverage, "visual_state_coverage"> &
   Partial<Pick<Coverage, "visual_state_coverage">>;
 
 /** fillVisualStateRows が埋めた撮影状態の行。 */

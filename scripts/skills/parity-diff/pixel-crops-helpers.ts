@@ -23,7 +23,7 @@ export const HOOKS = fileURLToPath(
   new URL("../../lib/testing/fake-pngjs-hooks.ts", import.meta.url),
 );
 
-export type Region = {
+type Region = {
   id: number;
   bbox: Rect;
   pixels: number;
@@ -33,7 +33,7 @@ export type Region = {
   crop_current: string;
   crop_new: string;
 };
-export type StrictRegion = {
+type StrictRegion = {
   id: string;
   bbox: Rect;
   strict_pixels: number;
@@ -41,12 +41,12 @@ export type StrictRegion = {
   crop_current: string;
   crop_new: string;
 };
-export type Output = {
+type Output = {
   summary: Record<string, number | null>;
   regions: Region[];
   strict_only_regions: StrictRegion[];
 };
-export type Run = { code: number | null; stdout: string; stderr: string; out: string };
+type Run = { code: number | null; stdout: string; stderr: string; out: string };
 
 function isOutput(value: unknown): value is Output {
   if (typeof value !== "object" || value === null) return false;
@@ -167,7 +167,7 @@ export function maskOfPoints(width: number, height: number, points: number[][]) 
 }
 
 /** candidates が返す領域。取り込みの有無で、しきい値の bbox と取り込んだ画素数の欄があるかが変わる。 */
-export type CandidateRegion = {
+type CandidateRegion = {
   pixels: number;
   bbox: Rect;
   threshold_bbox?: Rect;

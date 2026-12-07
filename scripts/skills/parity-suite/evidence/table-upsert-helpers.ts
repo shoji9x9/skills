@@ -12,7 +12,7 @@ const script = join(repoRoot, "skills/parity-suite/scripts/table-upsert.mjs");
 
 // 表の形。conformance は照合していない表では無い（テストも消した表を渡す）ので省略可能にする。
 export type Operation = { id: string; trigger: string };
-export type CallSite = {
+type CallSite = {
   file: string;
   line: number;
   column: number;

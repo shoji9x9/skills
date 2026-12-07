@@ -46,8 +46,8 @@ const RECORDS = join(ROOT, ".agent-usage", "records");
 const FETCH_TIMEOUT_MS = 60_000;
 
 const FIELDS = ["input", "cacheWrite5m", "cacheWrite1h", "cacheRead", "output"] as const;
-export type Field = (typeof FIELDS)[number];
-export type Price = Partial<Record<Field, number>>;
+type Field = (typeof FIELDS)[number];
+type Price = Partial<Record<Field, number>>;
 export type Prices = Map<string, Price>;
 
 // ---- Markdown の表
@@ -242,7 +242,7 @@ export function parseOpenai(markdown: string): Prices {
 
 // ---- 料金ページ
 
-export type PageSpec = {
+type PageSpec = {
   name: string;
   url: string;
   /** そのページが持ち、単価表と比べる項目。 */

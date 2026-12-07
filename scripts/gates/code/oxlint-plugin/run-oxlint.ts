@@ -12,7 +12,7 @@ export const PLUGIN_PATH = join(REPO_DIR, "scripts/gates/code/oxlint-plugin/plug
 const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 
 /** oxlint の診断。rule は設定のキーと同じ字面（`max-params`・`skills-repo/max-lines-per-function-except-describe`）。 */
-export type Diagnostic = {
+type Diagnostic = {
   file: string;
   rule: string;
   line: number;

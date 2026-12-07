@@ -242,7 +242,7 @@ function installBrowserGlobals(styles: Styles, o: ResolvedLocatorOptions) {
 // 採るプロパティの固定集合（captureTraits が evaluate へ渡す引数）。
 type CaptureProps = Parameters<typeof captureElement>[1];
 // evaluate に渡された関数を偽の要素に当てる方法。
-export type PageRun = (
+type PageRun = (
   fn: (el: FakeElement, props: CaptureProps) => unknown,
   el: FakeElement,
   props: CaptureProps,
