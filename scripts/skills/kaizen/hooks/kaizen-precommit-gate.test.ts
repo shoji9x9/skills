@@ -3236,3 +3236,57 @@ describe("今の作業ツリーの .kaizen が symlink なら止める", () => {
     expect(gate.status, gate.stderr).toBe(0);
   });
 });
+
+// 止められた呼び出しは、git commit 以外のコマンド（commit message のファイルの作成・git add）も実行されない。
+// 案内がそれを示さないと、commit だけを再実行して `could not read log file` で失敗する（.kaizen の学びで 2 回起きた）。
+// 止める出口は複数あるので、2 つの出口で案内が出ることと、止めない出口（警告・通す）では出ないことを確かめる。
+describe.concurrent("止めたときに、同じ呼び出しの準備も実行されていないと案内する", () => {
+  const notice =
+    "git commit 以外（commit message のファイルの作成・git add など）も実行されていません";
+
+  test("未抽出のセンチネルで止めたとき、案内を出す", async () => {
+    const cwd = makeProject();
+    writeFileSync(join(cwd, ".kaizen", ".pending-extract"), "");
+
+    const gate = await runGate("git commit -m x", { cwd });
+
+    expect(gate.status).toBe(2);
+    expect(gate.stderr).toContain("kaizen --current");
+    expect(gate.stderr).toContain(notice);
+  });
+
+  test(".kaizen が symlink で止めたときも、案内を出す", async () => {
+    const cwd = makeProject();
+    const outside = tempDir("kaizen-gate-notice-outside-");
+    rmSync(join(cwd, ".kaizen"), { recursive: true, force: true });
+    symlinkSync(outside, join(cwd, ".kaizen"));
+
+    const gate = await runGate("git commit -m x", { cwd });
+
+    expect(gate.status).toBe(2);
+    expect(gate.stderr).toContain(notice);
+  });
+
+  test("lifecycle の警告だけで止めないとき（exit 1）は、案内を出さない", async () => {
+    const cwd = makeProject();
+    writeFileSync(
+      join(cwd, ".kaizen", "2026-08-10-docs-only.md"),
+      '---\ndate: 2026-08-10\ntype: hook\nstatus: applied\npriority: high\napplied-to: ["AGENTS.md"]\n---\n\n# note\n',
+    );
+
+    const gate = await runGate("git commit -m x", { cwd });
+
+    expect(gate.status).toBe(1);
+    expect(gate.stderr).toMatch(/warning: type is hook/);
+    expect(gate.stderr).not.toContain(notice);
+  });
+
+  test("通すとき（exit 0）は、案内を出さない", async () => {
+    const cwd = makeProject();
+
+    const gate = await runGate("git commit -m x", { cwd });
+
+    expect(gate.status, gate.stderr).toBe(0);
+    expect(gate.stderr).not.toContain(notice);
+  });
+});
