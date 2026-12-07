@@ -8,7 +8,7 @@ minimum_release_age = "7d"
 # 範囲の粒度と pnpm を厳密にする理由は docs/package-manager.md「mise のツールのバージョンの指定」にある。
 [tools]
 node = "26"
-pnpm = "12.23.0"
+pnpm = "12.25.1"
 python = "3.15"
 shellcheck = "0.11"
 shfmt = "3"

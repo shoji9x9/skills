@@ -1,0 +1,9 @@
+key,kind,observed_at,person,agent,session,subagent,model,start,end,tz,branch,issue,input_tokens,cache_read_tokens,cache_write_tokens,output_tokens,reasoning_tokens,messages,cost_usd,cost_source,wait_ms,detail,retracted
+pr:1228,pr,2026-12-07T03:08:15.699Z,p-cdee4961,github,,,,2026-12-07T00:40:20.000Z,2026-12-07T02:38:07.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-5b3972cff4,,,,,,,,,,,pr=1228;author=dependabot;state=merged,
+ci:47736932334:1,ci,2026-12-07T03:08:15.699Z,p-cdee4961,github-actions,,,,2026-12-07T02:38:10.000Z,2026-12-07T02:39:58.000Z,Asia/Tokyo,main,,,,,,,,,,,CodeQL;push;success,
+ci:47736192109:1,ci,2026-12-07T03:08:15.699Z,p-cdee4961,github-actions,,,,2026-12-07T02:31:33.000Z,2026-12-07T02:31:35.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-5b3972cff4,,,,,,,,,,,Claude review PR #1228 5f1e7d79ee7d6d4becdb1d801109751a1ba6e4dd;pull_request;skipped,
+ci:47736192091:1,ci,2026-12-07T03:08:15.699Z,p-cdee4961,github-actions,,,,2026-12-07T02:31:33.000Z,2026-12-07T02:31:48.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-5b3972cff4,,,,,,,,,,,Dependabot auto-merge;pull_request;success,
+ci:47736192092:1,ci,2026-12-07T03:08:15.699Z,p-cdee4961,github-actions,,,,2026-12-07T02:31:33.000Z,2026-12-07T02:31:49.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-5b3972cff4,,,,,,,,,,,Dependency Review;pull_request;success,
+ci:47736192093:1,ci,2026-12-07T03:08:15.699Z,p-cdee4961,github-actions,,,,2026-12-07T02:31:33.000Z,2026-12-07T02:33:26.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-5b3972cff4,,,,,,,,,,,CodeQL;pull_request;success,
+ci:47736192119:1,ci,2026-12-07T03:08:15.699Z,p-cdee4961,github-actions,,,,2026-12-07T02:31:33.000Z,2026-12-07T02:37:33.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-5b3972cff4,,,,,,,,,,,CI;pull_request;success,
+coverage:github:2026-12-06T02:30:58.594Z:2026-12-07T03:08:15.699Z,coverage,2026-12-07T03:08:15.699Z,p-cdee4961,,,,,2026-12-06T02:30:58.594Z,2026-12-07T03:08:15.699Z,Asia/Tokyo,,,,,,,,,,,,ok,

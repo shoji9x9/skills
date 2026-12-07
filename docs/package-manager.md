@@ -22,7 +22,7 @@ npm は使わず、`package-lock.json` を作らない。誤ってほかのパ�
 - semver に従うツール（node・gitleaks・zizmor など）は、major だけを書く（`node = "26"`）
 - minor で互換が無くなるツールは、minor まで書く。python は minor で非推奨の機能を削除し、0.x のツール（shellcheck）は minor が互換の区切りになる
 
-pnpm だけは、厳密なバージョン（`pnpm = "12.23.0"`）で書く。
+pnpm だけは、厳密なバージョン（`pnpm = "X.Y.Z"` の形）で書く。
 pnpm は `package.json` の `packageManager` と同じバージョンにそろえる（「pnpm を bump する」）。`packageManager` は完全なバージョンしか書けない。
 範囲で書くと、`mise upgrade` が `mise.lock` の pnpm だけを上げ、`packageManager` と食い違う。
 
