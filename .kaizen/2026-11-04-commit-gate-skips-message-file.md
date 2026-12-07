@@ -3,8 +3,8 @@ date: 2026-11-04
 type: hook
 priority: high
 confidence: high
-status: pending
-applied-to: []
+status: applied
+applied-to: ["skills/kaizen/scripts/kaizen-precommit-gate.sh", "scripts/skills/kaizen/hooks/kaizen-precommit-gate.test.ts"]
 session: claude-code
 ---
 
