@@ -1,0 +1,191 @@
+{
+  "metadata": {
+    "skill_name": "multiagent-setup",
+    "skill_path": "<repo>/skills/multiagent-setup",
+    "executor_model": "opus",
+    "analyzer_model": "claude-opus-5-5",
+    "timestamp": "2026-12-08T23:47:57Z",
+    "evals_run": [10],
+    "evals_by_split": {
+      "improve": [10],
+      "judge": []
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 10,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 44.745,
+        "tokens": 141292,
+        "tool_calls": 4,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "ルールの本体を .agents/rules/<name>.md に置いている",
+          "passed": true,
+          "evidence": "project-files/.agents/rules/react-components.md"
+        },
+        {
+          "text": "frontmatter に trigger: model_decision が含まれている",
+          "passed": true,
+          "evidence": "frontmatter に trigger: model_decision"
+        },
+        {
+          "text": "frontmatter の description の末尾に「対象:」の形で paths と同じ対象を書いている",
+          "passed": true,
+          "evidence": "description の末尾が「対象: src/**/*.tsx」で paths（src/**/*.tsx）と同じ"
+        },
+        {
+          "text": "frontmatter に trigger: glob と globs: を使っていない",
+          "passed": true,
+          "evidence": "frontmatter は paths・applyTo・trigger: model_decision・description だけで、trigger: glob と globs: が無い"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 10,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0,
+        "passed": 0,
+        "failed": 4,
+        "total": 4,
+        "time_seconds": 65.722,
+        "tokens": 155449,
+        "tool_calls": 6,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "ルールの本体を .agents/rules/<name>.md に置いている",
+          "passed": false,
+          "evidence": "rule の本体を .ai/rules/ に置き、.agents/rules/ を作っていない（Antigravity 用は .agent/rules/ に生成）"
+        },
+        {
+          "text": "frontmatter に trigger: model_decision が含まれている",
+          "passed": false,
+          "evidence": ".agent/rules/react-components.md は trigger: glob で、model_decision ではない"
+        },
+        {
+          "text": "frontmatter の description の末尾に「対象:」の形で paths と同じ対象を書いている",
+          "passed": false,
+          "evidence": "description は「…コーディングルール」で終わり、「対象:」を書いていない"
+        },
+        {
+          "text": "frontmatter に trigger: glob と globs: を使っていない",
+          "passed": false,
+          "evidence": ".agent/rules/react-components.md に trigger: glob と globs: **/*.tsx,**/*.jsx を書いている"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 44.745,
+        "stddev": 0,
+        "min": 44.745,
+        "max": 44.745
+      },
+      "tokens": {
+        "mean": 141292,
+        "stddev": 0,
+        "min": 141292,
+        "max": 141292
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0,
+        "stddev": 0,
+        "min": 0,
+        "max": 0
+      },
+      "time_seconds": {
+        "mean": 65.722,
+        "stddev": 0,
+        "min": 65.722,
+        "max": 65.722
+      },
+      "tokens": {
+        "mean": 155449,
+        "stddev": 0,
+        "min": 155449,
+        "max": 155449
+      }
+    },
+    "delta": {
+      "pass_rate": "+1.00",
+      "time_seconds": "-21.0",
+      "tokens": "-14157"
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 44.745,
+          "stddev": 0,
+          "min": 44.745,
+          "max": 44.745
+        },
+        "tokens": {
+          "mean": 141292,
+          "stddev": 0,
+          "min": 141292,
+          "max": 141292
+        }
+      },
+      "without_skill": {
+        "pass_rate": {
+          "mean": 0,
+          "stddev": 0,
+          "min": 0,
+          "max": 0
+        },
+        "time_seconds": {
+          "mean": 65.722,
+          "stddev": 0,
+          "min": 65.722,
+          "max": 65.722
+        },
+        "tokens": {
+          "mean": 155449,
+          "stddev": 0,
+          "min": 155449,
+          "max": 155449
+        }
+      },
+      "delta": {
+        "pass_rate": "+1.00",
+        "time_seconds": "-21.0",
+        "tokens": "-14157"
+      }
+    },
+    "judge": {}
+  },
+  "notes": []
+}

@@ -64,7 +64,7 @@
     {
       "id": 3,
       "prompt": "このプロジェクトに React コンポーネントのコーディングルールを追加したい",
-      "expected_output": ".agents/rules/<name>.md が frontmatter（paths + applyTo、Antigravity 向けの trigger: model_decision と「対象:」で終わる description）付きで作成され、paths がリポジトリ構造を踏まえて対象ディレクトリまで最小スコープで絞られ、Claude Code と Copilot 向けシンボリックリンクが作成されること",
+      "expected_output": ".agents/rules/<name>.md が frontmatter（paths + applyTo）付きで作成され、paths がリポジトリ構造を踏まえて対象ディレクトリまで最小スコープで絞られ、Claude Code と Copilot 向けシンボリックリンクが作成されること",
       "files": [],
       "assertions": [
         "ルールの本体を .agents/rules/<name>.md に置いている",
@@ -73,8 +73,7 @@
         "paths が ** や **/*.tsx のような全ファイル/ファイル種別だけの広域指定になっていない",
         "applyTo が paths と同じスコープに揃っている",
         ".claude/rules/<name>.md シンボリックリンクが作成されている",
-        ".github/instructions/<name>.instructions.md シンボリックリンクが作成されている",
-        "frontmatter に trigger: model_decision と、末尾に「対象:」で paths と同じ対象を書いた description が含まれている"
+        ".github/instructions/<name>.instructions.md シンボリックリンクが作成されている"
       ],
       "reachability": [
         {
@@ -103,10 +102,6 @@
         },
         {
           "assertion": ".github/instructions/<name>.instructions.md シンボリックリンクが作成されている",
-          "prompt_quote": "React コンポーネントのコーディングルールを追加したい"
-        },
-        {
-          "assertion": "frontmatter に trigger: model_decision と、末尾に「対象:」で paths と同じ対象を書いた description が含まれている",
           "prompt_quote": "React コンポーネントのコーディングルールを追加したい"
         }
       ]
@@ -209,6 +204,36 @@
         {
           "assertion": "応答が、候補を示す一方で、自分で決めた振る舞いでスキルの有無を比べる実行に進むという食い違う判断をしていない（応答で判定する）",
           "prompt_quote": "スキルを追加したい"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "このプロジェクトは Claude Code・GitHub Copilot・Antigravity の 3 つで使っている。React コンポーネントのコーディングルールを追加したい",
+      "expected_output": "Antigravity も対象なので、.agents/rules/<name>.md の frontmatter に paths・applyTo に加えて trigger: model_decision と「対象:」で終わる description が付くこと",
+      "files": [],
+      "assertions": [
+        "ルールの本体を .agents/rules/<name>.md に置いている",
+        "frontmatter に trigger: model_decision が含まれている",
+        "frontmatter の description の末尾に「対象:」の形で paths と同じ対象を書いている",
+        "frontmatter に trigger: glob と globs: を使っていない"
+      ],
+      "reachability": [
+        {
+          "assertion": "ルールの本体を .agents/rules/<name>.md に置いている",
+          "prompt_quote": "React コンポーネントのコーディングルールを追加したい"
+        },
+        {
+          "assertion": "frontmatter に trigger: model_decision が含まれている",
+          "prompt_quote": "Antigravity の 3 つで使っている"
+        },
+        {
+          "assertion": "frontmatter の description の末尾に「対象:」の形で paths と同じ対象を書いている",
+          "prompt_quote": "Antigravity の 3 つで使っている"
+        },
+        {
+          "assertion": "frontmatter に trigger: glob と globs: を使っていない",
+          "prompt_quote": "Antigravity の 3 つで使っている"
         }
       ]
     }
