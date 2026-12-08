@@ -218,14 +218,22 @@ describe.each(parsers)("JSON を $name で読む", ({ path }) => {
       });
     });
 
+    // agy 1.5.26 では、continue で続けさせた後の Stop でも continuationActive は false のままで、executionNum だけが増えた。
     test.each([
-      [true, true],
-      [false, false],
-      [undefined, false],
-    ])("Stop は continuationActive=%s を stop_hook_active=%s にする", (active, expected) => {
-      const r = run("Stop", JSON.stringify({ ...common, continuationActive: active }), { path });
-      expect(json(r.received ?? "").stop_hook_active).toBe(expected);
-    });
+      [true, 0, true],
+      [false, 0, false],
+      [undefined, undefined, false],
+      [false, 1, true],
+      [false, 3, true],
+      [false, "1", false],
+    ])(
+      "Stop は continuationActive=%s・executionNum=%s を stop_hook_active=%s にする",
+      (active, num, expected) => {
+        const input = JSON.stringify({ ...common, continuationActive: active, executionNum: num });
+        const r = run("Stop", input, { path });
+        expect(json(r.received ?? "").stop_hook_active).toBe(expected);
+      },
+    );
   });
 
   describe("PreToolUse の出力", () => {
@@ -260,6 +268,24 @@ describe.each(parsers)("JSON を $name で読む", ({ path }) => {
         });
       },
     );
+
+    test.each(["deny", "ask"])(
+      "permissionDecisionReason が無い %s は、reason を付けずに返す",
+      (decision) => {
+        const out = JSON.stringify({ hookSpecificOutput: { permissionDecision: decision } });
+        expect(json(run("PreToolUse", shell("x"), { fake: { out }, path }).stdout)).toEqual({
+          decision,
+        });
+      },
+    );
+
+    test("reason の無い decision: block は、stderr の文を reason にした deny にする", () => {
+      const r = run("PreToolUse", shell("x"), {
+        fake: { out: '{"decision":"block"}', err: "理由" },
+        path,
+      });
+      expect(json(r.stdout)).toEqual({ decision: "deny", reason: "理由" });
+    });
 
     test("decision: block は deny にする", () => {
       const out = JSON.stringify({ decision: "block", reason: "blocked" });
@@ -350,6 +376,20 @@ describe.each(parsers)("JSON を $name で読む", ({ path }) => {
       });
     });
 
+    test("終了コード 2 で stderr が空なら、包んだコマンドを reason に書く", () => {
+      const out = json(run("Stop", stop, { fake: { rc: 2 }, path }).stdout);
+      expect(out.decision).toBe("continue");
+      expect(out.reason).toContain("fake-hook.sh");
+    });
+
+    test("reason の無い decision: block は、包んだコマンドを reason にした continue にする", () => {
+      const out = json(
+        run("Stop", stop, { fake: { out: '{"decision":"block","reason":""}' }, path }).stdout,
+      );
+      expect(out.decision).toBe("continue");
+      expect(out.reason).toContain("fake-hook.sh");
+    });
+
     test("decision: block は continue にする", () => {
       const out = JSON.stringify({ decision: "block", reason: "続ける" });
       expect(json(run("Stop", stop, { fake: { out }, path }).stdout)).toEqual({
@@ -364,6 +404,32 @@ describe.each(parsers)("JSON を $name で読む", ({ path }) => {
       ["decision: approve", { out: '{"decision":"approve"}' }],
     ] as const)("%s なら何も返さない（止まるのを妨げない）", (_label, fake: Fake) => {
       expect(run("Stop", stop, { fake, path }).stdout).toBe("");
+    });
+  });
+
+  describe("包んだコマンド", () => {
+    // 0・2 以外の終了コードは、Claude Code と同じく止めずに通す。登録のパスを書き間違えたときもこの扱いになる。
+    test("存在しないコマンドを包んだ PreToolUse は、止めずに通し、起動の失敗を stderr に出す", () => {
+      const r = spawnSync(
+        bashPath,
+        [adapter, "PreToolUse", "--", "/nonexistent/agy-adapter-hook.sh"],
+        {
+          timeout: CHILD_TIMEOUT_MS,
+          input: shell("ls"),
+          encoding: "utf8",
+          env: { ...process.env, ...(path ? { PATH: path } : {}) },
+        },
+      );
+      expect(r.stdout).toBe("");
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain("/nonexistent/agy-adapter-hook.sh");
+    });
+
+    test("改行を含む workspacePaths の要素は、改行を除いた CLAUDE_PROJECT_DIR にし、包んだ Hook には入力をそのまま渡す", () => {
+      const input = JSON.stringify({ ...common, cwd: "/x", workspacePaths: ["/work/a\nb\r"] });
+      const r = run("PreToolUse", input, { path });
+      expect(r.project).toBe("/work/ab");
+      expect(json(r.received ?? "").session_id).toBe("conv-1");
     });
   });
 

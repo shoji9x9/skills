@@ -324,6 +324,8 @@ Antigravity CLI（`agy`）は、Hook の入力の欄名と止め方が Claude Co
 そのため、`agy` から既存の Hook のスクリプトを使うときは、`scripts/hooks/agy-hook-adapter.sh` で包み、入力を Claude Code の形に、出力を `agy` の形に変換する。
 `.agents/hooks.json` の command には `bash <変換の処理> <PreToolUse|SessionStart|Stop> -- <包むコマンド>` の形で書く。
 変換の処理は、入力を変換できないと PreToolUse を deny で止めるので、PreToolUse の matcher は包むスクリプトが見るツール（`run_command` など）に絞る。
+包んだコマンドが 0・2 以外の終了コードで終わったとき（存在しないコマンドの 127 を含む）は、Claude Code と同じく止めずに通す。
+そのため、登録した包むコマンドのパスを書き間違えると、チェックが働かないまま通る。登録した後に、止めるべきコマンドで止まることを `agy -p` で確かめる。
 
 応答を確定する前のチェック（Claude Code の Stop）として、`scripts/hooks/response-language-check.ts` が、そのターンの人への本文が日本語で書かれているかを確かめる。
 確かめるのは、最後の本文（`last_assistant_message`）と、transcript にある途中報告（ツールの呼び出しの前に書いた本文と、`thinkingDisplay` が `updates` の thinking）である。

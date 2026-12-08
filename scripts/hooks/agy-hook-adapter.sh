@@ -12,7 +12,9 @@
 #   - PreToolUse では、toolCall.name を tool_name に、toolCall.args を tool_input に、toolCall.id を tool_use_id に入れる。
 #     run_command は tool_name を Bash にし、toolCall.args.CommandLine を tool_input.command にも入れる
 #   - SessionStart では、source を startup にする
-#   - Stop では、continuationActive を stop_hook_active に入れる（書き直しを求め続けないための印）
+#   - Stop では、continuationActive が true か executionNum が 1 以上なら、stop_hook_active を true にする（書き直しを求め続けないための印）。
+#     agy 1.5.26 では、Stop の Hook が continue で続けさせた後も continuationActive は false のままで、executionNum だけが増えた。
+#     continuationActive だけを見ると、包んだ Hook が書き直しを求め続け、agy -p が終わらなかった
 #   - agy は CLAUDE_PROJECT_DIR を渡さないので、workspacePaths のうち cwd を含むもの（無ければ先頭、それも無ければ cwd）を入れる
 # 出力は、Claude Code の形から agy の形へ、次のように変換する。
 #   - PreToolUse では、終了コード 2 を、stderr の文を reason にした {"decision":"deny"} にする。
@@ -26,6 +28,13 @@
 # Hook が 0 以外で終わっても、エラーを記録してツールの呼び出しを続ける。
 # そのため、PreToolUse で判定できないとき（jq も python3 も無い・入力を読めない・引数の誤り）は、stdout の deny で止める。
 # 止める範囲は、.agents/hooks.json の matcher で包むスクリプトが見るツール（run_command など）に絞っておく。
+# 包んだコマンドが 0・2 以外の終了コードで終わったとき（起動できない 126・127 を含む）は、Claude Code と同じく止めずに通し、stderr を出すだけにする。
+# そのため、登録した包むコマンドのパスを書き間違えると、チェックが働かないまま通る。登録した後に、止めるべきコマンドで止まることを確かめる。
+#
+# agy 1.5.26 の agy -p で、次の出力が受け付けられることを確かめた。
+#   - PreToolUse の deny は、ツールの呼び出しを止めた。allow と ask は、どちらもコマンドをそのまま実行した（agy -p では確認を求めなかった）
+#   - SessionStart の injectSteps の systemMessage は、エージェントに届いた
+#   - Stop の continue は、reason に従ってもう 1 回応答させた。続けた後の Stop で stop_hook_active が true になり、包んだ Hook が通して終わった
 #
 # JSON は jq で読み、無ければ python3 で読む（配布スキルの kaizen・git-worktree の Hook と同じ順）。
 # 配布スキルに同じ内容をコピーして使えるように、このファイルだけで動くように書き、Bash 3.2 にある機能だけを使う。
@@ -88,7 +97,7 @@ convert_input() {
 					tool_use_id: s($call.id)
 				}
 			elif $ev == "SessionStart" then $common + {source: "startup"}
-			else $common + {stop_hook_active: (.continuationActive == true)}
+			else $common + {stop_hook_active: (.continuationActive == true or ((.executionNum | type) == "number" and .executionNum > 0))}
 			end) as $converted
 			| ($project | gsub("[\r\n]"; "")), ($converted | tojson)
 		' -r
@@ -121,7 +130,8 @@ if ev == "PreToolUse":
 elif ev == "SessionStart":
     out["source"] = "startup"
 else:
-    out["stop_hook_active"] = data.get("continuationActive") is True
+    num = data.get("executionNum")
+    out["stop_hook_active"] = data.get("continuationActive") is True or (type(num) in (int, float) and num > 0)
 sys.stdout.write(project.replace("\r", "").replace("\n", "") + "\n")
 sys.stdout.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")'
 		;;
