@@ -77,7 +77,7 @@
 
 文章で書いた規約のうち、機械的に判定できるのに、それを確かめる機構が無いものを挙げる。機構を作るかは、人が `.agents/rules/check-cost-benefit.md` の基準で決める。
 
-- 対象の文書は、`AGENTS.md`・`docs/agent-workflow.md`・`.agents/rules/*.md`・`docs/tooling.md`・`docs/testing.md` である
+- 対象の文書は、`AGENTS.md`・`docs/agent-principles.md`・`docs/agent-workflow.md`・`.agents/rules/*.md`・`docs/tooling.md`・`docs/testing.md` である
 - 機械的に判定できる規約は、違反をファイルの内容（パス・ファイル名・決まった字面・JSON や YAML のキー）か、エージェントが実行するコマンドの文字列から決められるものである。
   意味や意図を読まないと違反かどうかを決められない規約（「読み手が補わずに意味を取れるように書く」など）は対象にしない
 - 機構は、lint の設定（`oxlint.config.ts`・`.textlint/`・`.markdownlint-cli2.yaml`）と、`scripts/gates/` のチェックである。

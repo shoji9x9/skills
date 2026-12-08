@@ -606,7 +606,7 @@ fixture の検査も strict のままにする。型が足りない fixture は�
 | 配布スキルの curl で、変数の値を `--data-urlencode` で送る（`.agents/rules/curl-data-urlencode.md`） | 誤った記録は `box` スキルの 1 件だけである。curl の値の渡し方（`-d`・`--data`・`-G`・URL のクエリ・`@file`）は書き方が多く、チェックは書き方ごとの分岐が要る |
 | `scripts/` と `scripts/gates/` の直下にファイルを置かない（[`directory-layout.md`](directory-layout.md)「主なディレクトリ」） | 置いた記録が無い。置くと新しいファイルとして commit の差分に出るので、レビューで気付ける |
 | `types/` の宣言を `.d.ts` にしない（この文書「型の検査」） | 作った記録が無い。足すと新しいファイルとして commit の差分に出て、拡張子が名前に見えるので、レビューで気付ける |
-| 外向きの操作の本文をファイルで渡す（`gh pr` と `gh issue` は `--body-file`、`gh api` は `-F body=@<path>` か `--input`。`AGENTS.md`「外向きの操作と破壊的な操作」） | 誤った記録は 2 件である。`gh api` に `--body-file` を渡した 1 件は、その場で失敗したので気付けた。本文を stdin で渡した 1 件は、空の本文で Issue が作られたが、エージェントが作った Issue を確かめて気付いた。コマンドの文字列で判定する Hook は、引用の中の文章（commit message・`grep` の引数）も止める |
+| 外向きの操作の本文をファイルで渡す（`gh pr` と `gh issue` は `--body-file`、`gh api` は `-F body=@<path>` か `--input`。`docs/agent-principles.md`「外向きの操作と破壊的な操作」） | 誤った記録は 2 件である。`gh api` に `--body-file` を渡した 1 件は、その場で失敗したので気付けた。本文を stdin で渡した 1 件は、空の本文で Issue が作られたが、エージェントが作った Issue を確かめて気付いた。コマンドの文字列で判定する Hook は、引用の中の文章（commit message・`grep` の引数）も止める |
 
 ### 同梱するパッケージの更新
 
