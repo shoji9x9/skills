@@ -53,7 +53,6 @@ applyTo: ".github/workflows/**"
 `main` への取り込みには、PR と CI の必須チェックの成功が必要である。
 必須チェックは `Supply chain`・`Lint`・`Unit tests`・`Mutation proof (PR)`・`GitHub Actions lint`・`Secret scan` である。
 加えて、ルールセットの code scanning の規則が、CodeQL の指摘のある PR のマージを止める。
-ジョブの名前を変えるときは、ルールセットの必須チェックも同時に変える。
 
 CI は `pull_request` でだけ実行し、マージ後の `main` への push では実行しない。
 ルールセットが PR のブランチに `main` の最新を取り込むことを求め、迂回できる人もいないので、マージ後の `main` は PR の CI が検証した中身と同じになる。

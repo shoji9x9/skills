@@ -61,8 +61,9 @@ function makeRepo({
 }
 
 /** fixture の README.md を書き換える。 */
-function edit(root: string, file: string, fn: (text: string) => string) {
-  writeFileSync(join(root, file), fn(readFileSync(join(root, file), "utf8")));
+function editReadme(root: string, fn: (text: string) => string) {
+  const path = join(root, "README.md");
+  writeFileSync(path, fn(readFileSync(path, "utf8")));
 }
 
 // ---- 誤検知しないことの確認（通さねばならない入力）----
@@ -76,11 +77,9 @@ test("陰性: 配布スキルが README.md に載っていれば違反 0 件で�
   });
 });
 
-test("陰性: AGENTS.md が無くても、README.md と実体が一致すれば通す", () => {
+test("陰性: AGENTS.md に古いスキルの一覧が残っていても読まない", () => {
   const root = makeRepo();
   write(root, "AGENTS.md", "# Skills\n\n## 参照スキルガイド\n\n- `gone`: 古い一覧\n");
-  expect(checkSkillIndex(root).violations).toEqual([]);
-  rmSync(join(root, "AGENTS.md"));
   expect(checkSkillIndex(root).violations).toEqual([]);
 });
 
@@ -104,7 +103,7 @@ test.each([
     "区切り行に位置揃えの記号がある",
     () => {
       const root = makeRepo();
-      edit(root, "README.md", (t) => t.replace("|-------|------|", "| :--- | ---: |"));
+      editReadme(root, (t) => t.replace("|-------|------|", "| :--- | ---: |"));
       return root;
     },
   ],
@@ -112,7 +111,7 @@ test.each([
     "節がファイルの末尾にある（後ろの見出しが無い）",
     () => {
       const root = makeRepo();
-      edit(root, "README.md", (t) => t.split("## スキルの設定")[0]);
+      editReadme(root, (t) => t.split("## スキルの設定")[0]);
       return root;
     },
   ],
@@ -120,7 +119,7 @@ test.each([
     "CRLF 改行",
     () => {
       const root = makeRepo();
-      edit(root, "README.md", (t) => t.replace(/\n/g, "\r\n"));
+      editReadme(root, (t) => t.replace(/\n/g, "\r\n"));
       return root;
     },
   ],
@@ -128,7 +127,7 @@ test.each([
     "見出しの末尾に空白がある",
     () => {
       const root = makeRepo();
-      edit(root, "README.md", (t) => t.replace("## 利用可能なスキル", "## 利用可能なスキル  "));
+      editReadme(root, (t) => t.replace("## 利用可能なスキル", "## 利用可能なスキル  "));
       return root;
     },
   ],
@@ -203,7 +202,7 @@ test("陽性: README の表の行が形で読めない・表示名とリンク�
 
 test("陽性: README.md の節が無ければ落とす（見出しの改名で全件素通りしない）", () => {
   const root = makeRepo();
-  edit(root, "README.md", (t) => t.replace("## 利用可能なスキル", "## 改名した見出し"));
+  editReadme(root, (t) => t.replace("## 利用可能なスキル", "## 改名した見出し"));
   expect(checkSkillIndex(root).violations).toEqual(["README.md: 「## 利用可能なスキル」節が無い"]);
 });
 

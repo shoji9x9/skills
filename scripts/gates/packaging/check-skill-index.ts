@@ -3,8 +3,7 @@
 //
 // なぜ要るか: スキルを足す・消す・改名するたびに、README.md のスキル表（利用者がインストールする起点）を
 // 手で直す必要がある。直し忘れは他の検査に現れず、実在しないスキルへの案内や、利用者から見えない
-// スキルが残る。エージェントはスキルの SKILL.md の description を自分で読むので、AGENTS.md には
-// スキルの一覧を置かない。
+// スキルが残る。
 //
 // 期待する集合は、次の宣言（実体の在り処）から作る。
 // - 配布スキル = `skills/<name>/`（SKILL.md を持つこと。持たないディレクトリは違反）。
@@ -26,9 +25,9 @@ const README_SECTION = "## 利用可能なスキル";
 const ROW_RE = /^\|\s*\[([^\]]+)\]\(\.\/skills\/([^/)]+)\/\)\s*\|/;
 const SEPARATOR_RE = /^\|[\s:|-]+\|$/;
 
-/** `heading` から次の同階層以上の見出しまでの行（見出しの次の行から）。無ければ null。 */
 type Line = { n: number; text: string };
 
+/** `heading` から次の同階層以上の見出しまでの行（見出しの次の行から）。無ければ null。 */
 function sectionLines(text: string, heading: string) {
   const lines = text.split(/\r?\n/);
   const start = lines.findIndex((l) => l.trimEnd() === heading);
@@ -49,16 +48,6 @@ function listDirs(dir: string) {
     .sort();
 }
 
-/** 名前を集めながら重複を違反にする。 */
-function collect(entries: { name: string; n: number }[], where: string, violations: string[]) {
-  const names = new Set<string>();
-  for (const { name, n } of entries) {
-    if (names.has(name)) violations.push(`${where}:${n}: ${name} が重複して掲載されている`);
-    names.add(name);
-  }
-  return names;
-}
-
 function parseReadme(root: string, violations: string[]) {
   const path = join(root, "README.md");
   if (!existsSync(path)) {
@@ -71,7 +60,7 @@ function parseReadme(root: string, violations: string[]) {
     return null;
   }
   const rows = lines.filter(({ text }) => text.startsWith("|"));
-  const entries: { name: string; n: number }[] = [];
+  const names = new Set<string>();
   // 1 行目は見出し行（| スキル | 説明 |）。区切り行も飛ばす。
   for (const { n, text } of rows.slice(1)) {
     if (SEPARATOR_RE.test(text.trim())) continue;
@@ -81,10 +70,11 @@ function parseReadme(root: string, violations: string[]) {
     } else if (m[1] !== m[2]) {
       violations.push(`README.md:${n}: 表示名 ${m[1]} とリンク先 ./skills/${m[2]}/ が一致しない`);
     } else {
-      entries.push({ name: m[1], n });
+      if (names.has(m[1])) violations.push(`README.md:${n}: ${m[1]} が重複して掲載されている`);
+      names.add(m[1]);
     }
   }
-  return collect(entries, "README.md", violations);
+  return names;
 }
 
 /** 実在するスキル。distributed は skills/ の配布スキル、priv は .private-skill を持つ private skill。 */
@@ -117,18 +107,17 @@ function listSkills(root: string, violations: string[]): SkillSets {
 /** README.md の索引が、配布スキルだけをちょうど載せているかを確かめる。 */
 function checkReadmeIndex(root: string, { distributed, priv }: SkillSets, violations: string[]) {
   const readme = parseReadme(root, violations);
-  if (readme) {
-    for (const name of distributed) {
-      if (!readme.has(name)) violations.push(`README.md「${README_SECTION}」: ${name} が未掲載`);
-    }
-    for (const name of readme) {
-      if (distributed.includes(name)) continue;
-      violations.push(
-        priv.includes(name)
-          ? `README.md「${README_SECTION}」: ${name} は private skill（配布しないので載せない）`
-          : `README.md「${README_SECTION}」: ${name} は実在しないスキル（skills/ に無い）`,
-      );
-    }
+  if (!readme) return;
+  for (const name of distributed) {
+    if (!readme.has(name)) violations.push(`README.md「${README_SECTION}」: ${name} が未掲載`);
+  }
+  for (const name of readme) {
+    if (distributed.includes(name)) continue;
+    violations.push(
+      priv.includes(name)
+        ? `README.md「${README_SECTION}」: ${name} は private skill（配布しないので載せない）`
+        : `README.md「${README_SECTION}」: ${name} は実在しないスキル（skills/ に無い）`,
+    );
   }
 }
 
