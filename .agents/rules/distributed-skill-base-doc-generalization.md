@@ -2,6 +2,8 @@
 paths:
   - "skills/**"
 applyTo: "skills/**"
+trigger: model_decision
+description: "配布スキルは基底ドキュメントを AGENTS.md に決め打ちしない。対象: skills/**"
 ---
 
 # 配布スキルは基底ドキュメントを AGENTS.md に決め打ちしない

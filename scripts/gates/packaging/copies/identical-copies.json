@@ -7,6 +7,10 @@
   ],
   "groups": [
     {
+      "files": [".mcp.json", ".agents/mcp_config.json"],
+      "reason": "MCP サーバーの設定。Claude Code は .mcp.json を、Antigravity CLI は .agents/mcp_config.json を読む。食い違うと、片方のエージェントだけが違うサーバーを起動する"
+    },
+    {
       "files": [
         "skills/pr-review-handle/references/review-threads.md",
         "skills/pr-finalize-loop/references/review-threads.md"

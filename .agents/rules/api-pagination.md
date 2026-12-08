@@ -2,6 +2,8 @@
 paths:
   - "skills/**"
 applyTo: "skills/**"
+trigger: model_decision
+description: "API 取得のページネーション。対象: skills/**"
 ---
 
 # API 取得のページネーション

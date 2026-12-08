@@ -113,6 +113,8 @@ jobs:
         run: node scripts/gates/types/check-jsdoc-types.ts
       - name: Rule symlinks (.agents/rules vs .claude/rules / .github/instructions)
         run: node scripts/gates/packaging/copies/check-rule-symlinks.ts
+      - name: Rule targets (paths / applyTo / description)
+        run: node scripts/gates/packaging/copies/check-rule-targets.ts
       - name: Control characters in tracked text files
         run: node scripts/gates/code/check-control-chars.ts
       - name: Eval assertion reachability
@@ -145,7 +147,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node scripts/gates/prose/lint-prose.ts --changed-since "origin/${BASE_REF}"
-      - name: AGENTS.md size (Codex reads up to 32 KiB)
+      - name: AGENTS.md size (Antigravity CLI reads up to 24,000 bytes)
         run: node scripts/gates/docs/agents-md/check-agents-md-size.ts
 
   # ユニットテストは Lint から独立したジョブにして並べて実行する（Lint の所要の大半を占めていたため）。

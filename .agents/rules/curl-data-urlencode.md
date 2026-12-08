@@ -2,6 +2,8 @@
 paths:
   - "skills/**"
 applyTo: "skills/**"
+trigger: model_decision
+description: "curl の送信値はエンコードし、秘密値は argv に載せない。対象: skills/**"
 ---
 
 # curl の送信値はエンコードし、秘密値は argv に載せない

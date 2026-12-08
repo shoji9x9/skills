@@ -2,6 +2,8 @@
 paths:
   - "skills/**"
 applyTo: "skills/**"
+trigger: model_decision
+description: "外部ツール設定・API フォーマットの一次情報検証。対象: skills/**"
 ---
 
 # 外部ツール設定・API フォーマットの一次情報検証

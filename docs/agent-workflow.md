@@ -391,3 +391,4 @@ push の前に、一覧ごとに新しいファイルも載せるかを 1 件ず
 | Codex | `.codex/config.toml`、hooks | できる。ただし、credentials・auth・profile などの上書きは制限される |
 | GitHub Copilot | `.github/agents/`（指示） | できない（必ず止められる） |
 | GitHub Copilot | `.github/hooks/`（Hook） | できる。手動で承認する設定を勧める |
+| Antigravity CLI | `.agents/hooks.json`・`.agents/mcp_config.json` | 測っていない。測るまでは止められるものとして扱い、適用する内容を一時ファイルに書いて人に適用してもらう |

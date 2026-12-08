@@ -225,7 +225,7 @@ pre-commit:
             glob: "*.{md,js,mjs,cjs,ts,sh,yml,yaml,json}"
             run: node scripts/gates/prose/lint-prose.ts {staged_files}
           - name: agents-md-size
-            # AGENTS.md のサイズが、Codex が読む上限（デフォルトで 32 KiB）を超えていないか。
+            # AGENTS.md のサイズが、エージェントが読む上限（Antigravity CLI の 24,000 バイト。Codex は 32 KiB）を超えていないか。
             glob: "AGENTS.md"
             run: node scripts/gates/docs/agents-md/check-agents-md-size.ts
           - name: skills-sync
@@ -280,6 +280,10 @@ pre-commit:
             # rule の多エージェントへの接続（.agents/rules → .claude/rules / .github/instructions）。
             # 接続の抜けは「ドキュメント上は適用される」状態と見分けが付かないので毎コミット検査する。
             run: node scripts/gates/packaging/copies/check-rule-symlinks.ts
+          - name: rule-targets
+            # rule の paths:（Claude Code）・applyTo:（Copilot）・description: の「対象:」（Antigravity CLI）が同じ対象を並べているか。
+            glob: "{.agents/rules/*.md,scripts/gates/packaging/copies/check-rule-targets.ts}"
+            run: node scripts/gates/packaging/copies/check-rule-targets.ts
           - name: lint-scope
             # 各 lint と整形の除外が scripts/lib/source-scope.ts と一致するか。スキルを足してインストールすると
             # lefthook.yml のコピーの一覧が古くなるので、コピーや除外の設定を変えた commit で確かめる。

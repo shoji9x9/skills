@@ -175,8 +175,9 @@ PR の本文には、当たるかと理由を書く（`issue-start` の PR の�
 
 ## スキル修正後の再インストール
 
-このリポジトリでは Claude Code・Codex・GitHub Copilot の 3 つのエージェントを使う。
+このリポジトリでは Claude Code・Codex・GitHub Copilot・Antigravity CLI の 4 つのエージェントを使う。
 開発中のスキルは `--agent codex` で `.agents/skills/<name>/` に実体を置き、`.claude/skills/<name>` にシンボリックリンクを張って、1 つの実体を全エージェントで使う。
+Antigravity CLI はシンボリックリンクのスキルを読まないので、`.agents/skills/` の実体を読む。
 スキルを直したら、手で直さずに次のスクリプトで再インストールする。
 
 ```bash

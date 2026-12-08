@@ -2,6 +2,8 @@
 paths:
   - ".github/workflows/**"
 applyTo: ".github/workflows/**"
+trigger: model_decision
+description: "GitHub Actions ワークフロー作成・変更時のレビュー観点。対象: .github/workflows/**"
 ---
 
 # GitHub Actions ワークフロー作成・変更時のレビュー観点

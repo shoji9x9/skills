@@ -5,6 +5,8 @@ paths:
   - "skills/*/references/**"
   - "evals/**"
 applyTo: "scripts/**,skills/*/scripts/**,skills/*/references/**,evals/**"
+trigger: model_decision
+description: "照合と分岐の入力の状態を列挙し、テストが機能することをミューテーションテストで確かめる。対象: scripts/**, skills/*/scripts/**, skills/*/references/**, evals/**"
 ---
 
 # 照合と分岐の入力の状態を列挙し、テストが機能することをミューテーションテストで確かめる

@@ -181,6 +181,7 @@ jscpd は 3 か所以上の重複を 2 つずつの組で報告するので、1 
 | スクリプト（`scripts/gates/` からのパス） | チェックする内容 |
 | --- | --- |
 | `packaging/copies/check-rule-symlinks.ts` | rule を各エージェントから読むためのシンボリックリンクと、Copilot のレビューに読ませる文書（`skills/writing-style/references/rules.md` と `docs/writing-style.md`）へのシンボリックリンク。その文書が applyTo を持つことと、レビューで確かめる節が Copilot の読む先頭 4,000 文字に収まることも確かめる |
+| `packaging/copies/check-rule-targets.ts` | rule の対象を、`paths:`（Claude Code）・`applyTo:`（Copilot）・`description:` の末尾の「対象: a, b」（Antigravity CLI）で同じに書いているか。Antigravity CLI に読ませるための `trigger: model_decision` があるか |
 | `code/check-control-chars.ts` | テキストの拡張子のファイルに入った制御文字 |
 | `packaging/check-eval-reachability.ts` | eval の assertion と prompt の対応 |
 | `packaging/check-eval-split.ts` | 変えた配布スキルの eval に、判定に使うケースがあるか。変えたファイルだけを見るので、変えたスキルが 0 件なら成功にする |
@@ -197,7 +198,7 @@ jscpd は 3 か所以上の重複を 2 つずつの組で報告するので、1 
 | `docs/check-doc-refs.ts` | リンクと節名の実在、参照の向き。節名は、パス（バッククォート・リンク・スキル名付き）の後に「」で書いたものを照合する。間に「の」や空白を挟んでもよく、節名でない語句を引用するときは名詞を挟む。導入先で生成するファイルは `scripts/gates/docs/doc-refs.json`、違反の形だが正しい記述の許可は `scripts/gates/docs/doc-allowed.json` に書く |
 | `packaging/check-skill-index.ts` | README のスキル表とスキルの実体の対応 |
 | `prose/lint-prose.ts` | 人が読む Markdown の文章と、JavaScript・TypeScript・シェル・YAML のコメントの文章。JavaScript・TypeScript の文字列と `evals/<name>/evals.json` の prompt・expected_output・assertions には、使わない語の規則だけを当てる（取り出し方は `scripts/lib/text/code-strings.ts`）。シェルのコメントは `shfmt --to-json` の構文木から取り出すので、shfmt（`mise.toml` でバージョンを固定）が要る |
-| `docs/agents-md/check-agents-md-size.ts` | `AGENTS.md` のサイズが、Codex が読む上限（`project_doc_max_bytes` のデフォルトの 32 KiB）を超えていないか |
+| `docs/agents-md/check-agents-md-size.ts` | `AGENTS.md` のサイズが、エージェントが読む上限（Antigravity CLI の 24,000 バイト。Codex の `project_doc_max_bytes` のデフォルトは 32 KiB）を超えていないか |
 
 ### カバレッジ（CI で実行）
 
@@ -318,7 +319,7 @@ Bash の実行前のチェック（PreToolUse）として、`scripts/hooks/bash-
 判定は語として現れる `pkill`・`killall` を 1 本の正規表現で見るだけで、シェルの構文は解析しない。そのため、引用の中の文章や heredoc の本文に書いた `pkill -f` でも止める。止められたら書き方を変える。
 この Hook に規則を足さない。
 
-このチェックは、3 つのエージェントに設定してある（`.claude/settings.json`・`.codex/hooks.json`・`.github/hooks/kaizen-session.json`）。
+このチェックは、4 つのエージェントに設定してある（`.claude/settings.json`・`.codex/hooks.json`・`.github/hooks/kaizen-session.json`・`.agents/hooks.json`）。
 
 Antigravity CLI（`agy`）は、Hook の入力の欄名と止め方が Claude Code と違う。`agy` は終了コード 2 を見ず、stdout の `{"decision":"deny"}` でだけツールの呼び出しを止める。
 そのため、`agy` から既存の Hook のスクリプトを使うときは、`scripts/hooks/agy-hook-adapter.sh` で包み、入力を Claude Code の形に、出力を `agy` の形に変換する。
@@ -326,6 +327,12 @@ Antigravity CLI（`agy`）は、Hook の入力の欄名と止め方が Claude Co
 変換の処理は、入力を変換できないと PreToolUse を deny で止めるので、PreToolUse の matcher は包むスクリプトが見るツール（`run_command` など）に絞る。
 包んだコマンドが 0・2 以外の終了コードで終わったとき（存在しないコマンドの 127 を含む）は、Claude Code と同じく止めずに通す。
 そのため、登録した包むコマンドのパスを書き間違えると、チェックが働かないまま通る。登録した後に、止めるべきコマンドで止まることを `agy -p` で確かめる。
+
+`agy` は MCP サーバーを `.agents/mcp_config.json` から読む。中身は `.mcp.json` と同じにする（`identical-copies.json` が確かめる）。
+`agy` は MCP のツールを呼ぶたびに許可を確かめ、`agy -p` では確かめられないので、許可の規則が無いと拒否する。
+許可の規則をリポジトリに置く方法は無いので、`agy` で MCP を使う人は、使う前に対話の `agy` で 1 回だけ許可する。
+対話の `agy` で chrome-devtools のツールを呼び、確認のカードで対象を `chrome-devtools/*` に書き換えて、project の範囲で許可する。`/permissions` の Project の層に `mcp(chrome-devtools/*)` を足してもよい。
+許可は、リポジトリの外の `~/.gemini/config/projects/<project-id>.json` に保存される。`--project` を付けずに起動した `agy` の project は `default-cli-project` なので、ほかのリポジトリで起動した `agy` にも同じ許可が当たる。
 
 応答を確定する前のチェック（Claude Code の Stop）として、`scripts/hooks/response-language-check.ts` が、そのターンの人への本文が日本語で書かれているかを確かめる。
 確かめるのは、最後の本文（`last_assistant_message`）と、transcript にある途中報告（ツールの呼び出しの前に書いた本文と、`thinkingDisplay` が `updates` の thinking）である。
@@ -431,7 +438,8 @@ import しないで実行時に読むファイルを足したときは、`script
 人への応答はファイルではないので、pre-commit と CI の textlint ではチェックできない。
 代わりに、Claude Code の Stop の Hook（`scripts/hooks/response-word-check.ts`）が、応答を確定する前に同じ辞書で使わない語を確かめ、見つかれば書き直させる。
 使わない語の一覧 `.textlint/word-list.md` は `AGENTS.md` から `@` で取り込み、Claude Code がセッション開始時に読み込むようにしている。
-`@` での取り込みは Claude Code だけが処理するので、他のエージェントには `AGENTS.md` の文で一覧を開くよう指示している。
+Antigravity CLI は `AGENTS.md` の `@` を展開しないので、`.agents/AGENTS.md` から `@[label](path)` の形で同じ文書を取り込む。
+それ以外のエージェントには、`AGENTS.md` の文で一覧を開くよう指示している。
 この一覧は `.textlint/words.json` の `term` と `instead` から `scripts/tools/generate-word-list.ts` で生成する。pre-commit が、`words.json` か一覧が staged のときに、index の `words.json` から生成し直して stage する。
 
 ### JavaScript の拡張子
@@ -591,7 +599,7 @@ fixture の検査も strict のままにする。型が足りない fixture は�
 | `package-lock.json` を作らない（`AGENTS.md`「技術スタック」） | 作った記録が無い。作ると新しいファイルとして commit の差分に出るので、レビューで気付ける |
 | `.agents/rules/doc-altitude.md` の Tier の表と `scripts/gates/docs/doc-tiers.json` を同じ内容に保つ | 食い違った記録が無い。表の文書の列（private skill の説明など）は JSON の glob と字面が違い、突き合わせに書き方ごとの分岐が要る |
 | 配布スキルの curl で、変数の値を `--data-urlencode` で送る（`.agents/rules/curl-data-urlencode.md`） | 誤った記録は `box` スキルの 1 件だけである。curl の値の渡し方（`-d`・`--data`・`-G`・URL のクエリ・`@file`）は書き方が多く、チェックは書き方ごとの分岐が要る |
-| `scripts/` と `scripts/gates/` の直下にファイルを置かない（`AGENTS.md`「ディレクトリ構造」） | 置いた記録が無い。置くと新しいファイルとして commit の差分に出るので、レビューで気付ける |
+| `scripts/` と `scripts/gates/` の直下にファイルを置かない（[`directory-layout.md`](directory-layout.md)「主なディレクトリ」） | 置いた記録が無い。置くと新しいファイルとして commit の差分に出るので、レビューで気付ける |
 | `types/` の宣言を `.d.ts` にしない（この文書「型の検査」） | 作った記録が無い。足すと新しいファイルとして commit の差分に出て、拡張子が名前に見えるので、レビューで気付ける |
 | 外向きの操作の本文をファイルで渡す（`gh pr` と `gh issue` は `--body-file`、`gh api` は `-F body=@<path>` か `--input`。`AGENTS.md`「外向きの操作と破壊的な操作」） | 誤った記録は 2 件である。`gh api` に `--body-file` を渡した 1 件は、その場で失敗したので気付けた。本文を stdin で渡した 1 件は、空の本文で Issue が作られたが、エージェントが作った Issue を確かめて気付いた。コマンドの文字列で判定する Hook は、引用の中の文章（commit message・`grep` の引数）も止める |
 

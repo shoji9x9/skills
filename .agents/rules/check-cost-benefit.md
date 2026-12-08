@@ -12,7 +12,10 @@ paths:
   - ".claude/settings.json"
   - ".codex/**"
   - ".github/hooks/**"
-applyTo: "scripts/gates/**,scripts/hooks/**,lefthook.yml,.github/workflows/**,**/*.mutations.json,skills/*/scripts/**/*-check.*,skills/*/scripts/**/*-gate.*,skills/*/scripts/**/*-guard.*,skills/*/checks.json,.claude/settings.json,.codex/**,.github/hooks/**"
+  - ".agents/hooks.json"
+applyTo: "scripts/gates/**,scripts/hooks/**,lefthook.yml,.github/workflows/**,**/*.mutations.json,skills/*/scripts/**/*-check.*,skills/*/scripts/**/*-gate.*,skills/*/scripts/**/*-guard.*,skills/*/checks.json,.claude/settings.json,.codex/**,.github/hooks/**,.agents/hooks.json"
+trigger: model_decision
+description: "チェックを作る前に、効果と費用を書く。対象: scripts/gates/**, scripts/hooks/**, lefthook.yml, .github/workflows/**, **/*.mutations.json, skills/*/scripts/**/*-check.*, skills/*/scripts/**/*-gate.*, skills/*/scripts/**/*-guard.*, skills/*/checks.json, .claude/settings.json, .codex/**, .github/hooks/**, .agents/hooks.json"
 ---
 
 # チェックを作る前に、効果と費用を書く

@@ -17,25 +17,12 @@ Claude Code・Codex・GitHub Copilot に対応した、マルチエージェン�
   新しいパスの worktree は trust を引き継がないので、依存を入れる前に `mise trust` を実行する。
 - Markdown の整形は `markdownlint-cli2 --fix` で行う。prettier は使わない。
 
-| 対象 | リント | 整形 |
-| --- | --- | --- |
-| Markdown | `markdownlint-cli2`、文章は textlint（`scripts/gates/prose/lint-prose.ts`） | `markdownlint-cli2` |
-| JavaScript・TypeScript | `oxlint`（型の情報を使うルールを含む）、ファイルの間の関係（使われていないコード・複雑度・参照の向き・循環参照）は `fallow`、型は `tsc`（`pnpm run typecheck`） | `oxfmt` |
-| JSON | `jsonlint` | `oxfmt` |
-| JSONC（スキルの設定ファイル） | `jsonlint -C -T` | `oxfmt` |
-| YAML | `js-yaml`（`scripts/gates/code/lint-yaml.ts`） | `oxfmt` |
-| シェル | `shellcheck` | `shfmt` |
-| 重複したコード（JavaScript・TypeScript・シェル・Markdown） | `jscpd`（`scripts/gates/code/check-duplicates.ts`） | |
-| GitHub Actions | `actionlint` と `ghalint`、セキュリティは `zizmor`、SHA の固定は `pinact` | `oxfmt` |
-
-`fallow` と `jscpd` は pre-commit と CI で実行する。すぐに直せない既存の指摘は、`.config/fallow/` と `.config/jscpd/` のベースラインに載せて外す。
-ただし、`fallow` の循環的複雑度と認知的複雑度の指摘はベースラインに載せず、関数を分けて直す。
-`fallow` のうち、カバレッジを使う CRAP と、テストを弱めた変更の検査（`fallow audit`）は CI だけで実行する。
+ファイルの種類ごとのリントと整形のツール（`markdownlint-cli2`・`oxlint`・`fallow`・`jscpd`・`shellcheck` など）は、[`docs/tooling.md`](docs/tooling.md)「リントと整形」にある。
+すぐに直せない `fallow` と `jscpd` の既存の指摘は、`.config/fallow/` と `.config/jscpd/` のベースラインに載せて外す。ただし、`fallow` の複雑度の指摘はベースラインに載せず、関数を分けて直す。
 
 JavaScript の拡張子は、配布する `skills/**` では `.mjs` にする。配布しない `scripts/**` と private skill は TypeScript（`.ts`）で書く。
 `.ts` は Node が型を消して直接実行するので、型を消すだけでは実行できない構文（`enum` など）は使わない。
-ツールが読む設定ファイル（`vitest.config.ts` など）は `.ts` にする。
-`skills/**`・`scripts/**`・private skill の拡張子は、`scripts/gates/code/check-js-extensions.ts` がチェックする。
+ツールが読む設定ファイル（`vitest.config.ts` など）も `.ts` にする。
 
 テストは `pnpm test`、型の検査は `pnpm run typecheck` で実行する。lint と整形は commit のときに lefthook の pre-commit が実行する。`pnpm exec lefthook run pre-commit` で実行すると、stage したファイルだけを検査し、整形の結果を stage し直す。
 pre-commit と CI で実行するチェックの一覧、ミューテーションテスト、Markdown の行長などの詳細は [`docs/tooling.md`](docs/tooling.md) にある。
@@ -45,33 +32,15 @@ pre-commit と CI で実行するチェックの一覧、ミューテーショ�
 
 ```text
 skills/<name>/          スキルの実体（gh skill publish の対象）
-  SKILL.md              スキルのメインの指示
-  references/           SKILL.md から必要なときに読む補助ドキュメント
-  checks.json           利用者の pre-commit・CI に組み込むべきチェックの宣言（scripts/ の直下に *-check.* を持つスキルだけ）
-  config-schemas/       設定のスキーマ（設定を読むスキルだけ。読み取りは scripts/skill-config/ に同梱する）
 evals/<name>/           回帰テスト（配布しないので skills/<name>/ の外に置く）
-  evals.json            回帰テストの定義
-  README.md             テストケースへの案内と、スキルに固有の観点と前提（README に置くものの決まりと実行の手順は docs/skill-development.md）
-  fixtures/             eval の初期状態
 tests/<name>/           テスト結果（git にはサマリーだけを入れる）
-  iteration-N/
-    benchmark.json      結果のサマリー
-types/                  型の検査だけで使う宣言（このリポジトリに無いモジュールと、JSON.parse を unknown にする大域の宣言）
-.agents/skills/<name>/  インストール済みのスキル（Codex が直接読む）
+types/                  型の検査だけで使う宣言
+.agents/skills/<name>/  インストール済みのスキル（Codex と Antigravity CLI が直接読む）
 .claude/skills/<name>   → ../../.agents/skills/<name>（Claude Code 用のシンボリックリンク）
 scripts/                リポジトリ内のツールとテスト（配布しない）。直下にファイルを置かない
-  gates/                横断チェック（check-* / lint-*）と、それが読む定義データ。直下にファイルを置かない
-  mutation/             ミューテーションテストのランナー
-  coverage/             カバレッジの測定のランナーと、ファイルごとの閾値のチェック
-  eval/                 eval の実行・隔離・集計と、evals/ の fixture の生成・チェック
-  hooks/                エージェントの Hook から起動するスクリプト
-  tools/                手で起動する補助スクリプト（reinstall-skill.sh など）
-  weekly/               週次のワークフローが起動する点検のスクリプト（費用の指標・無視した脆弱性・セルフ点検）
-  monthly/              月次のワークフローが起動する点検のスクリプト（agent-usage の単価表と料金ページの差）
-  lib/                  テストとツールの共有ライブラリ、vitest の globalSetup
-  skills/<name>/        配布スキルと private skill のスクリプトのテストと fixture
-  skills/_cross/        複数のスキルにまたがる取り決めのテスト
 ```
+
+各ディレクトリの中の構成（`scripts/` の下の分類など）は、[`docs/directory-layout.md`](docs/directory-layout.md)「主なディレクトリ」にある。
 
 `scripts/` のテスト（`*.test.ts`）とミューテーションテストの定義ファイル（`*.mutations.json`）は、テスト対象の隣に置く。
 `scripts/` のツールのテストはそのツールと同じディレクトリに置く。
@@ -90,7 +59,8 @@ scripts/                リポジトリ内のツールとテスト（配布し�
 要点は、行為者を主語にする・名詞を「の」で連ねない・否定と対比で演出しない・時間がたつと正しくなくなる記述を書かない・読み手が補わずに意味を取れるように書く、の 5 つである。
 差分をレビューするときは、差分の中の人が読む文章がこの規約に従うかも確かめる。
 規則の本文は配布スキル `writing-style` の `references/rules.md` に、このリポジトリ向けの拡張（対象と対象外）は `docs/writing-style.md` にある。
-Claude Code はセッション開始時に両方を読み込み、Copilot のレビューは `.github/instructions/` の symlink から規則を読む。他のエージェントはこの 2 つのファイルを開いて従う。
+Claude Code はセッション開始時に両方を読み込み、Antigravity CLI は `.agents/AGENTS.md` から取り込み、Copilot のレビューは `.github/instructions/` の symlink から規則を読む。
+他のエージェントはこの 2 つのファイルを開いて従う。
 
 @skills/writing-style/references/rules.md
 @docs/writing-style.md
@@ -98,7 +68,7 @@ Claude Code はセッション開始時に両方を読み込み、Copilot のレ
 人への応答は日本語で書く。ツールの出力や通知が英語でも、応答の言語を切り替えない。
 要約として読まれる文（見出し・Issue と PR のタイトル・commit message の 1 行目・`.kaizen/` の学びの見出しと `## 提案` の最初の行）は、外に出す前に本文を知らない人の立場で読み直す。
 「〜を」が手前の別の動詞に係るように読めないかと、名詞句や総称の語が指すもの（何の残りか、コマンド・構文・ファイル）がその 1 文の中にあるかを確かめる。
-使わない語とその言い換えは、次の一覧に従う（Claude Code はセッション開始時に読み込む。他のエージェントはこのファイルを開いて従う）。
+使わない語とその言い換えは、次の一覧に従う（Claude Code はセッション開始時に、Antigravity CLI は `.agents/AGENTS.md` から読み込む。他のエージェントはこのファイルを開いて従う）。
 
 @.textlint/word-list.md
 
@@ -222,21 +192,21 @@ PR ごとのセキュリティの検査（CodeQL・zizmor・push の前の `/sec
 
 ## 参照ルールガイド
 
-rule は、対象のファイルを触るときに自動で読み込まれる。
+`.agents/rules/` の rule は、対象のファイルを触るときに自動で読み込まれる。
 
-- `.agents/rules/doc-altitude.md`: 文書に載せる粒度と、文書の階層（Tier）
-- `.agents/rules/github-actions-authoring.md`: GitHub Actions のワークフローを書くときのレビューの観点
-- `.agents/rules/workflow-script-deps.md`: ワークフローが起動するスクリプトの依存を、ワークフローで入れる
-- `.agents/rules/skill-reinstall.md`: `skills/<name>/` を直した後のインストール済みのコピーの再同期
-- `.agents/rules/external-tool-format-verification.md`: 外部ツールの設定・Hook・API の形を、公式のドキュメントで確かめてから書く
-- `.agents/rules/curl-data-urlencode.md`: 配布スキルの curl で、変数の値を `--data-urlencode` でエンコードする
-- `.agents/rules/distributed-skill-base-doc-generalization.md`: 配布スキルで、基底ドキュメントを `AGENTS.md` に決め打ちしない
-- `.agents/rules/distributed-skill-bundle-artifacts.md`: 配布スキルが実行時に使う成果物を、スキルの中に同梱する
-- `.agents/rules/distributed-skill-stack-independence.md`: 配布スキルが、このリポジトリの技術スタックと設定（lint の抑止コメントなど）を前提にしないための基準
-- `.agents/rules/api-pagination.md`: `gh api` などの一覧の取得で、ページネーションを処理する
-- `.agents/rules/skill-file-format.md`: `SKILL.md` の frontmatter を Agent Skills 仕様に合わせる
-- `.agents/rules/eval-assertion-discrimination.md`: 回帰 eval の assertion と fixture を書いたときに確かめること
-- `.agents/rules/eval-run-scope.md`: eval を実行する前に、目的と範囲を述べる
-- `.agents/rules/check-cost-benefit.md`: 新しいチェックを作る前に効果と費用を書く。チェックを置く `scripts/gates/` の分類と、セッション自身をチェックする仕組み（Hook など）の範囲を広げるときに述べること
-- `.agents/rules/state-space-and-mutation-proof.md`: チェックを書く前に入力の状態を列挙し、ミューテーションテストで効果を確かめる
-- `.agents/rules/skill-consistency-pass.md`: 配布スキルを変えたときに、push 前に整合を確認する
+- `doc-altitude.md`: 文書に載せる粒度と、文書の階層（Tier）
+- `github-actions-authoring.md`: ワークフローを書くときのレビューの観点
+- `workflow-script-deps.md`: ワークフローが起動するスクリプトの依存を、ワークフローで入れる
+- `skill-reinstall.md`: `skills/<name>/` を直した後のインストール済みのコピーの再同期
+- `external-tool-format-verification.md`: 外部ツールの設定・Hook・API の形を、公式のドキュメントで確かめてから書く
+- `curl-data-urlencode.md`: 配布スキルの curl で、変数の値を `--data-urlencode` でエンコードする
+- `distributed-skill-base-doc-generalization.md`: 配布スキルで、基底ドキュメントを `AGENTS.md` に決め打ちしない
+- `distributed-skill-bundle-artifacts.md`: 配布スキルが実行時に使う成果物を、スキルの中に同梱する
+- `distributed-skill-stack-independence.md`: 配布スキルが、このリポジトリの技術スタックと設定を前提にしない
+- `api-pagination.md`: `gh api` などの一覧の取得で、ページネーションを処理する
+- `skill-file-format.md`: `SKILL.md` の frontmatter を Agent Skills 仕様に合わせる
+- `eval-assertion-discrimination.md`: 回帰 eval の assertion と fixture を書いたときに確かめること
+- `eval-run-scope.md`: eval を実行する前に、目的と範囲を述べる
+- `check-cost-benefit.md`: 新しいチェックを作る前に効果と費用を書く。チェックを置く `scripts/gates/` の分類
+- `state-space-and-mutation-proof.md`: チェックを書く前に入力の状態を列挙し、ミューテーションテストで効果を確かめる
+- `skill-consistency-pass.md`: 配布スキルを変えたときに、push 前に整合を確認する

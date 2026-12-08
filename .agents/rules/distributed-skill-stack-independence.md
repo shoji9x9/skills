@@ -2,6 +2,8 @@
 paths:
   - "skills/**"
 applyTo: "skills/**"
+trigger: model_decision
+description: "配布スキルは、このリポジトリの技術スタックと設定を前提にしない。対象: skills/**"
 ---
 
 # 配布スキルは、このリポジトリの技術スタックと設定を前提にしない
