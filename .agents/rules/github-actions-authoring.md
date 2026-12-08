@@ -47,3 +47,13 @@ applyTo: ".github/workflows/**"
 - GitHub Copilot CLI は、`--available-tools` で使えるツールを読み取りのもの（`view`・`grep`・`glob`）に限り、`--allow-all-paths`・`--add-dir` を付けない。
 - 資格情報が出力に出るのを、出力を正規表現で検査して止める作りにしない。加工した値（区切り文字を挟むなど）は正規表現に当たらずに出力されるので、エージェントが読める範囲を絞る。
 - 拒否や限定が機能するかは、そのツールを使うよう指示したエージェントの CLI（`claude -p`・`codex sandbox -P`・`copilot -p`）を、限る場合と限らない場合の両方で実行して確かめる。
+
+## 4. 必須チェックと、CI を実行するイベント
+
+`main` への取り込みには、PR と CI の必須チェックの成功が必要である。
+必須チェックは `Supply chain`・`Lint`・`Unit tests`・`Mutation proof (PR)`・`GitHub Actions lint`・`Secret scan` である。
+加えて、ルールセットの code scanning の規則が、CodeQL の指摘のある PR のマージを止める。
+
+CI は `pull_request` でだけ実行し、マージ後の `main` への push では実行しない。
+ルールセットが PR のブランチに `main` の最新を取り込むことを求め、迂回できる人もいないので、マージ後の `main` は PR の CI が検証した中身と同じになる。
+どちらかの条件を変えるときは、`main` への push でも CI を実行する設定に戻す。

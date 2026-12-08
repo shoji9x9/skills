@@ -1,14 +1,13 @@
-// スキルの実体と AGENTS.md・README.md のスキル一覧の対応検査の回帰テスト。
+// スキルの実体と README.md のスキル表の対応検査の回帰テスト。
 //
 // 状態空間の軸（判定に使う全入力）と、各セルに置いた入力:
 //
 // | 軸                   | 値                                                                          |
 // | -------------------- | --------------------------------------------------------------------------- |
 // | 実体                 | 配布（SKILL.md あり）/ SKILL.md の無いディレクトリ / private（.private-skill）/ 印の無い .agents/skills |
-// | private の SKILL.md  | あり / 印だけで無い（AGENTS.md に掲載 / 未掲載）/ 印も SKILL.md も無い            |
-// | AGENTS.md の掲載     | 一致 / 未掲載 / 実在しない名前 / 重複 / 形の崩れた箇条 / 節が無い            |
-// | README.md の掲載     | 一致 / 未掲載 / 実在しない名前 / private を掲載 / 重複 / 表示名とリンクの不一致 / 形の崩れた行 / 節が無い |
-// | 節の範囲             | 節の前後の別節にある同じ形の箇条・表 / 節内の導入文・継続行・見出し行・区切り行 |
+// | private の SKILL.md  | あり / 印だけで無い / 印も SKILL.md も無い                                   |
+// | README.md の掲載     | 一致 / 未掲載 / 実在しない名前 / private を掲載 / 重複 / 表示名とリンクの不一致 / 形の崩れた行 / 節が無い / ファイルが無い |
+// | 節の範囲             | 節の後の別節にある同じ形の表 / 節内の見出し行・区切り行                      |
 // | 件数                 | 配布 0 件 / 1 件以上                                                         |
 import { expect, test } from "vitest";
 import { spawnSync } from "node:child_process";
@@ -22,27 +21,6 @@ import { CHILD_TIMEOUT_MS } from "../../lib/testing/child-timeout.ts";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const script = join(repoRoot, "scripts/gates/packaging/check-skill-index.ts");
-
-const agentsDoc = (names: string[], extra: string[] = []) =>
-  [
-    "# Skills",
-    "",
-    "## 参照ルールガイド",
-    "",
-    "- `.agents/rules/x.md`: 節の外の箇条（数えない）",
-    "",
-    "## 参照スキルガイド",
-    "",
-    "各スキルの用途だけを置く。",
-    "",
-    ...names.map((n) => `- \`${n}\`: ${n} の説明\n  継続行（字下げ）`),
-    ...extra,
-    "",
-    "## 後ろの節",
-    "",
-    "- `ghost-after`: 節の外の箇条（数えない）",
-    "",
-  ].join("\n");
 
 const readmeDoc = (names: string[], extra: string[] = []) =>
   [
@@ -63,13 +41,12 @@ const readmeDoc = (names: string[], extra: string[] = []) =>
     "",
   ].join("\n");
 
-/** 配布 `skills`・private `priv` を実体として置き、`agents` / `readme` を掲載した一時リポジトリ。 */
+/** 配布 `skills`・private `priv` を実体として置き、`readme` を掲載した一時リポジトリ。 */
 function makeRepo({
   skills = ["alpha", "beta"],
   priv = ["secret"],
-  agents = [...skills, ...priv],
   readme = skills,
-}: { skills?: string[]; priv?: string[]; agents?: string[]; readme?: string[] } = {}) {
+}: { skills?: string[]; priv?: string[]; readme?: string[] } = {}) {
   const root = makeTempDir("skill-index-");
   for (const n of skills) {
     write(root, `skills/${n}/SKILL.md`, `---\nname: ${n}\n---\n`);
@@ -79,15 +56,20 @@ function makeRepo({
     write(root, `.agents/skills/${n}/SKILL.md`, `---\nname: ${n}\n---\n`);
     write(root, `.agents/skills/${n}/.private-skill`, "");
   }
-  write(root, "AGENTS.md", agentsDoc(agents));
   write(root, "README.md", readmeDoc(readme));
   return root;
 }
 
+/** fixture の README.md を書き換える。 */
+function editReadme(root: string, fn: (text: string) => string) {
+  const path = join(root, "README.md");
+  writeFileSync(path, fn(readFileSync(path, "utf8")));
+}
+
 // ---- 誤検知しないことの確認（通さねばならない入力）----
 
-// makeRepo の AGENTS.md と README.md は、節の前後に同じ形の箇条・表（ghost-after）を持つ。違反 0 件は、節の外を数えないことも示す。
-test("陰性: 配布は両方に、private は AGENTS.md にだけ載っていれば違反 0 件で件数を数える", () => {
+// makeRepo の README.md は、節の後に同じ形の表（ghost-after）を持つ。違反 0 件は、節の外を数えないことも示す。
+test("陰性: 配布スキルが README.md に載っていれば違反 0 件で件数を数える", () => {
   expect(checkSkillIndex(makeRepo())).toEqual({
     distributed: ["alpha", "beta"],
     private: ["secret"],
@@ -95,13 +77,9 @@ test("陰性: 配布は両方に、private は AGENTS.md にだけ載ってい�
   });
 });
 
-test("陰性: 節内の導入文・字下げの継続行・表の見出し行と区切り行は飛ばす", () => {
+test("陰性: AGENTS.md に古いスキルの一覧が残っていても読まない", () => {
   const root = makeRepo();
-  write(
-    root,
-    "README.md",
-    readmeDoc(["alpha", "beta"]).replace("|-------|------|", "| :--- | ---: |"),
-  );
+  write(root, "AGENTS.md", "# Skills\n\n## 参照スキルガイド\n\n- `gone`: 古い一覧\n");
   expect(checkSkillIndex(root).violations).toEqual([]);
 });
 
@@ -118,34 +96,14 @@ test("陰性: 実体と同名で skills/ にもある .private-skill は配布�
   expect(r.private).toEqual(["secret"]);
 });
 
-/** fixture の AGENTS.md / README.md を書き換える。 */
-function edit(root: string, file: string, fn: (text: string) => string) {
-  writeFileSync(join(root, file), fn(readFileSync(join(root, file), "utf8")));
-}
-
 test.each([
-  ["スキルを 1 件足して両方に載せた", () => makeRepo({ skills: ["alpha", "beta", "gamma"] })],
+  ["スキルを 1 件足して載せた", () => makeRepo({ skills: ["alpha", "beta", "gamma"] })],
+  ["掲載順が実体の並びと違う", () => makeRepo({ readme: ["beta", "alpha"] })],
   [
-    "掲載順が実体の並びと違う",
-    () => makeRepo({ agents: ["secret", "beta", "alpha"], readme: ["beta", "alpha"] }),
-  ],
-  [
-    "説明文にバッククォートやコロンを含む",
+    "区切り行に位置揃えの記号がある",
     () => {
       const root = makeRepo();
-      edit(root, "AGENTS.md", (t) =>
-        t.replace("- `alpha`: alpha の説明", "- `alpha`: `gh` で動く: 詳細は `references/x.md`"),
-      );
-      return root;
-    },
-  ],
-  [
-    "継続行が複数行で、字下げした入れ子の箇条を持つ",
-    () => {
-      const root = makeRepo();
-      edit(root, "AGENTS.md", (t) =>
-        t.replace("  継続行（字下げ）", "  継続 1\n  継続 2\n  - 入れ子の箇条: 数えない"),
-      );
+      editReadme(root, (t) => t.replace("|-------|------|", "| :--- | ---: |"));
       return root;
     },
   ],
@@ -153,15 +111,7 @@ test.each([
     "節がファイルの末尾にある（後ろの見出しが無い）",
     () => {
       const root = makeRepo();
-      edit(root, "AGENTS.md", (t) => t.split("## 後ろの節")[0]);
-      return root;
-    },
-  ],
-  [
-    "節の中の ### 小見出しの下にも箇条を続ける",
-    () => {
-      const root = makeRepo();
-      edit(root, "AGENTS.md", (t) => t.replace("- `beta`:", "### 補足\n\n- `beta`:"));
+      editReadme(root, (t) => t.split("## スキルの設定")[0]);
       return root;
     },
   ],
@@ -169,7 +119,7 @@ test.each([
     "CRLF 改行",
     () => {
       const root = makeRepo();
-      for (const f of ["AGENTS.md", "README.md"]) edit(root, f, (t) => t.replace(/\n/g, "\r\n"));
+      editReadme(root, (t) => t.replace(/\n/g, "\r\n"));
       return root;
     },
   ],
@@ -177,7 +127,7 @@ test.each([
     "見出しの末尾に空白がある",
     () => {
       const root = makeRepo();
-      edit(root, "AGENTS.md", (t) => t.replace("## 参照スキルガイド", "## 参照スキルガイド  "));
+      editReadme(root, (t) => t.replace("## 利用可能なスキル", "## 利用可能なスキル  "));
       return root;
     },
   ],
@@ -202,42 +152,23 @@ test("陰性: 実リポジトリの一覧が実体と一致する", () => {
 
 // ---- 検出されることの確認（落とす入力）----
 
-test("陽性: 配布スキルが AGENTS.md に未掲載なら落とす", () => {
-  expect(checkSkillIndex(makeRepo({ agents: ["alpha", "secret"] })).violations).toEqual([
-    "AGENTS.md「## 参照スキルガイド」: beta が未掲載",
-  ]);
-});
-
 test("陽性: 配布スキルが README.md に未掲載なら落とす", () => {
   expect(checkSkillIndex(makeRepo({ readme: ["alpha"] })).violations).toEqual([
     "README.md「## 利用可能なスキル」: beta が未掲載",
   ]);
 });
 
-test("陽性: private skill が AGENTS.md に未掲載なら落とす", () => {
-  expect(checkSkillIndex(makeRepo({ agents: ["alpha", "beta"] })).violations).toEqual([
-    "AGENTS.md「## 参照スキルガイド」: secret が未掲載",
-  ]);
-});
-
-test("陽性: AGENTS.md に実在しないスキル（改名前の名前）を載せたら落とす", () => {
-  const r = checkSkillIndex(makeRepo({ agents: ["alpha", "beta", "secret", "old-name"] }));
-  expect(r.violations).toEqual([
-    "AGENTS.md「## 参照スキルガイド」: old-name は実在しないスキル（skills/ にも private skill にも無い）",
-  ]);
-});
-
-test("陽性: .private-skill の印が無い .agents/skills だけのスキルは、AGENTS.md に載っていても実在扱いしない", () => {
-  const root = makeRepo({ agents: ["alpha", "beta", "secret", "stale"] });
-  write(root, ".agents/skills/stale/SKILL.md", "---\nname: stale\n---\n");
-  expect(checkSkillIndex(root).violations).toEqual([
-    "AGENTS.md「## 参照スキルガイド」: stale は実在しないスキル（skills/ にも private skill にも無い）",
-  ]);
-});
-
-test("陽性: README.md に実在しないスキルを載せたら落とす", () => {
+test("陽性: README.md に実在しないスキル（改名前の名前）を載せたら落とす", () => {
   expect(checkSkillIndex(makeRepo({ readme: ["alpha", "beta", "gone"] })).violations).toEqual([
     "README.md「## 利用可能なスキル」: gone は実在しないスキル（skills/ に無い）",
+  ]);
+});
+
+test("陽性: .private-skill の印が無い .agents/skills だけのスキルは、README.md に載っていても実在扱いしない", () => {
+  const root = makeRepo({ readme: ["alpha", "beta", "stale"] });
+  write(root, ".agents/skills/stale/SKILL.md", "---\nname: stale\n---\n");
+  expect(checkSkillIndex(root).violations).toEqual([
+    "README.md「## 利用可能なスキル」: stale は実在しないスキル（skills/ に無い）",
   ]);
 });
 
@@ -248,24 +179,8 @@ test("陽性: README.md に private skill を載せたら落とす（配布し�
 });
 
 test("陽性: 同じスキルを重複して載せたら落とす", () => {
-  const r = checkSkillIndex(
-    makeRepo({ agents: ["alpha", "beta", "secret", "alpha"], readme: ["alpha", "beta", "beta"] }),
-  );
-  expect(r.violations).toEqual([
-    "AGENTS.md:17: alpha が重複して掲載されている",
+  expect(checkSkillIndex(makeRepo({ readme: ["alpha", "beta", "beta"] })).violations).toEqual([
     "README.md:9: beta が重複して掲載されている",
-  ]);
-});
-
-test("陽性: 節の中の形が崩れた箇条は判定不能として落とす（警告なしに飛ばさない）", () => {
-  const root = makeRepo();
-  write(
-    root,
-    "AGENTS.md",
-    agentsDoc(["alpha", "beta", "secret"], ["- gamma: バッククォートが無い"]),
-  );
-  expect(checkSkillIndex(root).violations).toEqual([
-    "AGENTS.md:17: 箇条が `- `<name>`:` の形で読めない",
   ]);
 });
 
@@ -285,25 +200,17 @@ test("陽性: README の表の行が形で読めない・表示名とリンク�
   ]);
 });
 
-test.each([
-  ["AGENTS.md", "## 参照スキルガイド", "AGENTS.md: 「## 参照スキルガイド」節が無い"],
-  ["README.md", "## 利用可能なスキル", "README.md: 「## 利用可能なスキル」節が無い"],
-])("陽性: %s の節が無ければ落とす（見出しの改名で全件素通りしない）", (file, heading, msg) => {
+test("陽性: README.md の節が無ければ落とす（見出しの改名で全件素通りしない）", () => {
   const root = makeRepo();
-  const path = join(root, file);
-  const text = readFileSync(path, "utf8");
-  writeFileSync(path, text.replace(heading, "## 改名した見出し"));
-  expect(checkSkillIndex(root).violations).toEqual([msg]);
+  editReadme(root, (t) => t.replace("## 利用可能なスキル", "## 改名した見出し"));
+  expect(checkSkillIndex(root).violations).toEqual(["README.md: 「## 利用可能なスキル」節が無い"]);
 });
 
-test.each(["AGENTS.md", "README.md"])(
-  "陽性: %s 自体が無ければ落とす（読めない一覧を一致扱いしない）",
-  (file) => {
-    const root = makeRepo();
-    rmSync(join(root, file));
-    expect(checkSkillIndex(root).violations).toEqual([`${file} が無い`]);
-  },
-);
+test("陽性: README.md 自体が無ければ落とす（読めない一覧を一致扱いしない）", () => {
+  const root = makeRepo();
+  rmSync(join(root, "README.md"));
+  expect(checkSkillIndex(root).violations).toEqual(["README.md が無い"]);
+});
 
 test("陽性: SKILL.md の無い skills/ のディレクトリを落とす", () => {
   const root = makeRepo();
@@ -313,7 +220,7 @@ test("陽性: SKILL.md の無い skills/ のディレクトリを落とす", () 
   ]);
 });
 
-test("陽性: .private-skill だけで SKILL.md の無い private skill は、AGENTS.md に載っていても数えず落とす", () => {
+test("陽性: .private-skill だけで SKILL.md の無い private skill は数えず落とす", () => {
   const root = makeRepo();
   rmSync(join(root, ".agents/skills/secret/SKILL.md"));
   expect(checkSkillIndex(root)).toEqual({
@@ -321,17 +228,8 @@ test("陽性: .private-skill だけで SKILL.md の無い private skill は、AG
     private: [],
     violations: [
       ".agents/skills/secret/: .private-skill はあるが SKILL.md が無い（スキルの実体として読めない）",
-      "AGENTS.md「## 参照スキルガイド」: secret は実在しないスキル（skills/ にも private skill にも無い）",
     ],
   });
-});
-
-test("陽性: .private-skill だけで SKILL.md の無い private skill は、AGENTS.md に未掲載でも落とす", () => {
-  const root = makeRepo({ agents: ["alpha", "beta"] });
-  rmSync(join(root, ".agents/skills/secret/SKILL.md"));
-  expect(checkSkillIndex(root).violations).toEqual([
-    ".agents/skills/secret/: .private-skill はあるが SKILL.md が無い（スキルの実体として読めない）",
-  ]);
 });
 
 test("陰性: 印も SKILL.md も無い .agents/skills のディレクトリは private skill の候補にしない", () => {

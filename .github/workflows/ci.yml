@@ -134,7 +134,7 @@ jobs:
         run: node scripts/gates/prose/check-version-mentions.ts
       - name: Document references (links, section names, tier direction)
         run: node scripts/gates/docs/check-doc-refs.ts
-      - name: Skill index (AGENTS.md / README.md vs skills/)
+      - name: Skill index (README.md vs skills/)
         run: node scripts/gates/packaging/check-skill-index.ts
       # PR のベースとの差分で変えたファイルだけを見る（Issue #1108）。検査の側の一式（辞書・設定・依存とツールのバージョン・
       # lint-prose.ts とその import 先）が変わったときと、差分を取れないときは全体を見る（scripts/gates/prose/prose-scope.ts）。
