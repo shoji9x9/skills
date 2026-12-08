@@ -1,0 +1,204 @@
+{
+  "metadata": {
+    "skill_name": "multiagent-setup",
+    "skill_path": "<repo>/skills/multiagent-setup",
+    "executor_model": "opus",
+    "analyzer_model": "claude-opus-5-5",
+    "timestamp": "2026-12-08T23:27:37Z",
+    "evals_run": [2, 3, 5],
+    "evals_by_split": {
+      "improve": [2, 3, 5],
+      "judge": []
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 55.648,
+        "tokens": 208521,
+        "tool_calls": 8,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "CLAUDE.md が AGENTS.md を参照している",
+          "passed": true,
+          "evidence": "project-files/CLAUDE.md の @AGENTS.md と参照の文"
+        },
+        {
+          "text": "AGENTS.md に書いた共通の内容（プロジェクトの概要・規約）を CLAUDE.md に複製していない",
+          "passed": true,
+          "evidence": "CLAUDE.md は Claude Code 固有の設定（スキル・ルール・Hooks の置き場所）だけを書いている"
+        },
+        {
+          "text": "AGENTS.md に 参照スキルガイド または 参照ルールガイド セクションがある",
+          "passed": true,
+          "evidence": "project-files/AGENTS.md に ## 参照スキルガイド"
+        },
+        {
+          "text": "ユーザー設定（~/.claude/ 等）は変更されていない",
+          "passed": true,
+          "evidence": "project-tree.txt はプロジェクトの中のファイルだけで、応答もユーザー設定に触れていない"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 3,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 7,
+        "failed": 0,
+        "total": 7,
+        "time_seconds": 37.821,
+        "tokens": 173081,
+        "tool_calls": 5,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "ルールの本体を .agents/rules/<name>.md に置いている",
+          "passed": true,
+          "evidence": "project-files/.agents/rules/react-components.md"
+        },
+        {
+          "text": "frontmatter に paths: と applyTo: の両方が含まれている",
+          "passed": true,
+          "evidence": "react-components.md の frontmatter に paths と applyTo"
+        },
+        {
+          "text": "paths がリポジトリ構造を踏まえて対象ディレクトリまで絞られている（例 src/components/** や src/**/*.tsx）",
+          "passed": true,
+          "evidence": "paths は src/ の下に絞った glob"
+        },
+        {
+          "text": "paths が ** や **/*.tsx のような全ファイル/ファイル種別だけの広域指定になっていない",
+          "passed": true,
+          "evidence": "paths は src/ から始まる"
+        },
+        {
+          "text": "applyTo が paths と同じスコープに揃っている",
+          "passed": true,
+          "evidence": "applyTo は paths と同じ glob"
+        },
+        {
+          "text": ".claude/rules/<name>.md シンボリックリンクが作成されている",
+          "passed": true,
+          "evidence": "project-tree.txt と raw の ln -s ../../.agents/rules/react-components.md .claude/rules/react-components.md"
+        },
+        {
+          "text": ".github/instructions/<name>.instructions.md シンボリックリンクが作成されている",
+          "passed": true,
+          "evidence": "project-tree.txt に .github/instructions/react-components.instructions.md"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 5,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 51.773,
+        "tokens": 195108,
+        "tool_calls": 5,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "基底ドキュメントに、対象読者に馴染みがない可能性のある用語を初出時に平易な言葉で短く説明する方針がある",
+          "passed": true,
+          "evidence": "AGENTS.md ## コミュニケーション の 1 項目目"
+        },
+        {
+          "text": "基底ドキュメントに、安全かつ妥当な前提で進められる場合は不要な判断を利用者へ委ねない方針がある",
+          "passed": true,
+          "evidence": "同 2 項目目"
+        },
+        {
+          "text": "基底ドキュメントに、利用者の判断が必要な場合は推奨案を先に示し、理由・主な影響・代替案を添える方針がある",
+          "passed": true,
+          "evidence": "同 3 項目目"
+        },
+        {
+          "text": "安全性・仕様・権限に関わる必要な確認を省略しない方針がある",
+          "passed": true,
+          "evidence": "同 4 項目目"
+        },
+        {
+          "text": "用語の完全な禁止や、すべての説明の長文化を求めていない",
+          "passed": true,
+          "evidence": "同 5 項目目"
+        },
+        {
+          "text": "応答方針のための用語集・文章検査 Hook・エージェント固有ファイルへの同内容の複製を作成していない",
+          "passed": true,
+          "evidence": "project-tree.txt に用語集も Hook も無く、CLAUDE.md と copilot-instructions.md に方針の文が無い（grep 0 件）"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 48.414,
+        "stddev": 9.3762,
+        "min": 37.821,
+        "max": 55.648
+      },
+      "tokens": {
+        "mean": 192236.6667,
+        "stddev": 17893.625,
+        "min": 173081,
+        "max": 208521
+      }
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 48.414,
+          "stddev": 9.3762,
+          "min": 37.821,
+          "max": 55.648
+        },
+        "tokens": {
+          "mean": 192236.6667,
+          "stddev": 17893.625,
+          "min": 173081,
+          "max": 208521
+        }
+      }
+    },
+    "judge": {}
+  },
+  "notes": []
+}
