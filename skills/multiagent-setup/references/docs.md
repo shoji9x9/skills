@@ -16,6 +16,7 @@ AGENTS.md を持たず、Claude Code だけ（`CLAUDE.md`）か GitHub Copilot �
 | `CLAUDE.md` | Claude Code | Claude Code 固有の上書き・拡張のみ記述 |
 | `.github/copilot-instructions.md` | GitHub Copilot | Copilot 固有の上書き・拡張のみ記述 |
 | `.agents/AGENTS.md` | Antigravity | `AGENTS.md` が `@<パス>` で取り込む文書を、`@[<見出し>](<パス>)` で取り込み直す。Antigravity 固有の上書き・拡張もここに書く |
+| `.agents/GEMINI.md` | Antigravity | `.agents/AGENTS.md` が大きさの上限を超えるときに、取り込みの一部を移す（後述の「Antigravity が読む文書と大きさの上限」） |
 | `README.md` | 人間 | プロジェクト概要。エージェント向け指示は含めない |
 
 ## AGENTS.md の推奨構成

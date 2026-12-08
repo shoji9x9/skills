@@ -49,11 +49,11 @@ Claude Code・Codex・GitHub Copilot・Antigravity（CLI の `agy` とデスク�
 プロジェクトの今の状態を確かめる。
 
 ```bash
-ls -d .agents .claude .github .codex .agents/AGENTS.md .agents/hooks.json 2>/dev/null
+ls -d .agents .claude .github .codex .agents/AGENTS.md .agents/GEMINI.md .agents/hooks.json 2>/dev/null
 ```
 
 Antigravity は `.agents/` を Codex と共有するので、`.agents/` があるだけでは対象かを決められない。
-`.agents/AGENTS.md` か `.agents/hooks.json` があれば Antigravity を使っているとみなし、どちらも無ければ対象かを利用者に確かめる。
+`.agents/AGENTS.md`・`.agents/GEMINI.md`・`.agents/hooks.json` のどれかがあれば Antigravity を使っているとみなし、どれも無ければ対象かを利用者に確かめる。
 
 対象のエージェントが明示されていないときは、[`references/user-confirmation.md`](references/user-confirmation.md) の手順で利用者に確かめる。
 

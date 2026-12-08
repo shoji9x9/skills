@@ -23,7 +23,7 @@ paths:
   - src/**/*.ts
 applyTo: "src/**/*.ts"
 trigger: model_decision
-description: "React コンポーネントの書き方。対象: src/**/*.ts"
+description: "TypeScript のコードの書き方。対象: src/**/*.ts"
 ---
 ```
 
@@ -72,7 +72,8 @@ Antigravity は、frontmatter の `trigger` で rule を読むときを決める
 | Codex | 基底ドキュメントに、文書のパスと「開いて従う」ことを書く |
 
 Antigravity は、`@<パス>` の形の取り込みを展開せず、シンボリックリンクもたどらない。そのため、Claude Code と Copilot の方法では Antigravity に届かない。
-`.agents/AGENTS.md` を基底ドキュメントと同じ一覧にそろえ、取り込む文書を変えたら両方を直す。
+`.agents/AGENTS.md` の取り込みを基底ドキュメントと同じ一覧にそろえ、取り込む文書を変えたら両方を直す。
+取り込みの一部を `.agents/GEMINI.md` に移したときは、2 つのファイルの取り込みを合わせて、基底ドキュメントと同じ一覧にそろえる。
 取り込んだ後の大きさの上限と、超えたときの分け方は、`references/docs.md`「Antigravity が読む文書と大きさの上限」にある。
 
 ## ルール作成手順
