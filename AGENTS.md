@@ -237,6 +237,6 @@ rule は、対象のファイルを触るときに自動で読み込まれる。
 - `.agents/rules/skill-file-format.md`: `SKILL.md` の frontmatter を Agent Skills 仕様に合わせる
 - `.agents/rules/eval-assertion-discrimination.md`: 回帰 eval の assertion と fixture を書いたときに確かめること
 - `.agents/rules/eval-run-scope.md`: eval を実行する前に、目的と範囲を述べる
-- `.agents/rules/check-cost-benefit.md`: 新しいチェックを作る前に効果と費用を書き、見合わなければ規約の追記で終える。チェックの置き場所と、範囲を広げるときの注意
+- `.agents/rules/check-cost-benefit.md`: 新しいチェックを作る前に効果と費用を書く。チェックを置く `scripts/gates/` の分類と、セッション自身をチェックする仕組み（Hook など）の範囲を広げるときに述べること
 - `.agents/rules/state-space-and-mutation-proof.md`: チェックを書く前に入力の状態を列挙し、ミューテーションテストで効果を確かめる
 - `.agents/rules/skill-consistency-pass.md`: 配布スキルを変えたときに、push 前に整合を確認する
