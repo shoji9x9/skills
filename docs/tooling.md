@@ -360,6 +360,9 @@ Hook は、実行を始めたツールが失敗したときと、worktree の隔
 
 シークレットの走査は `gitleaks` で行う。pre-commit は staged の差分を（`gitleaks git --staged`）、CI はリポジトリ全体と全履歴を（`Secret scan` ジョブ、`fetch-depth: 0`）走査する。
 
+mise のツールが公開から `minimum_release_age` の期間たったかは、CI の `Supply chain` ジョブで `scripts/gates/supply-chain/check-mise-release-age.ts` が確かめる。
+公開の時刻を取得するのに mise と GitHub の API を呼ぶので、pre-commit では実行しない。仕組みは [`package-manager.md`](package-manager.md)「mise のツールのバージョンの指定」にある。
+
 どのファイルにどのフォーマッタを当てるかは、`lefthook.yml` の glob と `package.json` の `format:*` で決める。「リントと整形」の表はその要約で、ツールが扱える範囲の上限ではない。
 フォーマッタを当てる前に、そのファイルの種類がそのフォーマッタに割り当てられているかを、`lefthook.yml` と `package.json` で確かめる。
 割り当てられていないファイルに `--check` を当てて失敗しても、誰も強制していないチェックなので指摘にはならない。直すと無関係な差分になる。
