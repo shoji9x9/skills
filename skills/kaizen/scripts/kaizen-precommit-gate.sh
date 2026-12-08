@@ -29,6 +29,20 @@ if [ "${gate_suffix}" = "-copilot" ]; then
 	warn_exit_code=0
 fi
 
+# ブロック（exit 2）すると、エージェントは呼び出し全体を実行しない。同じ呼び出しに書いた準備
+# （commit message のファイルの作成・git add）も実行されないので、commit だけを再実行すると
+# `could not read log file` などで失敗する。
+# ブロックの出口は複数あるので、どの出口でも案内が出るように、終了時に終了コードで判定して足す。
+# shellcheck disable=SC2329 # 下の EXIT の trap から呼ぶ
+print_block_notice() {
+	local rc=$?
+	if [ "${rc}" -eq 2 ]; then
+		echo "この呼び出しのコマンドは、git commit 以外（commit message のファイルの作成・git add など）も実行されていません。同じ呼び出しに準備を書いていたら、準備からやり直してください。" >&2
+	fi
+	return "${rc}"
+}
+trap print_block_notice EXIT
+
 # チェックの締め切り（後述）は、bash の SECONDS で経過時間を測る。bash は環境変数 SECONDS を
 # 起動時の初期値として引き継ぐので、フックの親の環境で export されていると、経過時間が最初から
 # その値になり、毎回締め切りを過ぎてブロックする（実測）。ここで 0 に戻して起点を揃える。
