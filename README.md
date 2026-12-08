@@ -1,6 +1,6 @@
 # Skills
 
-Claude Code・Codex・GitHub Copilot に対応した、マルチエージェント向けの汎用スキル集。
+Claude Code・Codex・GitHub Copilot・Antigravity CLI に対応した、マルチエージェント向けの汎用スキル集。
 エージェントによる自律的な開発（Issue の起票・着手から実装・レビュー対応・リリースまで）に必要なスキルを提供する。
 
 リポジトリと各スキルは、章ごとのスライドで説明している。スライドの元のファイルと直し方は [`docs/slides/`](docs/slides/README.md) にある。

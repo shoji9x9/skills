@@ -12,9 +12,10 @@ AGENTS.md を持たず、Claude Code だけ（`CLAUDE.md`）か GitHub Copilot �
 
 | ファイル | 主な読者 | 役割 |
 |---------|---------|------|
-| `AGENTS.md` | Codex（メイン）、Claude Code | 全エージェント共通の指示。参照スキル・ルールの一覧 |
+| `AGENTS.md` | Codex（メイン）、Claude Code、Antigravity | 全エージェント共通の指示。参照スキル・ルールの一覧 |
 | `CLAUDE.md` | Claude Code | Claude Code 固有の上書き・拡張のみ記述 |
 | `.github/copilot-instructions.md` | GitHub Copilot | Copilot 固有の上書き・拡張のみ記述 |
+| `.agents/AGENTS.md` | Antigravity | `AGENTS.md` が `@<パス>` で取り込む文書を、`@[<見出し>](<パス>)` で取り込み直す。Antigravity 固有の上書き・拡張もここに書く |
 | `README.md` | 人間 | プロジェクト概要。エージェント向け指示は含めない |
 
 ## AGENTS.md の推奨構成
@@ -99,10 +100,19 @@ See AGENTS.md for project overview, tech stack, and workflow.
 共通の規約や仕様（スキルの形式、コーディング規約、ディレクトリ構造など）は AGENTS.md に書く。
 `.github/copilot-instructions.md` に書いた内容が AGENTS.md にもあるときや、Claude Code にも同じように当てはまるときは、その内容は AGENTS.md に移す。
 
+## Antigravity が読む文書と大きさの上限
+
+Antigravity（CLI の `agy` とデスクトップアプリ）は、`AGENTS.md`・`.agents/AGENTS.md`・`.agents/GEMINI.md` を毎回読む（[Antigravity: Rules](https://antigravity.google/docs/rules/)）。
+
+- 1 ファイルを 24,000 バイトまで読み、超えた分は警告なしに切り詰める。`AGENTS.md` はこの上限の中に収める。
+- `AGENTS.md` の行頭の `@<パス>`（Claude Code の取り込み）は展開しない。同じ文書を読ませるには、`.agents/AGENTS.md` に `@[<見出し>](<パス>)` の形で書く。パスは `.agents/AGENTS.md` からの相対で書く。
+- 取り込んだ文書は、取り込んだ後の大きさで上限を数え、超えた分を警告なしに切り詰める。`.agents/AGENTS.md` が上限を超えるなら、一部の取り込みを `.agents/GEMINI.md` に移す。2 つのファイルは別々に上限を数える。
+- 基底ドキュメントと `always_on` の rule は、合わせて約 20,000 トークンの枠を共有する。
+
 ## 作成順序
 
 1. `AGENTS.md`: すべてのエージェントに共通の指示を先に決める。
-2. `CLAUDE.md` と `.github/copilot-instructions.md`: AGENTS.md が決まった後に、差分だけを書く（この 2 つの順序は問わない）。
+2. `CLAUDE.md`・`.github/copilot-instructions.md`・`.agents/AGENTS.md`: AGENTS.md が決まった後に、差分だけを書く（順序は問わない）。
 
 ## 更新手順
 

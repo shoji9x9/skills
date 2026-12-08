@@ -7,6 +7,7 @@
 | Claude Code | `.claude/settings.json` の `hooks` セクション | SessionStart, PreToolUse, PostToolUse, Stop |
 | Codex | `.codex/hooks.json` または `.codex/config.toml` の `[hooks]` テーブル | SessionStart, PreToolUse, PostToolUse, Stop |
 | Copilot | `.github/hooks/*.json`（ファイル名は任意）。`.claude/settings.json` の Hook も実行する（後述） | sessionStart, preToolUse, postToolUse, sessionEnd |
+| Antigravity | `.agents/hooks.json`。`.claude/settings.json` は読まない（後述） | SessionStart, PreToolUse, PostToolUse, PreInvocation, PostInvocation, Stop |
 
 イベントの一覧、入力の JSON、exit code の意味はエージェントごとに違い、バージョンが上がると増える。
 上の列は例なので、使うイベントは各エージェントの公式のリファレンスで確かめる。
@@ -14,6 +15,7 @@
 - [Claude Code Hooks reference](https://code.claude.com/docs/en/hooks)
 - [Codex Hooks](https://learn.chatgpt.com/docs/hooks)
 - [GitHub Copilot hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)
+- [Antigravity: Hooks](https://antigravity.google/docs/hooks/)
 
 ## Copilot は Claude Code の設定ファイルの Hook も実行する
 
@@ -43,6 +45,35 @@ Copilot CLI は、`.github/hooks/*.json` に加えて、`.claude/settings.json` 
   Copilot の `Stop` の入力には、Claude Code の `last_assistant_message` が無い。
   Copilot は、信頼済みのフォルダ（Copilot の設定の `trustedFolders`）の外のリポジトリでは、どちらの登録も実行しなかった。
 - Copilot だけを使うプロジェクトでも、Hook は `.github/hooks/` に置く。`.claude/settings.json` を読まない Copilot のバージョンでも動くようにするためである。
+
+## Antigravity の Hook
+
+Antigravity（CLI の `agy` とデスクトップアプリ）は、`.agents/hooks.json` の Hook だけを実行する。`.claude/settings.json` の Hook は実行しない。
+イベント名は Claude Code と同じ PascalCase だが、設定の形・入力・止め方が違う。
+
+- 設定の最上位のキーは、Hook ごとに自分で付ける名前である。名前の下にイベント名を置き、`PreToolUse` と `PostToolUse` には `matcher`（ツール名の正規表現）と `hooks` の配列を、ほかのイベントには `{"type":"command","command":"..."}` の配列を直接書く。
+
+  ```json
+  {
+    "<Hook の名前>": {
+      "PreToolUse": [
+        { "matcher": "run_command", "hooks": [{ "type": "command", "command": "bash \"$(git rev-parse --show-toplevel)/.agents/hooks/scripts/pre-tool.sh\"" }] }
+      ]
+    }
+  }
+  ```
+
+- Hook のコマンドは、プロジェクトのルートを作業ディレクトリにして実行されるとは限らない。スクリプトのパスは、`git rev-parse --show-toplevel` などでルートから決める。
+  `agy` 1.5.26 では、相対パスのスクリプトを見つけられずに Hook が失敗したとき、ツールの呼び出しは止まらずに実行された。
+- 入力の欄名が違う。ツール名は `toolCall.name`（`run_command`・`read_file` など）、コマンドは `toolCall.args.CommandLine` に入る。Claude Code の `tool_name`・`tool_input` は無い。
+- ツールの呼び出しを止めるのは、stdout の `{"decision":"deny","reason":"..."}` だけである。`agy` 1.5.26 では、終了コード 2 と stderr を出しても呼び出しは止まらず、エラーにもならなかった。
+- `PostToolUse` の出力は `{}` だけで、エージェントに文を渡せない。`run_command` が 0 以外で終わっても入力の `error` は空で、終了コードは `result` の文（`Command exited with code 2.` など）にだけ入る。
+  エージェントに文を渡すときは、`SessionStart`・`PreInvocation` の出力の `injectSteps`（`[{"systemMessage":{"systemMessage":"..."}}]`）を使う。
+- `Stop` の入力に最後の応答は無い。読むときは、入力の `transcriptPath` が指す記録を読む。
+
+Claude Code 用に書いた Hook のスクリプトを Antigravity でも使うときは、入力を Claude Code の形に、終了コード 2 と stderr を `decision` の JSON に変換する処理を間に挟む。
+挟まずに登録すると、スクリプトはコマンドを取り出せずに終了コード 0 で通り、何も止めない。
+登録した後は、止めるべきコマンドで止まることを `agy -p` で実際に確かめる。
 
 ## フックスクリプトの配置
 

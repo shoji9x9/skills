@@ -12,3 +12,4 @@ review-artifact:16226286473:claude-haiku-5-5,review,2026-12-08T23:03:19.373Z,p-c
 review-artifact:16226286473:claude-sonnet-5-5,review,2026-12-08T23:03:19.373Z,p-cdee4961,claude-code-action,,,claude-sonnet-5-5,2026-12-08T22:32:16.000Z,2026-12-08T22:32:16.000Z,Asia/Tokyo,feature/1246-agy-tool-error-guide-cost,1246,10,66894,24989,1483,,,0.121495,log,,pr=1259;source=artifact;run=48177294698,
 coverage:github:2026-12-07T22:30:23.004Z:2026-12-08T23:03:19.373Z,coverage,2026-12-08T23:03:19.373Z,p-cdee4961,,,,,2026-12-07T22:30:23.004Z,2026-12-08T23:03:19.373Z,Asia/Tokyo,,,,,,,,,,,,ok,
 coverage:github:2026-12-07T23:03:19.373Z:2026-12-08T23:18:45.028Z,coverage,2026-12-08T23:18:45.028Z,p-cdee4961,,,,,2026-12-07T23:03:19.373Z,2026-12-08T23:18:45.028Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2026-12-07T23:18:45.028Z:2026-12-08T23:20:12.812Z,coverage,2026-12-08T23:20:12.812Z,p-cdee4961,,,,,2026-12-07T23:18:45.028Z,2026-12-08T23:20:12.812Z,Asia/Tokyo,,,,,,,,,,,,ok,

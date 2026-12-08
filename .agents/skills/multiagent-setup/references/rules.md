@@ -9,16 +9,21 @@
 ```
 
 Codex は、`AGENTS.md` の「参照ルールガイド」の節を通してルールを参照する。
+Antigravity（CLI の `agy` とデスクトップアプリ）は、`.agents/rules/` の直下の実体のファイルを読む。リンクを置く必要は無い。
+シンボリックリンクにした rule は読まれず、`.agents/rules/` の下のサブディレクトリのファイルも読まれない。そのため、実体は `.agents/rules/` の直下に置く。
 
 ## frontmatter フォーマット
 
 実体のファイルには、Claude Code 用の `paths` と、GitHub Copilot 用の `applyTo` の両方を書く。
+Antigravity を対象にするときは、`trigger` と `description` も書く。
 
 ```yaml
 ---
 paths:
   - src/**/*.ts
 applyTo: "src/**/*.ts"
+trigger: model_decision
+description: "React コンポーネントの書き方。対象: src/**/*.ts"
 ---
 ```
 
@@ -42,10 +47,38 @@ applyTo: "src/**/*.ts"
   - paths が広すぎると、関係の無い作業でも常に読み込まれてコンテキストを圧迫し、ルールが読まれなくなる。
 - `applyTo` は `paths` と同じ範囲に揃える（片方だけを広げない）。
 
+## Antigravity に rule を読ませる
+
+Antigravity は、frontmatter の `trigger` で rule を読むときを決める。値は `always_on`・`model_decision`・`glob`・`manual` のどれかである。
+`trigger` が無いか値が誤っている rule は、警告なしに読まれない。`paths` と `applyTo` だけを持つ rule も読まれない
+（[Antigravity: Rules](https://antigravity.google/docs/rules/)）。
+
+- 特定のファイル群だけに関係する rule は、`trigger: model_decision` にする。Antigravity は、起動時に rule のパスと `description` だけを受け取り、作業に関係すると判断したときに本文を開く。
+- `description` は、rule の内容の要約の後に「対象: `<glob>`, `<glob>`」の形で `paths` と同じ対象を書く。Antigravity は `paths` を読まないので、対象を知る方法は `description` だけである。
+- `trigger: glob` と `globs` は使わない。`agy` 1.5.26 では、`trigger: glob` の rule は読まれなかった。一致するファイルを読んだとき・編集したとき・`@` で指したときのどれでも同じだった。
+- どのファイルを触っても守る普遍則は、`trigger: always_on` にする。本文が毎回読み込まれる。
+  `always_on` の rule と基底ドキュメントは、合わせて約 20,000 トークンの枠を共有し、枠を超えると大きいファイルから本文が読まれなくなる。そのため、`always_on` は普遍則に限る。
+
+## 他のスキルの文書を規約として読ませる
+
+他のスキルが持つ規約の文書（`writing-style` の `references/rules.md` など）を、すべてのファイルの作業で読ませたいことがある。
+エージェントごとに、読ませる方法が違う。
+
+| エージェント | 読ませる方法 |
+| --- | --- |
+| Claude Code | 基底ドキュメントに、行頭の `@<パス>` で取り込む行を書く |
+| GitHub Copilot | `.github/instructions/<name>.instructions.md` に、文書へのシンボリックリンクを置く。文書に `applyTo` の frontmatter が無ければ、リンクではなく frontmatter を持つ実体のファイルを置く |
+| Antigravity | `.agents/AGENTS.md` に、`@[<見出し>](<パス>)` の形で取り込む行を書く。パスは `.agents/AGENTS.md` からの相対で書く |
+| Codex | 基底ドキュメントに、文書のパスと「開いて従う」ことを書く |
+
+Antigravity は、`@<パス>` の形の取り込みを展開せず、シンボリックリンクもたどらない。そのため、Claude Code と Copilot の方法では Antigravity に届かない。
+`.agents/AGENTS.md` を基底ドキュメントと同じ一覧にそろえ、取り込む文書を変えたら両方を直す。
+取り込んだ文書は、1 ファイルの上限（24,000 バイト）を、取り込んだ後の大きさで数える。`.agents/AGENTS.md` が上限を超えるなら、一部の取り込みを `.agents/GEMINI.md` に移す（`references/docs.md`）。
+
 ## ルール作成手順
 
 ```bash
-# 実体ファイルを作成する（frontmatter + ルール本文）
+# 実体ファイルを作成する（frontmatter + ルール本文。Antigravity は、このファイルを直接読む）
 mkdir -p .agents/rules
 # .agents/rules/<name>.md を作成する
 

@@ -1,12 +1,12 @@
 ---
 argument-hint: '[操作内容（スキル / ルール / Hooks / ドキュメント / 全体）]'
-description: マルチエージェント環境（Claude Code / Codex / GitHub Copilot）向けのスキル・ルール・Hooks・ドキュメントのセットアップに必ず使用すること。スキルの作成・更新・削除、ルールの追加・管理、Hooksの設定、CLAUDE.md・AGENTS.md・.github/copilot-instructions.mdなどのドキュメントの整備・整理・分割・集約、プロジェクトのマルチエージェント初期化で参照する。加えて、知識・規約・処理を新たに追加する、またはドキュメントを整理・再配置するときに、それを skill / rule / hook / ドキュメントのどれに落とすか（rule なら paths を最小スコープに、ドキュメントなら基底ドキュメントか個別かを選ぶ）を判断する場面でも必ず参照する。
+description: マルチエージェント環境（Claude Code / Codex / GitHub Copilot / Antigravity）向けのスキル・ルール・Hooks・ドキュメントのセットアップに必ず使用すること。スキルの作成・更新・削除、ルールの追加・管理、Hooksの設定、CLAUDE.md・AGENTS.md・.github/copilot-instructions.mdなどのドキュメントの整備・整理・分割・集約、プロジェクトのマルチエージェント初期化で参照する。加えて、知識・規約・処理を新たに追加する、またはドキュメントを整理・再配置するときに、それを skill / rule / hook / ドキュメントのどれに落とすか（rule なら paths を最小スコープに、ドキュメントなら基底ドキュメントか個別かを選ぶ）を判断する場面でも必ず参照する。
 license: MIT
 name: multiagent-setup
 ---
 # Multiagent Setup
 
-Claude Code・Codex・GitHub Copilot の 3 つのエージェントが共有できる、プロジェクトの構成を整えるスキル。
+Claude Code・Codex・GitHub Copilot・Antigravity（CLI の `agy` とデスクトップアプリ）の 4 つのエージェントが共有できる、プロジェクトの構成を整えるスキル。
 
 ## 前提
 
@@ -20,7 +20,8 @@ Claude Code・Codex・GitHub Copilot の 3 つのエージェントが共有で�
 ## 基本原則
 
 - `.agents/` ディレクトリに実体を置き、各エージェントに固有のディレクトリにはシンボリックリンクを作る。同じファイルを複数の場所に複製しない。
-- 対象はプロジェクトのレベルだけである。ユーザーの設定（`~/.claude/`、`~/.codex/` など）は対象にしない。
+  Antigravity は `.agents/` の実体を直接読み、シンボリックリンクをたどらない。`.agents/` の中にはリンクを置かない。
+- 対象はプロジェクトのレベルだけである。ユーザーの設定（`~/.claude/`、`~/.codex/`、`~/.gemini/` など）は対象にしない。
 - プロジェクトの `.codex/` は対象に含む。このスキルが `.codex/` に書くのは、Hooks の設定（`.codex/hooks.json` か `.codex/config.toml` の `[hooks]` テーブル）だけである。
   Codex のスキル・ルール・ドキュメントは `.codex/` に置かない。スキルは `.agents/skills/` から読ませる（`references/skills.md`）。
   ルールは、基底ドキュメント（`AGENTS.md` など）の「参照ルールガイド」の節（ルールの一覧）を通して `.agents/rules/` から読ませる（`references/rules.md`）。ドキュメントは基底ドキュメントから読ませる（`references/docs.md`）。
@@ -48,8 +49,11 @@ Claude Code・Codex・GitHub Copilot の 3 つのエージェントが共有で�
 プロジェクトの今の状態を確かめる。
 
 ```bash
-ls -d .agents .claude .github .codex 2>/dev/null
+ls -d .agents .claude .github .codex .agents/AGENTS.md .agents/hooks.json 2>/dev/null
 ```
+
+Antigravity は `.agents/` を Codex と共有するので、`.agents/` があるだけでは対象かを決められない。
+`.agents/AGENTS.md` か `.agents/hooks.json` があれば Antigravity を使っているとみなし、どちらも無ければ対象かを利用者に確かめる。
 
 対象のエージェントが明示されていないときは、[`references/user-confirmation.md`](references/user-confirmation.md) の手順で利用者に確かめる。
 
