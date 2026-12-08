@@ -97,7 +97,7 @@ mkdir -p .claude/skills
 ln -s ../../.agents/skills/<name> .claude/skills/<name>
 ```
 
-常に参照させたいときは、`AGENTS.md` の「参照スキルガイド」の節に追記する。
+常に参照させたいときは、プロジェクトの基底ドキュメント（`AGENTS.md`、無ければ `CLAUDE.md` か `.github/copilot-instructions.md`）にある「参照スキルガイド」の節に追記する。
 
 ```markdown
 ## 参照スキルガイド
