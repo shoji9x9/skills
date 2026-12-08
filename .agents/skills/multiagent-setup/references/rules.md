@@ -45,7 +45,7 @@ description: "TypeScript のコードの書き方。対象: src/**/*.ts"
   - 言語や領域に固有の規約は、`<領域>/**/*.<ext>` まで絞る（例: `skills/**`、`.github/workflows/**`、`src/**/*.ts`）。
     ファイルの種別だけで広く指定（例: `**/*.ts`）せず、対象のディレクトリまで含めて絞る。
   - paths が広すぎると、関係の無い作業でも常に読み込まれてコンテキストを圧迫し、ルールが読まれなくなる。
-- `applyTo` は `paths` と同じ範囲に揃える（片方だけを広げない）。
+- `applyTo` と、`description` の「対象:」（Antigravity 向け。後述）は、`paths` と同じ範囲に揃える（片方だけを広げない）。
 
 ## Antigravity に rule を読ませる
 
@@ -103,6 +103,7 @@ ln -s ../../.agents/rules/<name>.md .github/instructions/<name>.instructions.md
 ## ルール更新手順
 
 `.agents/rules/<name>.md` を編集するだけでよい。2 つのシンボリックリンクを通して、自動で反映される。
+`paths` を変えたら、`applyTo` と `description` の「対象:」も同じ範囲に直す。Antigravity は `description` から対象を判断するので、直さないと古い対象のまま rule を読む。
 
 ## ルール削除手順
 
