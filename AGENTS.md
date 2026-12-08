@@ -1,6 +1,6 @@
 # Skills
 
-Claude Code・Codex・GitHub Copilot に対応した、マルチエージェント向けのスキル集。
+Claude Code・Codex・GitHub Copilot・Antigravity CLI に対応した、マルチエージェント向けのスキル集。
 
 ## プロジェクト概要
 
@@ -74,7 +74,7 @@ Claude Code はセッション開始時に両方を読み込み、Antigravity CL
 
 作業では、`docs/agent-principles.md` の原則を守る。
 要点は、述べる前に読むか実行して確かめる・0 件や時間切れを合格として扱わない・終了コードを保存してから分岐する・外向きの操作は本文をファイルで渡す・置換元は直前に読んだ内容から取る、の 5 つである。
-Claude Code はセッション開始時に読み込み、Antigravity CLI は `.agents/AGENTS.md` から取り込む。他のエージェントはこのファイルを開いて従う。
+Claude Code はセッション開始時に読み込み、Antigravity CLI は `.agents/GEMINI.md` から取り込む。他のエージェントはこのファイルを開いて従う。
 各原則の理由と実例は [`docs/agent-workflow.md`](docs/agent-workflow.md) にある。
 毎回は読み込まないので、箇条をどう当てるか迷ったときと、箇条の理由を確かめたいときに開いて読む。
 

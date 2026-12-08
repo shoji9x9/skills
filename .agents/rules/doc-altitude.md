@@ -33,7 +33,7 @@ description: "文書に載せる粒度と、文書の階層。対象: AGENTS.md,
 
 | Tier | 文書 | 置くもの |
 | --- | --- | --- |
-| 1 | `AGENTS.md`、`CLAUDE.md`（`AGENTS.md` を読み込むだけ）、`.github/copilot-instructions.md`（`AGENTS.md` を参照するだけ）、`.agents/AGENTS.md`（Antigravity CLI に文章の規約と作業の原則を取り込ませるだけ） | リポジトリの目的と、作業内容に依らず常に守る原則・規約の要約 |
+| 1 | `AGENTS.md`、`CLAUDE.md`（`AGENTS.md` を読み込むだけ）、`.github/copilot-instructions.md`（`AGENTS.md` を参照するだけ）、`.agents/AGENTS.md`（Antigravity CLI に文章の規約を取り込ませるだけ）、`.agents/GEMINI.md`（Antigravity CLI に作業の原則を取り込ませるだけ） | リポジトリの目的と、作業内容に依らず常に守る原則・規約の要約 |
 | 2 | `.agents/rules/**`、`docs/**`、`skills/**`、private skill（`.agents/skills/<name>/` のうち `.private-skill` を持つもの）、`.textlint/word-list.md`（`.textlint/words.json` から生成する）、`README.md`、`SECURITY.md` | 特定の作業で守る規約・手順と、スキル |
 | 3 | `evals/*/README.md`、コードコメント（設定ファイルのコメントを含む） | テストの設計と、実装の説明 |
 | 4 | `.kaizen/**`、`tests/` の結果、Issue・PR | 経過と判断の記録（追記していく） |

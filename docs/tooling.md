@@ -443,7 +443,8 @@ import しないで実行時に読むファイルを足したときは、`script
 人への応答はファイルではないので、pre-commit と CI の textlint ではチェックできない。
 代わりに、Claude Code の Stop の Hook（`scripts/hooks/response-word-check.ts`）が、応答を確定する前に同じ辞書で使わない語を確かめ、見つかれば書き直させる。
 使わない語の一覧 `.textlint/word-list.md` は `AGENTS.md` から `@` で取り込み、Claude Code がセッション開始時に読み込むようにしている。
-Antigravity CLI は `AGENTS.md` の `@` を展開しないので、`.agents/AGENTS.md` から `@[label](path)` の形で同じ文書を取り込む。
+Antigravity CLI は `AGENTS.md` の `@` を展開しないので、`.agents/AGENTS.md` と `.agents/GEMINI.md` から `@[label](path)` の形で同じ文書を取り込む。
+`agy` は取り込みを展開した後の大きさで 1 ファイルを 24,000 バイトまで読むので、作業の原則だけを `.agents/GEMINI.md` に分けている。
 それ以外のエージェントには、`AGENTS.md` の文で一覧を開くよう指示している。
 この一覧は `.textlint/words.json` の `term` と `instead` から `scripts/tools/generate-word-list.ts` で生成する。pre-commit が、`words.json` か一覧が staged のときに、index の `words.json` から生成し直して stage する。
 

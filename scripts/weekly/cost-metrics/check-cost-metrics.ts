@@ -8,7 +8,7 @@
 // - GitHub Actions のジョブの所要時間: 直近の期間と前の期間の中央値を比べ、遅くなったジョブを挙げる（最大値は所要時間の表にだけ載せる）
 // - セッションの開始時に読み込む文書のバイト数: 起点のファイルと `@path` で取り込む文書の合計が、上限の報告の割合に達したら挙げる（session-context.ts）
 //   Antigravity CLI が読む文書（agy_context）は、取り込みの形と上限が違うので別に数える。
-//   1 ファイルを読む上限の報告の割合に達したファイルを挙げる
+//   起点のファイルごとに `@[label](path)` の取り込みを展開した後の大きさを数え、1 ファイルを読む上限の報告の割合に達したものを挙げる
 // - kaizen の学び: status ごとの件数と増減・直近の期間の記録と適用と忘却・適用までの日数・古い pending・再発を数え、閾値を超えたら挙げる（kaizen-learnings.ts）
 // - テストと実装の行数: 直近の期間の増分と比を数え、テスト ÷ 実装の比の上昇率が上限を超えたら挙げる（test-lines.ts）
 //
@@ -105,7 +105,7 @@ export type Config = {
   };
   /** entries は読み込みの起点のファイル、reportRatio は limitBytes に対して候補に挙げる割合（0 より大きく 1 以下）。 */
   sessionContext: { entries: string[]; limitBytes: number; reportRatio: number };
-  /** Antigravity CLI が読む文書。fileLimitBytes は 1 ファイルを読む上限で、どれかのファイルが reportRatio に達したら挙げる。 */
+  /** Antigravity CLI が読む文書。fileLimitBytes は 1 ファイルを読む上限で、取り込みを展開した後の起点のファイルが reportRatio に達したら挙げる。 */
   agyContext: { entries: string[]; fileLimitBytes: number; reportRatio: number };
   /** dir は学びのディレクトリ、days は直近の期間、stale_days は古い pending の日数、max_* は候補に挙げない上限の件数。 */
   kaizen: KaizenConfig;
@@ -654,17 +654,17 @@ export function contextSize(
   ];
 }
 
-/** agy が読む文書のうち、1 ファイルを読む上限の報告の割合に達したものを 1 件ずつ挙げる。 */
+/** agy が読む起点のファイルのうち、取り込みを展開した後の大きさが上限の報告の割合に達したものを 1 件ずつ挙げる。 */
 export function agyContextSize(
   files: readonly ContextFile[],
   agy: Config["agyContext"],
 ): Finding[] {
   return files
-    .filter((f) => f.bytes >= agy.fileLimitBytes * agy.reportRatio)
+    .filter((f) => f.hops === 0 && f.bytes >= agy.fileLimitBytes * agy.reportRatio)
     .map((f) => ({
       kind: "agy-context-size",
       target: f.path,
-      detail: `${f.bytes} バイト（1 ファイルを読む上限 ${agy.fileLimitBytes} バイトの ${percent(f.bytes, agy.fileLimitBytes)}）`,
+      detail: `取り込みを展開した後 ${f.bytes} バイト（1 ファイルを読む上限 ${agy.fileLimitBytes} バイトの ${percent(f.bytes, agy.fileLimitBytes)}）`,
     }));
 }
 
@@ -735,7 +735,7 @@ function contextTable(files: readonly ContextFile[], ctx: Config["sessionContext
 
 function agyContextTable(files: readonly ContextFile[], agy: Config["agyContext"]): string[] {
   return filesTable(
-    `Antigravity CLI が読む文書（1 ファイルを読む上限 ${agy.fileLimitBytes} バイト）`,
+    `Antigravity CLI が読む文書（1 ファイルを読む上限 ${agy.fileLimitBytes} バイト。段 0 の行は取り込みを展開した後のバイト数）`,
     files,
   );
 }

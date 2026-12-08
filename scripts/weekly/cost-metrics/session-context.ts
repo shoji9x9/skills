@@ -88,11 +88,11 @@ export function sessionContextFiles(root: string, entries: readonly string[]): C
 
 // ---- Antigravity CLI（agy）が読む文書
 //
-// agy は、起点のファイル（AGENTS.md と .agents/AGENTS.md）を読み、`@path` の取り込みは展開しない。
+// agy は、起点のファイル（AGENTS.md・.agents/AGENTS.md・.agents/GEMINI.md）を読み、`@path` の取り込みは展開しない。
 // `@[label](path)` の形だけを展開する（Issue #1243 のコメントの項目 2 と、agy 1.5.26 での実測）。
-// 1 つのファイルは 24,000 バイトまでしか読まず、残りを切り詰める。この上限は AGENTS.md で実測した。
-// 取り込んだ文書に同じ上限が掛かるか、取り込んだ文書の中の `@[label](path)` を展開するかは確かめていない。
-// そのため、取り込みは 1 段だけを数え、上限はすべてのファイルに当てて候補を挙げる（大きく見積もる側にする）。
+// 1 つの起点のファイルは、取り込みを展開した後の大きさで 24,000 バイトまでしか読まず、残りを切り詰める
+// （Antigravity の公式のドキュメント「Rules」と、Issue #1247 の .agents/AGENTS.md での実測）。
+// 取り込んだ文書の中の `@[label](path)` を展開するかは確かめていないので、取り込みは 1 段だけを数える。
 
 /** 直前の text ノードが `@` で終わり、その前が行頭か空白なら、リンクを取り込みとして扱う。 */
 function isAgyImport(previous: MdNode | undefined): boolean {
@@ -123,7 +123,8 @@ export function agyImportPaths(markdown: string): string[] {
 
 /**
  * agy が読む文書を、起点のファイル（hops 0）と、そこから `@[label](path)` で取り込む文書（hops 1）の順で返す。
- * 同じファイルは 1 回だけ数える。起点か取り込み先が無いときは例外にする。
+ * 起点のファイルの bytes は、取り込んだ文書を足した後の大きさにする（同じ取り込みが 2 回あれば 2 回足す）。
+ * 取り込んだ文書の行は、取り込み元に関わらず 1 回だけ載せる。起点か取り込み先が無いときは例外にする。
  */
 export function agyContextFiles(root: string, entries: readonly string[]): ContextFile[] {
   const files: ContextFile[] = [];
@@ -141,7 +142,13 @@ export function agyContextFiles(root: string, entries: readonly string[]): Conte
     const absolute = join(root, entry);
     const text = add(absolute, 0, "agy_context.entries");
     if (text === undefined) continue;
-    for (const path of agyImportPaths(text)) imports.push([path, absolute]);
+    const row = files[files.length - 1];
+    for (const path of agyImportPaths(text)) {
+      const target = resolveImport(path, absolute);
+      contextRealPath(root, target, relative(root, absolute));
+      row.bytes += statSync(target).size;
+      imports.push([path, absolute]);
+    }
   }
   for (const [path, from] of imports) {
     add(resolveImport(path, from), 1, relative(root, from));

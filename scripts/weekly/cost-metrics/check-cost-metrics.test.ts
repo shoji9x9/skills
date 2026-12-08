@@ -931,20 +931,13 @@ describe("Antigravity CLI が読む文書", () => {
   });
 
   test.each([
-    ["どのファイルも報告の割合に届かない（合計は上限を超える）", [79, 79], []],
+    ["起点が報告の割合に届かない", [79, 10], []],
     [
-      "報告の割合ちょうどのファイルだけを挙げる",
+      "報告の割合ちょうどの起点を挙げる",
       [80, 10],
-      [finding("f0.md", "80 バイト（1 ファイルを読む上限 100 バイトの 80%）")],
+      [finding("f0.md", "取り込みを展開した後 80 バイト（1 ファイルを読む上限 100 バイトの 80%）")],
     ],
-    [
-      "取り込んだファイルも 1 件ずつ挙げる",
-      [10, 120, 90],
-      [
-        finding("f1.md", "120 バイト（1 ファイルを読む上限 100 バイトの 120%）"),
-        finding("f2.md", "90 バイト（1 ファイルを読む上限 100 バイトの 90%）"),
-      ],
-    ],
+    ["取り込んだファイルは、上限を超えても単独では挙げない", [10, 120, 90], []],
   ])("%s", (_name, bytes, expected) => {
     expect(agyContextSize(files(...bytes), agy)).toEqual(expected);
   });
@@ -1153,7 +1146,7 @@ describe("まとめて集める", () => {
       ...CONTEXT_FILES,
       "AGENTS.md": "@AGENTS-skip.md\n",
       ".agents/AGENTS.md": "@[規則](../rules.md)\n",
-      "rules.md": "x".repeat(85),
+      "rules.md": "x".repeat(70),
     });
     const run: Runner = async (command, args) => {
       if (command === "git") return args[2] === "rev-parse" ? "false\n" : "";
@@ -1174,16 +1167,20 @@ describe("まとめて集める", () => {
       [".agents/AGENTS.md", 0],
       ["rules.md", 1],
     ]);
+    // 取り込んだ rules.md（70 バイト）だけでは報告の割合に届かず、展開した後の .agents/AGENTS.md が届く。
+    const agyBytes = Buffer.byteLength("@[規則](../rules.md)\n") + 70;
     expect(result.findings).toEqual([
       {
         kind: "agy-context-size",
-        target: "rules.md",
-        detail: "85 バイト（1 ファイルを読む上限 100 バイトの 85%）",
+        target: ".agents/AGENTS.md",
+        detail: `取り込みを展開した後 ${agyBytes} バイト（1 ファイルを読む上限 100 バイトの ${agyBytes}%）`,
       },
     ]);
     const body = formatBody(result);
-    expect(body).toContain("| Antigravity CLI が読む文書 | rules.md |");
-    expect(body).toContain("Antigravity CLI が読む文書（1 ファイルを読む上限 100 バイト）");
+    expect(body).toContain("| Antigravity CLI が読む文書 | .agents/AGENTS.md |");
+    expect(body).toContain(
+      "Antigravity CLI が読む文書（1 ファイルを読む上限 100 バイト。段 0 の行は取り込みを展開した後のバイト数）",
+    );
   });
 
   test("起点のファイルが無ければ、ジョブの API を呼ぶ前に例外にする", async () => {

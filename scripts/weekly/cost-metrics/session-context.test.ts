@@ -21,6 +21,7 @@ import { describe, expect, test } from "vitest";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   agyContextFiles,
   agyImportPaths,
@@ -168,7 +169,7 @@ describe("Antigravity CLI が読む文書", () => {
     expect(agyImportPaths(markdown)).toEqual(expected);
   });
 
-  test("起点を先に数え、取り込みは 1 段だけを数える", () => {
+  test("起点を先に数え、起点には取り込みを展開した後の大きさを、取り込みは 1 段だけを数える", () => {
     const root = repo({
       "AGENTS.md": "@docs/skip.md\n規約\n",
       ".agents/AGENTS.md": "@[a](../docs/a.md)\n@[起点](../AGENTS.md)\n",
@@ -176,7 +177,7 @@ describe("Antigravity CLI が読む文書", () => {
     });
     expect(agyContextFiles(root, ["AGENTS.md", ".agents/AGENTS.md", "AGENTS.md"])).toEqual([
       { path: "AGENTS.md", bytes: 21, hops: 0 },
-      { path: ".agents/AGENTS.md", bytes: 43, hops: 0 },
+      { path: ".agents/AGENTS.md", bytes: 43 + 11 + 21, hops: 0 },
       { path: "docs/a.md", bytes: 11, hops: 1 },
     ]);
   });
@@ -198,4 +199,13 @@ describe("Antigravity CLI が読む文書", () => {
       "agy_context.entries が読み込むファイルが無い: AGENTS.md",
     );
   });
+});
+
+// agy は、取り込みを展開した後の大きさで 1 ファイルを 24,000 バイトまで読み、超えた分を警告なしに切り詰める（Issue #1247 の実測）。
+test("実リポジトリ: Antigravity CLI が読む起点のファイルは、取り込みを展開した後も 24,000 バイト以下である", () => {
+  const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+  const entries = ["AGENTS.md", ".agents/AGENTS.md", ".agents/GEMINI.md"];
+  const files = agyContextFiles(repoRoot, entries).filter((f) => f.hops === 0);
+  expect(files.map((f) => f.path)).toEqual(entries);
+  for (const f of files) expect(f.bytes, f.path).toBeLessThanOrEqual(24_000);
 });
