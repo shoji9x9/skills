@@ -320,6 +320,11 @@ Bash の実行前のチェック（PreToolUse）として、`scripts/hooks/bash-
 
 このチェックは、3 つのエージェントに設定してある（`.claude/settings.json`・`.codex/hooks.json`・`.github/hooks/kaizen-session.json`）。
 
+Antigravity CLI（`agy`）は、Hook の入力の欄名と止め方が Claude Code と違う。`agy` は終了コード 2 を見ず、stdout の `{"decision":"deny"}` でだけツールの呼び出しを止める。
+そのため、`agy` から既存の Hook のスクリプトを使うときは、`scripts/hooks/agy-hook-adapter.sh` で包み、入力を Claude Code の形に、出力を `agy` の形に変換する。
+`.agents/hooks.json` の command には `bash <変換の処理> <PreToolUse|SessionStart|Stop> -- <包むコマンド>` の形で書く。
+変換の処理は、入力を変換できないと PreToolUse を deny で止めるので、PreToolUse の matcher は包むスクリプトが見るツール（`run_command` など）に絞る。
+
 応答を確定する前のチェック（Claude Code の Stop）として、`scripts/hooks/response-language-check.ts` が、そのターンの人への本文が日本語で書かれているかを確かめる。
 確かめるのは、最後の本文（`last_assistant_message`）と、transcript にある途中報告（ツールの呼び出しの前に書いた本文と、`thinkingDisplay` が `updates` の thinking）である。
 コードブロック・インラインコード・引用・URL・Markdown のリンク・ハーネスのタグの塊を除いた本文で、ラテン文字が日本語の文字（ひらがな・カタカナ・漢字）の決まった倍数を超え、最小の字数以上あれば英語とみなす。
