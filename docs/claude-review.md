@@ -2,7 +2,7 @@
 
 `.github/workflows/claude-review.yml` が、PR の差分を `anthropics/claude-code-action` でレビューし、指摘を PR に書く。
 このワークフローは、配布スキル `pr-finalize-loop` に同梱した雛形 `skills/pr-finalize-loop/assets/claude-review.yml` のバイト単位の複製である。直すときは両方を同じ内容にする（`scripts/skills/pr-finalize-loop/claude-review-workflow.test.ts` が一致を確かめる）。
-必須チェックではない。マージを止めるのは、ルールセットの必須チェックと code scanning の規則だけである（`AGENTS.md`「ブランチ運用」）。
+必須チェックではない。マージを止めるのは、ルールセットの必須チェックと code scanning の規則だけである（`.agents/rules/github-actions-authoring.md`「4. 必須チェックと、CI を実行するイベント」）。
 
 ## 起動
 

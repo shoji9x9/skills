@@ -6,11 +6,13 @@ paths:
   - ".github/workflows/**"
   - "**/*.mutations.json"
   - "skills/*/scripts/**/*-check.*"
+  - "skills/*/scripts/**/*-gate.*"
+  - "skills/*/scripts/**/*-guard.*"
   - "skills/*/checks.json"
   - ".claude/settings.json"
   - ".codex/**"
   - ".github/hooks/**"
-applyTo: "scripts/gates/**,scripts/hooks/**,lefthook.yml,.github/workflows/**,**/*.mutations.json,skills/*/scripts/**/*-check.*,skills/*/checks.json,.claude/settings.json,.codex/**,.github/hooks/**"
+applyTo: "scripts/gates/**,scripts/hooks/**,lefthook.yml,.github/workflows/**,**/*.mutations.json,skills/*/scripts/**/*-check.*,skills/*/scripts/**/*-gate.*,skills/*/scripts/**/*-guard.*,skills/*/checks.json,.claude/settings.json,.codex/**,.github/hooks/**"
 ---
 
 # チェックを作る前に、効果と費用を書く

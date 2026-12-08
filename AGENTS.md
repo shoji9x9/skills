@@ -37,7 +37,7 @@ JavaScript の拡張子は、配布する `skills/**` では `.mjs` にする。
 ツールが読む設定ファイル（`vitest.config.ts` など）は `.ts` にする。
 `skills/**`・`scripts/**`・private skill の拡張子は、`scripts/gates/code/check-js-extensions.ts` がチェックする。
 
-テストは `pnpm test`、型の検査は `pnpm run typecheck` で実行する。lint と整形は commit のときに lefthook の pre-commit が実行し、手で実行するときは `pnpm exec lefthook run pre-commit` を使う。
+テストは `pnpm test`、型の検査は `pnpm run typecheck` で実行する。lint と整形は commit のときに lefthook の pre-commit が実行する。`pnpm exec lefthook run pre-commit` で実行すると、stage したファイルだけを検査し、整形の結果を stage し直す。
 pre-commit と CI で実行するチェックの一覧、ミューテーションテスト、Markdown の行長などの詳細は [`docs/tooling.md`](docs/tooling.md) にある。
 テストは振る舞いを確かめ、期待値は仕様から決める。テストを書く対象・粒度・偽物の使い方・並列実行・カバレッジの閾値（CI で確かめる）は [`docs/testing.md`](docs/testing.md) にある。
 
