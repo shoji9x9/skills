@@ -1,0 +1,1 @@
+../../.agents/rules/workflow-script-deps.md
