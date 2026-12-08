@@ -9,11 +9,24 @@
 // | 取り込みの段 | 1 段 / 4 段（数える）/ 5 段（数えない）/ 同じファイルを 2 回 / 深い段の後に浅い段 / 循環 |
 // | ファイル | ある / 起点が無い / 取り込み先が無い / ディレクトリ |
 // | バイト数 | ASCII / 日本語（UTF-8 のバイト数） |
+//
+// Antigravity CLI（agy）が読む文書の期待値は、Issue #1243 のコメントの項目 2 の実測から決める。
+//
+// | 軸 | 値 |
+// | --- | --- |
+// | 取り込みの形 | `@[label](path)`（展開する）/ `@path`（展開しない）/ `@` の無いリンク / 直前が空白でない `x@[a](b)` / コードスパンの中 |
+// | 段 | 起点（0）/ 取り込み（1）/ 取り込んだ文書の中の取り込み（数えない） |
+// | ファイル | 起点どうしの重複 / 起点を取り込む / 取り込み先が無い / パスの %20 |
 import { describe, expect, test } from "vitest";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { importPaths, sessionContextFiles } from "./session-context.ts";
+import {
+  agyContextFiles,
+  agyImportPaths,
+  importPaths,
+  sessionContextFiles,
+} from "./session-context.ts";
 import { makeTempDir } from "../../lib/testing/test-tmpdir.ts";
 
 function repo(files: Record<string, string>): string {
@@ -139,5 +152,50 @@ describe("読み込む文書", () => {
     ],
   ])("%s は 0 バイトとして扱わずに例外にする", (_name, files, message) => {
     expect(() => sessionContextFiles(repo(files), ["CLAUDE.md"])).toThrow(message);
+  });
+});
+
+describe("Antigravity CLI が読む文書", () => {
+  test.each([
+    ["行頭の @[label](path)", "@[規則](a.md)\n", ["a.md"]],
+    ["文の途中で直前が空白", "規則は @[規則](docs/a.md) にある", ["docs/a.md"]],
+    ["@path は展開しない", "@a.md\n", []],
+    ["@ の無いリンク", "[規則](a.md)\n", []],
+    ["直前が空白でない", "x@[規則](a.md)\n", []],
+    ["コードスパンの中", "`@[規則](a.md)`\n", []],
+    ["パスの %20 を空白に戻す", "@[規則](my%20doc.md)\n", ["my doc.md"]],
+  ])("%s", (_name, markdown, expected) => {
+    expect(agyImportPaths(markdown)).toEqual(expected);
+  });
+
+  test("起点を先に数え、取り込みは 1 段だけを数える", () => {
+    const root = repo({
+      "AGENTS.md": "@docs/skip.md\n規約\n",
+      ".agents/AGENTS.md": "@[a](../docs/a.md)\n@[起点](../AGENTS.md)\n",
+      "docs/a.md": "@[b](b.md)\n",
+    });
+    expect(agyContextFiles(root, ["AGENTS.md", ".agents/AGENTS.md", "AGENTS.md"])).toEqual([
+      { path: "AGENTS.md", bytes: 21, hops: 0 },
+      { path: ".agents/AGENTS.md", bytes: 43, hops: 0 },
+      { path: "docs/a.md", bytes: 11, hops: 1 },
+    ]);
+  });
+
+  test("取り込みのパスの % を読めなければ、パスを添えて例外にする", () => {
+    expect(() => agyImportPaths("@[a](a%zz.md)\n")).toThrow("取り込みのパスを読めない: a%zz.md");
+  });
+
+  test("取り込み先が無ければ例外にする", () => {
+    const root = repo({ ".agents/AGENTS.md": "@[a](../missing.md)\n" });
+    expect(() => agyContextFiles(root, [".agents/AGENTS.md"])).toThrow(
+      ".agents/AGENTS.md が読み込むファイルが無い: missing.md",
+    );
+  });
+
+  test("起点が無ければ例外にする", () => {
+    const root = repo({});
+    expect(() => agyContextFiles(root, ["AGENTS.md"])).toThrow(
+      "agy_context.entries が読み込むファイルが無い: AGENTS.md",
+    );
   });
 });

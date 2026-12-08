@@ -13,7 +13,8 @@
 3. 確率的な挙動に頼らない。エージェントの挙動は確率的なので、守らせたいことは指示だけで済ませず、ツールの決定論的な挙動にできるだけ寄せる。
    例として、規約は CI と pre-commit のチェックで確かめる。使わない語は textlint と応答の Hook で検出する。学びの抽出は commit の前の Hook で促す。
    新旧の差分は決定論的なツールで検出し、構成図はエンジンで描く。
-   根拠: `skills/kaizen/SKILL.md`「基本原則」、`AGENTS.md`「確かめ方」、`docs/tooling.md`「文章のチェック」、`skills/parity-diff/SKILL.md` の冒頭、`skills/aws-architecture-diagram/SKILL.md` の冒頭
+   根拠: `skills/kaizen/SKILL.md`「基本原則」、`docs/agent-principles.md`「確かめ方」、`docs/tooling.md`「文章のチェック」。
+   根拠: `skills/parity-diff/SKILL.md` の冒頭、`skills/aws-architecture-diagram/SKILL.md` の冒頭
 4. 失敗から学ぶ。kaizen が失敗から学びを抽出し、根本原因に対策する。反映先は、3 の考え方に従って、決定論的なチェック（リンター・Hook・スクリプト）を優先する。学びは `.kaizen/` に置き、どのエージェントも読む。
    根拠: `skills/kaizen/SKILL.md`「基本原則」、`.kaizen/`
 5. 複数のエージェントで共有する。Claude Code・Codex・GitHub Copilot が、同じスキル・ルール・ドキュメントを読む（第 2 章の構成を、このリポジトリにも当てている）。

@@ -28,6 +28,7 @@ import {
   defaultRunner,
   checkFileOf,
   collect,
+  agyContextSize,
   contextSize,
   compareJobs,
   countEntries,
@@ -79,6 +80,7 @@ const configJson = (override: Record<string, unknown> = {}) =>
       min_seconds: 30,
     },
     session_context: { entries: ["CLAUDE.md"], limit_bytes: 100, report_ratio: 0.8 },
+    agy_context: { entries: ["CLAUDE.md"], file_limit_bytes: 100, report_ratio: 0.8 },
     kaizen: KAIZEN,
     test_lines: TEST_LINES,
     ...override,
@@ -169,6 +171,7 @@ describe("設定", () => {
       fixPrs: { days: 28, min: 3, paths: ["scripts/gates"] },
       durations: { ...durations },
       sessionContext: { entries: ["CLAUDE.md"], limitBytes: 100, reportRatio: 0.8 },
+      agyContext: { entries: ["CLAUDE.md"], fileLimitBytes: 100, reportRatio: 0.8 },
       kaizen: { dir: ".kaizen", days: 7, staleDays: 30, maxPending: 1, maxStale: 0 },
       testLines: {
         days: 7,
@@ -305,6 +308,17 @@ describe("設定", () => {
       "workflows",
     ],
     ["session_context が無い", { session_context: null }, "session_context"],
+    ["agy_context が無い", { agy_context: null }, "agy_context"],
+    [
+      "agy_context.file_limit_bytes が 0",
+      { agy_context: { entries: ["CLAUDE.md"], file_limit_bytes: 0, report_ratio: 0.8 } },
+      "agy_context.file_limit_bytes",
+    ],
+    [
+      "agy_context.entries が空",
+      { agy_context: { entries: [], file_limit_bytes: 100, report_ratio: 0.8 } },
+      "agy_context.entries",
+    ],
     [
       "report_ratio が 1 を超える",
       { session_context: { entries: ["CLAUDE.md"], limit_bytes: 100, report_ratio: 1.5 } },
@@ -902,6 +916,40 @@ describe("読み込む文書の合計", () => {
   });
 });
 
+describe("Antigravity CLI が読む文書", () => {
+  const agy: Config["agyContext"] = {
+    entries: ["AGENTS.md"],
+    fileLimitBytes: 100,
+    reportRatio: 0.8,
+  };
+  const files = (...bytes: number[]) =>
+    bytes.map((b, i) => ({ path: `f${i}.md`, bytes: b, hops: i === 0 ? 0 : 1 }));
+  const finding = (path: string, detail: string) => ({
+    kind: "agy-context-size",
+    target: path,
+    detail,
+  });
+
+  test.each([
+    ["どのファイルも報告の割合に届かない（合計は上限を超える）", [79, 79], []],
+    [
+      "報告の割合ちょうどのファイルだけを挙げる",
+      [80, 10],
+      [finding("f0.md", "80 バイト（1 ファイルを読む上限 100 バイトの 80%）")],
+    ],
+    [
+      "取り込んだファイルも 1 件ずつ挙げる",
+      [10, 120, 90],
+      [
+        finding("f1.md", "120 バイト（1 ファイルを読む上限 100 バイトの 120%）"),
+        finding("f2.md", "90 バイト（1 ファイルを読む上限 100 バイトの 90%）"),
+      ],
+    ],
+  ])("%s", (_name, bytes, expected) => {
+    expect(agyContextSize(files(...bytes), agy)).toEqual(expected);
+  });
+});
+
 describe("追跡 Issue の本文", () => {
   const findings: Finding[] = [
     { kind: "empty-list", target: "a.json", detail: "r.ts、w.yml" },
@@ -925,6 +973,7 @@ describe("追跡 Issue の本文", () => {
       findings,
       rows,
       context,
+      agyContext: context,
       kaizen: null,
       testLines: TEST_LINES_METRICS,
       config,
@@ -951,6 +1000,7 @@ describe("追跡 Issue の本文", () => {
       findings: findings.slice(1),
       rows,
       context,
+      agyContext: context,
       kaizen: null,
       testLines: TEST_LINES_METRICS,
       config,
@@ -965,6 +1015,7 @@ describe("追跡 Issue の本文", () => {
       findings: [],
       rows: [],
       context,
+      agyContext: context,
       kaizen: null,
       testLines: TEST_LINES_METRICS,
       config,
@@ -979,7 +1030,16 @@ describe("追跡 Issue の本文", () => {
   test("前回と比べ、継続と解消を書く（件数が変わっても同じ識別子）", () => {
     const previous = ["empty-list a.json", "fix-heavy lefthook.yml"];
     const body = formatBody(
-      { findings, rows, context, kaizen: null, testLines: TEST_LINES_METRICS, config, now: NOW },
+      {
+        findings,
+        rows,
+        context,
+        agyContext: context,
+        kaizen: null,
+        testLines: TEST_LINES_METRICS,
+        config,
+        now: NOW,
+      },
       previous,
     );
     expect(body).toContain("| a.json | r.ts、w.yml | 継続 |");
@@ -1084,6 +1144,46 @@ describe("まとめて集める", () => {
         detail: "合計 91 バイト（上限 100 バイトの 91%）",
       },
     ]);
+  });
+
+  test("Antigravity CLI が読む文書が上限の報告の割合に達したら、候補に挙げて表に載せる", async () => {
+    const root = makeTempDir("check-cost-metrics-");
+    writeFiles(root, {
+      "a.json": '{"exempt": [1]}',
+      ...CONTEXT_FILES,
+      "AGENTS.md": "@AGENTS-skip.md\n",
+      ".agents/AGENTS.md": "@[規則](../rules.md)\n",
+      "rules.md": "x".repeat(85),
+    });
+    const run: Runner = async (command, args) => {
+      if (command === "git") return args[2] === "rev-parse" ? "false\n" : "";
+      return JSON.stringify([{ total_count: 0, workflow_runs: [] }]);
+    };
+    const config = parseConfig(
+      configJson({
+        agy_context: {
+          entries: ["AGENTS.md", ".agents/AGENTS.md"],
+          file_limit_bytes: 100,
+          report_ratio: 0.8,
+        },
+      }),
+    );
+    const result = await collect(withTestLines(run), { config, root, now: NOW });
+    expect(result.agyContext.map((f) => [f.path, f.hops])).toEqual([
+      ["AGENTS.md", 0],
+      [".agents/AGENTS.md", 0],
+      ["rules.md", 1],
+    ]);
+    expect(result.findings).toEqual([
+      {
+        kind: "agy-context-size",
+        target: "rules.md",
+        detail: "85 バイト（1 ファイルを読む上限 100 バイトの 85%）",
+      },
+    ]);
+    const body = formatBody(result);
+    expect(body).toContain("| Antigravity CLI が読む文書 | rules.md |");
+    expect(body).toContain("Antigravity CLI が読む文書（1 ファイルを読む上限 100 バイト）");
   });
 
   test("起点のファイルが無ければ、ジョブの API を呼ぶ前に例外にする", async () => {

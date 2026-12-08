@@ -18,7 +18,7 @@ const MAX_HOPS = 4;
 
 const IMPORT = /(?:^|\s)@((?:[^\s\\]|\\ )+)/gu;
 
-type MdNode = { type: string; value?: unknown; children?: MdNode[] };
+type MdNode = { type: string; value?: unknown; url?: unknown; children?: MdNode[] };
 
 /** 木の text ノードの値を集める。コード（inlineCode・code）と HTML は text ノードを持たないので、自然に外れる。 */
 function textValues(node: MdNode, out: string[]): string[] {
@@ -48,6 +48,14 @@ function resolveImport(path: string, from: string): string {
   return isAbsolute(path) ? path : resolve(dirname(from), path);
 }
 
+/** 読み込むファイルの実体のパスを返す。ファイルが無ければ、読み込む側（from）を添えて例外にする。 */
+function contextRealPath(root: string, absolute: string, from: string): string {
+  if (!existsSync(absolute) || !statSync(absolute).isFile()) {
+    throw new Error(`${from} が読み込むファイルが無い: ${relative(root, absolute)}`);
+  }
+  return realpathSync(absolute);
+}
+
 /**
  * 起点のファイルから取り込みを辿り、読み込む文書を最初に現れた順で返す。path は root からの相対パスである。
  * 同じファイル（シンボリックリンクで指すものを含む）を 2 回取り込んでも 1 回だけ数え、hops は最も浅い段にする。
@@ -58,10 +66,7 @@ export function sessionContextFiles(root: string, entries: readonly string[]): C
   const files: ContextFile[] = [];
   const seen = new Map<string, ContextFile>();
   const visit = (absolute: string, hops: number, from: string): void => {
-    if (!existsSync(absolute) || !statSync(absolute).isFile()) {
-      throw new Error(`${from} が読み込むファイルが無い: ${relative(root, absolute)}`);
-    }
-    const real = realpathSync(absolute);
+    const real = contextRealPath(root, absolute, from);
     const known = seen.get(real);
     if (known !== undefined && known.hops <= hops) return;
     const text = readFileSync(absolute, "utf8");
@@ -78,5 +83,68 @@ export function sessionContextFiles(root: string, entries: readonly string[]): C
     }
   };
   for (const entry of entries) visit(join(root, entry), 0, "session_context.entries");
+  return files;
+}
+
+// ---- Antigravity CLI（agy）が読む文書
+//
+// agy は、起点のファイル（AGENTS.md と .agents/AGENTS.md）を読み、`@path` の取り込みは展開しない。
+// `@[label](path)` の形だけを展開する（Issue #1243 のコメントの項目 2 と、agy 1.5.26 での実測）。
+// 1 つのファイルは 24,000 バイトまでしか読まず、残りを切り詰める。この上限は AGENTS.md で実測した。
+// 取り込んだ文書に同じ上限が掛かるか、取り込んだ文書の中の `@[label](path)` を展開するかは確かめていない。
+// そのため、取り込みは 1 段だけを数え、上限はすべてのファイルに当てて候補を挙げる（大きく見積もる側にする）。
+
+/** 直前の text ノードが `@` で終わり、その前が行頭か空白なら、リンクを取り込みとして扱う。 */
+function isAgyImport(previous: MdNode | undefined): boolean {
+  if (previous?.type !== "text" || typeof previous.value !== "string") return false;
+  return /(?:^|\s)@$/u.test(previous.value);
+}
+
+function agyLinks(node: MdNode, out: string[]): string[] {
+  const children = node.children ?? [];
+  children.forEach((child, index) => {
+    const { url } = child;
+    if (child.type === "link" && typeof url === "string" && isAgyImport(children[index - 1])) {
+      try {
+        out.push(decodeURI(url));
+      } catch (error) {
+        throw new Error(`取り込みのパスを読めない: ${url}`, { cause: error });
+      }
+    }
+    agyLinks(child, out);
+  });
+  return out;
+}
+
+/** Markdown の本文から、agy が展開する `@[label](path)` のパスを出現順に返す。コードの中は取り込まない。 */
+export function agyImportPaths(markdown: string): string[] {
+  return agyLinks(fromMarkdown(markdown), []);
+}
+
+/**
+ * agy が読む文書を、起点のファイル（hops 0）と、そこから `@[label](path)` で取り込む文書（hops 1）の順で返す。
+ * 同じファイルは 1 回だけ数える。起点か取り込み先が無いときは例外にする。
+ */
+export function agyContextFiles(root: string, entries: readonly string[]): ContextFile[] {
+  const files: ContextFile[] = [];
+  const seen = new Set<string>();
+  const add = (absolute: string, hops: number, from: string): string | undefined => {
+    const real = contextRealPath(root, absolute, from);
+    if (seen.has(real)) return undefined;
+    seen.add(real);
+    const text = readFileSync(absolute, "utf8");
+    files.push({ path: relative(root, absolute), bytes: Buffer.byteLength(text), hops });
+    return text;
+  };
+  const imports: [string, string][] = [];
+  for (const entry of entries) {
+    const absolute = join(root, entry);
+    const text = add(absolute, 0, "agy_context.entries");
+    if (text === undefined) continue;
+    for (const path of agyImportPaths(text)) imports.push([path, absolute]);
+  }
+  for (const [path, from] of imports) {
+    add(resolveImport(path, from), 1, relative(root, from));
+  }
   return files;
 }

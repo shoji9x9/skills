@@ -323,7 +323,9 @@ Bash の実行前のチェック（PreToolUse）として、`scripts/hooks/bash-
 
 Antigravity CLI（`agy`）は、Hook の入力の欄名と止め方が Claude Code と違う。`agy` は終了コード 2 を見ず、stdout の `{"decision":"deny"}` でだけツールの呼び出しを止める。
 そのため、`agy` から既存の Hook のスクリプトを使うときは、`scripts/hooks/agy-hook-adapter.sh` で包み、入力を Claude Code の形に、出力を `agy` の形に変換する。
-`.agents/hooks.json` の command には `bash <変換の処理> <PreToolUse|SessionStart|Stop> -- <包むコマンド>` の形で書く。
+`.agents/hooks.json` の command には `bash <変換の処理> <PreToolUse|PostToolUse|SessionStart|Stop> -- <包むコマンド>` の形で書く。
+`agy` の PostToolUse はエージェントに文を渡せないので、変換の処理は包んだ Hook の `additionalContext` を会話ごとのファイルに残す。
+次にモデルを呼ぶ前の PreInvocation に、包むコマンドを付けずに `bash <変換の処理> PreInvocation` を登録し、残した文を渡させる。
 変換の処理は、入力を変換できないと PreToolUse を deny で止めるので、PreToolUse の matcher は包むスクリプトが見るツール（`run_command` など）に絞る。
 包んだコマンドが 0・2 以外の終了コードで終わったとき（存在しないコマンドの 127 を含む）は、Claude Code と同じく止めずに通す。
 そのため、登録した包むコマンドのパスを書き間違えると、チェックが働かないまま通る。登録した後に、止めるべきコマンドで止まることを `agy -p` で確かめる。
@@ -366,7 +368,10 @@ Hook は、実行を始めたツールが失敗したときと、worktree の隔
 絞り込みの `tool` は `tool_name` に、`input` は `tool_input` を `JSON.stringify` した文字列に当てる正規表現で、省略するとその軸では絞らない。
 `input` の文字列では、改行が `\n` の 2 文字に、引用符が `\"` になる。
 一致する例（`examples`）と一致しない例（`non_examples`）も書く。`tool-error-guide.test.ts` が、各行が例どおりに一致することと、`rule` のファイルと見出しが在ることを確かめる。
-設定は Claude Code だけである。
+設定は Claude Code と Antigravity CLI（`agy`）にある。
+`agy` では、変換の処理が PostToolUse の失敗した呼び出しだけを PostToolUseFailure の形にして渡し、案内を PreInvocation で渡す（上の `agy` の Hook の段落）。
+`agy` の `run_command` は、コマンドが 0 以外で終わっても `error` を空にするので、変換の処理は `result` の文の「Command exited with code <0 以外>.」で失敗を見分ける。
+`run_command` は `Bash` に変換し、ほかのツールは `agy` の名前のまま渡すので、`tool` で絞った行は `run_command` の失敗にだけ当たる。
 
 シークレットの走査は `gitleaks` で行う。pre-commit は staged の差分を（`gitleaks git --staged`）、CI はリポジトリ全体と全履歴を（`Secret scan` ジョブ、`fetch-depth: 0`）走査する。
 
@@ -601,7 +606,7 @@ fixture の検査も strict のままにする。型が足りない fixture は�
 | 配布スキルの curl で、変数の値を `--data-urlencode` で送る（`.agents/rules/curl-data-urlencode.md`） | 誤った記録は `box` スキルの 1 件だけである。curl の値の渡し方（`-d`・`--data`・`-G`・URL のクエリ・`@file`）は書き方が多く、チェックは書き方ごとの分岐が要る |
 | `scripts/` と `scripts/gates/` の直下にファイルを置かない（[`directory-layout.md`](directory-layout.md)「主なディレクトリ」） | 置いた記録が無い。置くと新しいファイルとして commit の差分に出るので、レビューで気付ける |
 | `types/` の宣言を `.d.ts` にしない（この文書「型の検査」） | 作った記録が無い。足すと新しいファイルとして commit の差分に出て、拡張子が名前に見えるので、レビューで気付ける |
-| 外向きの操作の本文をファイルで渡す（`gh pr` と `gh issue` は `--body-file`、`gh api` は `-F body=@<path>` か `--input`。`AGENTS.md`「外向きの操作と破壊的な操作」） | 誤った記録は 2 件である。`gh api` に `--body-file` を渡した 1 件は、その場で失敗したので気付けた。本文を stdin で渡した 1 件は、空の本文で Issue が作られたが、エージェントが作った Issue を確かめて気付いた。コマンドの文字列で判定する Hook は、引用の中の文章（commit message・`grep` の引数）も止める |
+| 外向きの操作の本文をファイルで渡す（`gh pr` と `gh issue` は `--body-file`、`gh api` は `-F body=@<path>` か `--input`。`docs/agent-principles.md`「外向きの操作と破壊的な操作」） | 誤った記録は 2 件である。`gh api` に `--body-file` を渡した 1 件は、その場で失敗したので気付けた。本文を stdin で渡した 1 件は、空の本文で Issue が作られたが、エージェントが作った Issue を確かめて気付いた。コマンドの文字列で判定する Hook は、引用の中の文章（commit message・`grep` の引数）も止める |
 
 ### 同梱するパッケージの更新
 

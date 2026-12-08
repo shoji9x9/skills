@@ -37,7 +37,7 @@
       "error": "AssertionError|substring not found",
       "input": "\\.replace\\(|re\\.sub\\(",
       "guide": "文字列の置換の置換元がファイルと一致しませんでした。置換元は、記憶や整形の前に書いた形から組み立てず、直前に読んだ内容からそのまま取ってください。フォーマッタを通した後は読み直してください。",
-      "rule": "AGENTS.md「編集」",
+      "rule": "docs/agent-principles.md「編集」",
       "examples": [
         {
           "tool_name": "Bash",

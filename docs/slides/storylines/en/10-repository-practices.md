@@ -14,7 +14,7 @@ Message: Autonomous development by agents, the mechanisms that keep quality, and
 3. Do not rely on probabilistic behavior. Agent behavior is probabilistic, so what must be followed is not left to instructions alone and is moved as far as possible into deterministic tool behavior.
    For example, CI and pre-commit checks verify the conventions. textlint and a response hook detect words not to use. A pre-commit hook prompts extracting learnings.
    Deterministic tools detect differences between the current app and the new app, and an engine draws architecture diagrams.
-   Sources: `skills/kaizen/SKILL.md` "基本原則", `AGENTS.md` "確かめ方", `docs/tooling.md` "文章のチェック", the opening of `skills/parity-diff/SKILL.md`, the opening of `skills/aws-architecture-diagram/SKILL.md`
+   Sources: `skills/kaizen/SKILL.md` "基本原則", `docs/agent-principles.md` "確かめ方", `docs/tooling.md` "文章のチェック", the opening of `skills/parity-diff/SKILL.md`, the opening of `skills/aws-architecture-diagram/SKILL.md`
 4. Learning from failures. kaizen extracts learnings from failures and addresses the root cause. Following the approach in 3, it prefers deterministic checks (linters, hooks, scripts) as the
    place to apply them. Learnings live in `.kaizen/`, and every agent reads them.
    Sources: `skills/kaizen/SKILL.md` "基本原則", `.kaizen/`

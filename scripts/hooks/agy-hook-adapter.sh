@@ -2,7 +2,8 @@
 # Antigravity CLI（agy）の Hook から呼ばれ、Claude Code の形の Hook のスクリプトを包んで実行する変換。
 #
 # 使い方（.agents/hooks.json の command に書く）:
-#   bash <このファイル> <PreToolUse|SessionStart|Stop> -- <包むコマンド> [引数...]
+#   bash <このファイル> <PreToolUse|PostToolUse|SessionStart|Stop> -- <包むコマンド> [引数...]
+#   bash <このファイル> PreInvocation
 #
 # agy と Claude Code の Hook は、入力と止め方が違う（実測は Issue #1243 のコメントの項目 1・4・7）。
 # スクリプトごとに agy の分岐を足さず、この 1 か所で両方を変換する。
@@ -11,6 +12,10 @@
 #   - 共通の欄は、conversationId → session_id・transcriptPath → transcript_path・cwd → cwd と入れ、hook_event_name にイベント名を入れる
 #   - PreToolUse では、toolCall.name を tool_name に、toolCall.args を tool_input に、toolCall.id を tool_use_id に入れる。
 #     run_command は tool_name を Bash にし、toolCall.args.CommandLine を tool_input.command にも入れる
+#   - PostToolUse では、失敗したツールの呼び出しだけを、Claude Code の PostToolUseFailure の形にして渡す（tool_name と tool_input は PreToolUse と同じ）。
+#     agy の error が空でなければそれを、空なら result の文が「Command exited with code <0 以外>.」で始まるときに result の文を error に入れる。
+#     agy 1.5.26 の run_command は、コマンドが 0 以外で終わっても error を空にし、終了コードを result の文にだけ書いた（Issue #1243 のコメントの項目 7）。
+#     result は公式のドキュメントに無い欄なので、形が変わると失敗を見分けられず、包んだ Hook を呼ばないまま通す。失敗でなければ包んだ Hook を呼ばない
 #   - SessionStart では、source を startup にする
 #   - Stop では、continuationActive が true か executionNum が 1 以上なら、stop_hook_active を true にする（書き直しを求め続けないための印）。
 #     agy 1.5.26 では、Stop の Hook が continue で続けさせた後も continuationActive は false のままで、executionNum だけが増えた。
@@ -23,6 +28,10 @@
 #   - SessionStart では、stdout の hookSpecificOutput.additionalContext か JSON でない stdout の文を、injectSteps の systemMessage にする。
 #     形は {"injectSteps":[{"systemMessage":{"systemMessage":...}}]} で、systemMessage を文字列にすると agy は無視する
 #   - Stop では、終了コード 2 と stdout の {"decision":"block"} を、{"decision":"continue","reason":...} にする
+#   - PostToolUse では、stdout の hookSpecificOutput.additionalContext を、会話ごとのファイルに追記する。agy の PostToolUse は {} しか返せず、エージェントに文を渡せない。
+#     次にモデルを呼ぶ前の PreInvocation（包むコマンドを取らない）で、そのファイルを読んで消し、injectSteps の systemMessage にする。
+#     ファイルは ${TMPDIR:-/tmp}/agy-hook-adapter-<uid>/ に置き、ディレクトリが自分の持ち物でシンボリックリンクでないときだけ使う。
+#     失敗の後にモデルを呼ばずに会話が終わると、ファイルが残る（次の同じ会話の PreInvocation が渡す）
 #   - 包んだスクリプトの stderr は、変換に使ったかに関わらず、この Hook の stderr にも出す
 #
 # この Hook は、どの場合も終了コード 0 で終える。agy は Hook の終了コードを見ず、stdout の JSON でだけ止める。
@@ -35,6 +44,7 @@
 # agy 1.5.26 の agy -p で、次の出力が受け付けられることを確かめた。
 #   - PreToolUse の deny は、ツールの呼び出しを止めた。allow と ask は、どちらもコマンドをそのまま実行した（agy -p では確認を求めなかった）
 #   - SessionStart の injectSteps の systemMessage は、エージェントに届いた
+#   - PreInvocation の injectSteps の systemMessage は、直前に失敗した run_command の後のモデルの呼び出しで、エージェントに届いた
 #   - Stop の continue は、reason に従ってもう 1 回応答させた。続けた後の Stop で stop_hook_active が true になり、包んだ Hook が通して終わった
 #
 # JSON は jq で読み、無ければ python3 で読む（配布スキルの kaizen・git-worktree の Hook と同じ順）。
@@ -54,19 +64,45 @@ fail() { # $1: 理由。PreToolUse なら止め、それ以外は理由を出す
 }
 
 case "${event}" in
-PreToolUse | SessionStart | Stop) ;;
-*) fail "イベントは PreToolUse・SessionStart・Stop のどれかを渡してください: '${event}'" ;;
+PreToolUse | PostToolUse | SessionStart | Stop | PreInvocation) ;;
+*) fail "イベントは PreToolUse・PostToolUse・SessionStart・Stop・PreInvocation のどれかを渡してください: '${event}'" ;;
 esac
 shift
-if [ "${1:-}" != "--" ] || [ "$#" -lt 2 ]; then
-	fail "使い方: ${self}.sh <イベント> -- <包むコマンド> [引数...]"
+if [ "${event}" != "PreInvocation" ]; then
+	if [ "${1:-}" != "--" ] || [ "$#" -lt 2 ]; then
+		fail "使い方: ${self}.sh <イベント> -- <包むコマンド> [引数...]"
+	fi
+	shift
 fi
-shift
 
 input=""
 if [ ! -t 0 ]; then
 	IFS= read -r -d '' input || true
 fi
+
+# PostToolUse と PreInvocation は、ツールの呼び出しとモデルの呼び出しのたびに実行される。
+# 何もしないと分かる入力では、JSON を読むプロセス（jq・python3）を起動せずに終える。
+context_dir="${TMPDIR:-/tmp}/${self}-${UID}"
+case "${event}" in
+PostToolUse)
+	# agy が出す詰めた JSON で、終了コードの文が無く、error が空か無ければ、失敗していない。
+	# ほかの書き方（空白を挟む・error が空でない）は、下で JSON を読んで判定する。
+	# ツールの引数に "error":"" という欄があると、error が空でない失敗も見逃すが、案内が出ないだけで呼び出しは変わらない
+	case "${input}" in
+	*'Command exited with code'*) ;;
+	*'"error":""'*) exit 0 ;;
+	*'"error"'*) ;;
+	*) exit 0 ;;
+	esac
+	;;
+PreInvocation)
+	pending=""
+	for f in "${context_dir}"/*.context; do
+		[ -e "${f}" ] && pending=1 && break
+	done
+	[ -n "${pending}" ] || exit 0
+	;;
+esac
 
 parser=""
 for candidate in jq python3; do
@@ -76,6 +112,54 @@ for candidate in jq python3; do
 	fi
 done
 [ -n "${parser}" ] || fail "jq も python3 も無いので、入力を変換できない"
+
+# --- PostToolUse の案内を PreInvocation まで残すファイル --------------------------------
+# 会話の ID を名前にしたファイルのパスを出す。ID が使えない形か、ディレクトリを安全に使えなければ 1 を返す。
+context_file() {
+	case "$1" in
+	'' | *[!A-Za-z0-9_-]*) return 1 ;;
+	esac
+	[ "${#1}" -le 128 ] || return 1
+	local dir="${context_dir}"
+	[ -d "${dir}" ] || mkdir -m 700 "${dir}" 2>/dev/null || [ -d "${dir}" ] || return 1
+	if [ -L "${dir}" ] || [ ! -d "${dir}" ] || [ ! -O "${dir}" ]; then
+		return 1
+	fi
+	printf '%s/%s.context' "${dir}" "$1"
+}
+
+# JSON のオブジェクトの文字列の欄を 1 つ出す。読めないか文字列でなければ空にする。
+string_field() { # $1: JSON、$2: 欄の名前
+	case "${parser}" in
+	jq) printf '%s' "$1" | jq -r --arg k "$2" 'if type == "object" then .[$k] | strings else empty end' 2>/dev/null ;;
+	python3) printf '%s' "$1" | KEY="$2" python3 -c 'import json, os, sys
+d = json.load(sys.stdin)
+v = d.get(os.environ["KEY"]) if isinstance(d, dict) else None
+sys.stdout.write(v if isinstance(v, str) else "")' 2>/dev/null ;;
+	esac
+}
+
+# 残した案内を読んで消し、injectSteps の systemMessage にして出す。案内が無ければ何も出さない。
+inject_pending() {
+	local file claim text
+	file=$(context_file "$(string_field "${input}" conversationId)") || return 0
+	claim="${file}.$$"
+	mv "${file}" "${claim}" 2>/dev/null || return 0
+	text=$(<"${claim}")
+	rm -f "${claim}"
+	case "${parser}" in
+	jq) printf '%s' "${text}" | jq -Rsc 'select(test("\\S")) | {injectSteps: [{systemMessage: {systemMessage: .}}]}' ;;
+	python3) printf '%s' "${text}" | python3 -c 'import json, re, sys
+t = sys.stdin.read()
+if re.search(r"\S", t):
+    sys.stdout.write(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": t}}]}, ensure_ascii=False, separators=(",", ":")) + "\n")' ;;
+	esac
+}
+
+if [ "${event}" = "PreInvocation" ]; then
+	inject_pending || echo "${self}: 残した案内を渡せない" >&2
+	exit 0
+fi
 
 # --- 入力の変換 -------------------------------------------------------------------
 # 1 行目に CLAUDE_PROJECT_DIR に入れるパス、2 行目に Claude Code の形の JSON を出す。
@@ -89,14 +173,19 @@ convert_input() {
 			| (if (.workspacePaths | type) == "array" then [.workspacePaths[] | select(type == "string" and . != "")] else [] end) as $ws
 			| ([$ws[] | . as $p | select($cwd == $p or ($cwd | startswith($p + "/")))][0] // $ws[0] // $cwd) as $project
 			| {session_id: s(.conversationId), transcript_path: s(.transcriptPath), cwd: s(.cwd), hook_event_name: $ev} as $common
-			| (if $ev == "PreToolUse" then
-				(if (.toolCall | type) == "object" then .toolCall else {} end) as $call
-				| (if ($call.args | type) == "object" then $call.args else {} end) as $args
-				| $common + {
-					tool_name: (if $call.name == "run_command" then "Bash" else s($call.name) end),
-					tool_input: (if $call.name == "run_command" then $args + {command: s($args.CommandLine)} else $args end),
-					tool_use_id: s($call.id)
-				}
+			| (if (.toolCall | type) == "object" then .toolCall else {} end) as $call
+			| (if ($call.args | type) == "object" then $call.args else {} end) as $args
+			| {
+				tool_name: (if $call.name == "run_command" then "Bash" else s($call.name) end),
+				tool_input: (if $call.name == "run_command" then $args + {command: s($args.CommandLine)} else $args end),
+				tool_use_id: s($call.id)
+			} as $tool
+			| (if s(.error) != "" then s(.error)
+				elif (s(.result) | test("\\ACommand exited with code [1-9][0-9]*\\.")) then s(.result)
+				else "" end) as $failure
+			| (if $ev == "PreToolUse" then $common + $tool
+			elif $ev == "PostToolUse" then
+				(if $failure == "" then null else $common + $tool + {hook_event_name: "PostToolUseFailure", error: $failure} end)
 			elif $ev == "SessionStart" then $common + {source: "startup"}
 			else $common + {stop_hook_active: (.continuationActive == true or ((.executionNum | type) == "number" and .executionNum > 0))}
 			end) as $converted
@@ -104,7 +193,7 @@ convert_input() {
 		' -r
 		;;
 	python3)
-		printf '%s' "${input}" | EVENT="${event}" python3 -c 'import json, os, sys
+		printf '%s' "${input}" | EVENT="${event}" python3 -c 'import json, os, re, sys
 data = json.load(sys.stdin)
 if not isinstance(data, dict):
     sys.exit(1)
@@ -121,13 +210,20 @@ ws = [p for p in paths if isinstance(p, str) and p != ""] if isinstance(paths, l
 containing = [p for p in ws if cwd == p or cwd.startswith(p + "/")]
 project = containing[0] if containing else (ws[0] if ws else cwd)
 out = {"session_id": s(data.get("conversationId")), "transcript_path": s(data.get("transcriptPath")), "cwd": s(data.get("cwd")), "hook_event_name": ev}
+call = data.get("toolCall") if isinstance(data.get("toolCall"), dict) else {}
+args = call.get("args") if isinstance(call.get("args"), dict) else {}
+is_shell = call.get("name") == "run_command"
+tool = {
+    "tool_name": "Bash" if is_shell else s(call.get("name")),
+    "tool_input": dict(args, command=s(args.get("CommandLine"))) if is_shell else args,
+    "tool_use_id": s(call.get("id")),
+}
+result = s(data.get("result"))
+failure = s(data.get("error")) or (result if re.match(r"Command exited with code [1-9][0-9]*\.", result) else "")
 if ev == "PreToolUse":
-    call = data.get("toolCall") if isinstance(data.get("toolCall"), dict) else {}
-    args = call.get("args") if isinstance(call.get("args"), dict) else {}
-    is_shell = call.get("name") == "run_command"
-    out["tool_name"] = "Bash" if is_shell else s(call.get("name"))
-    out["tool_input"] = dict(args, command=s(args.get("CommandLine"))) if is_shell else args
-    out["tool_use_id"] = s(call.get("id"))
+    out.update(tool)
+elif ev == "PostToolUse":
+    out = dict(out, **tool, hook_event_name="PostToolUseFailure", error=failure) if failure else None
 elif ev == "SessionStart":
     out["source"] = "startup"
 else:
@@ -143,6 +239,9 @@ converted=$(convert_input 2>/dev/null) || converted=""
 [ -n "${converted}" ] || fail "入力を JSON のオブジェクトとして読めない（${parser} で読んだ）"
 project_dir=${converted%%$'\n'*}
 payload=${converted#*$'\n'}
+if [ "${payload}" = "null" ]; then
+	exit 0 # PostToolUse で、ツールの呼び出しが失敗していない
+fi
 if [ -n "${project_dir}" ]; then
 	export CLAUDE_PROJECT_DIR="${project_dir}"
 fi
@@ -172,7 +271,7 @@ fi
 convert_output() {
 	case "${parser}" in
 	jq)
-		jq -cn --arg ev "${event}" --argjson rc "${rc}" --rawfile rawout "${out_file}" --rawfile rawerr "${err_file}" --arg cmd "$1" '
+		jq -rcn --arg ev "${event}" --argjson rc "${rc}" --rawfile rawout "${out_file}" --rawfile rawerr "${err_file}" --arg cmd "$1" '
 			def s(v): if (v | type) == "string" then v else "" end;
 			($rawout | sub("\n+$"; "")) as $out
 			| ($rawerr | sub("\n+$"; "")) as $err
@@ -188,6 +287,8 @@ convert_output() {
 				elif ($json | type) == "object" then s($hso.additionalContext)
 				else $out end) as $ctx
 				| if ($ctx | test("\\S")) then {injectSteps: [{systemMessage: {systemMessage: $ctx}}]} else empty end
+			elif $ev == "PostToolUse" then
+				(if $rc == 0 then s($hso.additionalContext) else "" end) | select(test("\\S"))
 			elif $ev == "PreToolUse" and $rc == 0 and (s($hso.permissionDecision) | IN("deny", "ask", "allow")) then
 				{decision: $hso.permissionDecision}
 				+ (if s($hso.permissionDecisionReason) != "" then {reason: $hso.permissionDecisionReason} else {} end)
@@ -229,6 +330,10 @@ if ev == "SessionStart":
     ctx = "" if rc != 0 else (s(hso.get("additionalContext")) if isinstance(parsed, dict) else out)
     if re.search(r"\S", ctx):
         result = {"injectSteps": [{"systemMessage": {"systemMessage": ctx}}]}
+elif ev == "PostToolUse":
+    ctx = s(hso.get("additionalContext")) if rc == 0 else ""
+    if re.search(r"\S", ctx):
+        sys.stdout.write(ctx + "\n")
 elif ev == "PreToolUse" and rc == 0 and s(hso.get("permissionDecision")) in ("deny", "ask", "allow"):
     result = {"decision": hso["permissionDecision"]}
     if s(hso.get("permissionDecisionReason")) != "":
@@ -242,6 +347,14 @@ if result is not None:
 }
 
 response=$(convert_output "$*") || fail "包んだ Hook の出力を変換できない（終了コード ${rc}）"
+if [ "${event}" = "PostToolUse" ]; then
+	if [ -n "${response}" ]; then
+		session=$(string_field "${payload}" session_id)
+		file=$(context_file "${session}") || fail "会話の ID（${session}）で案内を残すファイルを作れないので、案内を渡さない"
+		printf '%s\n' "${response}" >>"${file}" || fail "案内を ${file} に残せない"
+	fi
+	exit 0
+fi
 if [ -n "${response}" ]; then
 	printf '%s\n' "${response}"
 fi

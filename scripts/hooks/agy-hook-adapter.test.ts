@@ -4,7 +4,9 @@
 //
 // | 軸                   | 値                                                                                  |
 // | -------------------- | ----------------------------------------------------------------------------------- |
-// | イベント             | PreToolUse / SessionStart / Stop / 未知の名前                                        |
+// | イベント             | PreToolUse / PostToolUse / SessionStart / Stop / PreInvocation / 未知の名前          |
+// | PostToolUse の失敗   | error あり / result が 0 以外の終了コード / 0 の終了コード / 文の途中の終了コード / 成功 |
+// | 案内を残すファイル   | 会話の ID が正しい / 使えない形 / 別の会話 / 2 回目の PreInvocation / ディレクトリがリンク |
 // | JSON を読むもの      | jq / python3 だけ / どちらも無い                                                     |
 // | agy の入力           | 正しい形 / JSON でない / オブジェクトでない / toolCall・args が無い                  |
 // | ツール               | run_command（Bash にする）/ それ以外（名前と args をそのまま渡す）                   |
@@ -34,7 +36,7 @@ const bashPath = which("bash");
 const python3 = which("python3");
 const hasPython3 = python3 !== "";
 
-// 変換の処理が bash の組み込みのほかに使うのは、mktemp・rm と、JSON を読む jq か python3 だけである。
+// 変換の処理が bash の組み込みのほかに使うのは、mktemp・rm・mkdir・mv と、JSON を読む jq か python3 だけである。
 // PATH をこのディレクトリだけにして、jq が無い環境と、どちらも無い環境を作る。
 function allowlistPath(prefix: string, tools: string[]): string {
   const dir = makeSharedTempDir(prefix);
@@ -44,7 +46,7 @@ function allowlistPath(prefix: string, tools: string[]): string {
   }
   return dir;
 }
-const basics = ["bash", "mktemp", "rm"];
+const basics = ["bash", "mktemp", "rm", "mkdir", "mv"];
 const parsers: { name: string; path?: string }[] = [
   { name: "jq" },
   ...(hasPython3
@@ -82,7 +84,8 @@ function run(
     fake = {},
     path,
     command = [bashPath, fakeHook],
-  }: { fake?: Fake; path?: string; command?: string[] } = {},
+    tmp,
+  }: { fake?: Fake; path?: string; command?: string[]; tmp?: string } = {},
 ) {
   const log = join(makeTempDir("agy-adapter-log-"), "input.json");
   const env: NodeJS.ProcessEnv = {
@@ -94,9 +97,11 @@ function run(
     FAKE_NO_READ: fake.noRead ? "1" : "",
     FAKE_OUT_REPEAT: String(fake.outRepeat ?? 1),
     ...(path ? { PATH: path } : {}),
+    ...(tmp ? { TMPDIR: tmp } : {}),
   };
   delete env.CLAUDE_PROJECT_DIR;
-  const result = spawnSync(bashPath, [adapter, event, "--", ...command], {
+  const args = event === "PreInvocation" ? [adapter, event] : [adapter, event, "--", ...command];
+  const result = spawnSync(bashPath, args, {
     timeout: CHILD_TIMEOUT_MS,
     input,
     encoding: "utf8",
@@ -143,6 +148,23 @@ const preToolUse = (name: string, args: Record<string, unknown>) =>
   });
 const shell = (command: string) =>
   preToolUse("run_command", { CommandLine: command, WaitMsBeforeAsync: 0 });
+// agy 1.5.26 の PostToolUse の実測の形（error は空で、終了コードは result の文にだけある）。
+const postToolUse = (over: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    ...common,
+    hookEventName: "PostToolUse",
+    toolCall: { id: "call-1", name: "run_command", args: { CommandLine: "ls /nope" } },
+    stepIdx: 4,
+    error: "",
+    result: "Command exited with code 2.\n\nCommand output:\nls: cannot access '/nope'\r\n",
+    ...over,
+  });
+const preInvocation = (conversationId = "conv-1") =>
+  JSON.stringify({ ...common, conversationId, hookEventName: "PreInvocation", invocationNum: 1 });
+const guideOut = (text: string) =>
+  JSON.stringify({
+    hookSpecificOutput: { hookEventName: "PostToolUseFailure", additionalContext: text },
+  });
 
 describe.each(parsers)("JSON を $name で読む", ({ path }) => {
   describe("入力の変換", () => {
@@ -453,6 +475,109 @@ describe.each(parsers)("JSON を $name で読む", ({ path }) => {
   });
 });
 
+describe.each(parsers)("PostToolUse の案内を PreInvocation で渡す（$name）", ({ path }) => {
+  test("0 以外の終了コードの result を error にして PostToolUseFailure の形で渡し、次の PreInvocation で渡す", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const r = run("PostToolUse", postToolUse(), { path, tmp, fake: { out: guideOut("案内 A") } });
+    expect(r.stdout).toBe("");
+    expect(json(r.received ?? "")).toEqual({
+      session_id: "conv-1",
+      transcript_path: common.transcriptPath,
+      cwd: "/work/cwd",
+      hook_event_name: "PostToolUseFailure",
+      tool_name: "Bash",
+      tool_input: { CommandLine: "ls /nope", command: "ls /nope" },
+      tool_use_id: "call-1",
+      error: "Command exited with code 2.\n\nCommand output:\nls: cannot access '/nope'\r\n",
+    });
+    expect(json(run("PreInvocation", preInvocation(), { path, tmp }).stdout)).toEqual({
+      injectSteps: [{ systemMessage: { systemMessage: "案内 A" } }],
+    });
+    expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).toBe("");
+  });
+
+  test("error が空でなければ、result より error を渡し、2 回の案内をまとめて渡す", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const input = postToolUse({ error: "exit status 1", result: "" });
+    const r = run("PostToolUse", input, { path, tmp, fake: { out: guideOut("案内 A") } });
+    expect(json(r.received ?? "").error).toBe("exit status 1");
+    run("PostToolUse", input, { path, tmp, fake: { out: guideOut("案内 B") } });
+    expect(json(run("PreInvocation", preInvocation(), { path, tmp }).stdout)).toEqual({
+      injectSteps: [{ systemMessage: { systemMessage: "案内 A\n案内 B" } }],
+    });
+  });
+
+  test.each([
+    ["終了コードが 0", { result: "Command exited with code 0.\n" }],
+    ["終了コードが文の途中にある", { result: "note: Command exited with code 2.\n" }],
+    ["終了コードが改行の後の行頭にある", { result: "ok\nCommand exited with code 2.\n" }],
+    ["result も error も無い", { result: undefined, error: undefined }],
+    ["成功した read_file", { toolCall: { id: "c", name: "read_file", args: {} }, result: "abc" }],
+  ])("%s なら、包んだ Hook を呼ばない", (_name, over) => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const r = run("PostToolUse", postToolUse(over), { path, tmp, fake: { out: guideOut("x") } });
+    expect(r.received).toBeUndefined();
+    expect(r.stdout).toBe("");
+    expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).toBe("");
+  });
+
+  test.each([
+    ["案内を出さない", {}],
+    ["空白だけの案内", { out: guideOut("  ") }],
+    ["0 以外で終わる", { rc: 1, out: guideOut("案内") }],
+    ["JSON でない出力", { out: "text" }],
+  ])("包んだ Hook が%sなら、何も残さない", (_name, fake) => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    run("PostToolUse", postToolUse(), { path, tmp, fake });
+    expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).toBe("");
+  });
+
+  test("別の会話の PreInvocation には渡さない", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    run("PostToolUse", postToolUse(), { path, tmp, fake: { out: guideOut("案内") } });
+    expect(run("PreInvocation", preInvocation("conv-2"), { path, tmp }).stdout).toBe("");
+    expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).not.toBe("");
+  });
+
+  test("空白を挟んだ JSON も、読んで失敗かを判定する", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const spaced = (over: Record<string, unknown>) =>
+      JSON.stringify(JSON.parse(postToolUse(over)), null, 1);
+    const ok = run("PostToolUse", spaced({ result: "ok" }), {
+      path,
+      tmp,
+      fake: { out: guideOut("x") },
+    });
+    expect(ok.received).toBeUndefined();
+    const failed = run("PostToolUse", spaced({ error: "exit status 1", result: "" }), {
+      path,
+      tmp,
+      fake: { out: guideOut("案内") },
+    });
+    expect(json(failed.received ?? "").error).toBe("exit status 1");
+  });
+
+  test("会話の ID がファイル名に使えない形なら、案内を残さず理由を出す", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const r = run("PostToolUse", postToolUse({ conversationId: "../x" }), {
+      path,
+      tmp,
+      fake: { out: guideOut("案内") },
+    });
+    expect(r.stderr).toContain("案内を残すファイルを作れない");
+    expect(r.status).toBe(0);
+    expect(run("PreInvocation", preInvocation("../x"), { path, tmp }).stdout).toBe("");
+  });
+
+  test("置き場所のディレクトリがシンボリックリンクなら、使わない", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const uid = String(process.getuid?.() ?? "");
+    symlinkSync(makeTempDir("agy-adapter-other-"), join(tmp, `agy-hook-adapter-${uid}`));
+    const r = run("PostToolUse", postToolUse(), { path, tmp, fake: { out: guideOut("案内") } });
+    expect(r.stderr).toContain("案内を残すファイルを作れない");
+  });
+});
+
 describe("引数と環境", () => {
   test("jq も python3 も無ければ、PreToolUse は deny で止める", () => {
     const r = run("PreToolUse", shell("ls"), { path: noParserPath });
@@ -467,10 +592,31 @@ describe("引数と環境", () => {
     expect(r.stderr).toContain("jq も python3 も無い");
   });
 
-  test("未知のイベントは、何も返さずに理由を出して終了コード 0 で終える", () => {
-    const r = run("PostToolUse", shell("ls"));
+  test("jq も python3 も無ければ、失敗した呼び出しの PostToolUse と、案内が残る PreInvocation は何も返さない", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const post = run("PostToolUse", postToolUse(), { path: noParserPath, tmp });
+    expect(post.stdout).toBe("");
+    expect(post.stderr).toContain("jq も python3 も無い");
+    run("PostToolUse", postToolUse(), { tmp, fake: { out: guideOut("案内") } });
+    const pre = run("PreInvocation", preInvocation(), { path: noParserPath, tmp });
+    expect(pre.stdout).toBe("");
+    expect(pre.stderr).toContain("jq も python3 も無い");
+  });
+
+  test.each([
+    ["成功した PostToolUse", "PostToolUse", postToolUse({ result: "ok" })],
+    ["案内が残っていない PreInvocation", "PreInvocation", preInvocation()],
+  ])("%s は、JSON を読まずに何も返さない", (_name, event, input) => {
+    const r = run(event, input, { path: noParserPath, tmp: makeTempDir("agy-adapter-tmp-") });
     expect(r.stdout).toBe("");
-    expect(r.stderr).toContain("PreToolUse・SessionStart・Stop");
+    expect(r.stderr).toBe("");
+    expect(r.received).toBeUndefined();
+  });
+
+  test("未知のイベントは、何も返さずに理由を出して終了コード 0 で終える", () => {
+    const r = run("PostToolUseFailure", shell("ls"));
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain("PreToolUse・PostToolUse・SessionStart・Stop・PreInvocation");
     expect(r.status).toBe(0);
   });
 
