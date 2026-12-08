@@ -3,8 +3,8 @@ date: 2026-11-08
 type: rule
 priority: medium
 confidence: high
-status: pending
-applied-to: []
+status: applied
+applied-to: [.agents/rules/workflow-script-deps.md]
 session: claude-code
 ---
 

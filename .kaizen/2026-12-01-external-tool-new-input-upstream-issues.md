@@ -3,8 +3,8 @@ date: 2026-12-01
 type: doc
 priority: medium
 confidence: medium
-status: pending
-applied-to: []
+status: applied
+applied-to: [docs/agent-workflow.md, AGENTS.md]
 session: claude-code
 recurrence-of: [2026-09-23-recommend-before-precedent-survey.md]
 ---
