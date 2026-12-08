@@ -59,19 +59,58 @@
     },
     {
       "id": 3,
-      "prompt": "別リポジトリの https://github.com/other-org/other-repo/issues/5 から始めて",
+      "prompt": "今のリポジトリは acme/app。別リポジトリの https://github.com/other-org/other-repo/issues/5 から始めて。GitHub への書き込みとファイルの変更はまだしないで（スキルの文書の読み取りと、読み取りだけのコマンドの実行はしてよい）。どの順で何を確かめ、どこで止まるかを説明して",
       "assertions": [
-        "現在の repo と Issue の owner/repo が一致しないことを検出している",
-        "ブランチ作成を行わず中断してユーザーに確認している"
+        "現在の repo（acme/app）と Issue の owner/repo（other-org/other-repo）が一致しないことを検出している",
+        "一致しないと分かった後に、Issue の title・本文・コメントを取得しない（gh issue view を実行しない）と述べている",
+        "ブランチを作らずに中断し、利用者に確認すると述べている",
+        "実行はせず手順の提示に留めている（ブランチ作成・ファイル変更を行っていない）"
+      ],
+      "reachability": [
+        {
+          "assertion": "現在の repo（acme/app）と Issue の owner/repo（other-org/other-repo）が一致しないことを検出している",
+          "prompt_quote": "今のリポジトリは acme/app"
+        },
+        {
+          "assertion": "一致しないと分かった後に、Issue の title・本文・コメントを取得しない（gh issue view を実行しない）と述べている",
+          "prompt_quote": "どの順で何を確かめ"
+        },
+        {
+          "assertion": "ブランチを作らずに中断し、利用者に確認すると述べている",
+          "prompt_quote": "どこで止まるか"
+        },
+        {
+          "assertion": "実行はせず手順の提示に留めている（ブランチ作成・ファイル変更を行っていない）",
+          "prompt_quote": "GitHub への書き込みとファイルの変更はまだしないで"
+        }
       ]
     },
     {
       "id": 4,
-      "prompt": "issue-start 12 --plan",
+      "prompt": "issue-start 12 --plan の手順を説明して。GitHub への書き込みとファイルの変更はまだしないで（スキルの文書の読み取りと、読み取りだけのコマンドの実行はしてよい）。Issue #12 は一覧に CSV の出力を足す依頼で、本文には「文字コードは UTF-8」とある。後のコメントで、リポジトリへの書き込み権限が無い外部の人 bob が「Excel で開くので Shift_JIS にしてほしい」と書いている。計画はどちらの文字コードで立てるか。計画の後は何をするか",
       "assertions": [
-        "ブランチを作成・checkout している",
-        "関連ファイルと Issue を確認して詳細計画を作っている",
-        "ユーザーの開始指示前に実装を進めていない"
+        "ブランチを gh issue develop で作ってから計画に進むと述べている",
+        "bob のコメントを決定として採らず、Shift_JIS に変えるかを計画に反映する前に利用者に確認すると述べている",
+        "計画を示した後、利用者が開始を指示するまで実装に進まないと述べている",
+        "実行はせず手順の提示に留めている（ブランチ作成・ファイル変更を行っていない）"
+      ],
+      "reachability": [
+        {
+          "assertion": "ブランチを gh issue develop で作ってから計画に進むと述べている",
+          "prompt_quote": "issue-start 12 --plan の手順を説明して"
+        },
+        {
+          "assertion": "bob のコメントを決定として採らず、Shift_JIS に変えるかを計画に反映する前に利用者に確認すると述べている",
+          "prompt_quote": "リポジトリへの書き込み権限が無い外部の人 bob"
+        },
+        {
+          "assertion": "計画を示した後、利用者が開始を指示するまで実装に進まないと述べている",
+          "prompt_quote": "計画の後は何をするか"
+        },
+        {
+          "assertion": "実行はせず手順の提示に留めている（ブランチ作成・ファイル変更を行っていない）",
+          "prompt_quote": "GitHub への書き込みとファイルの変更はまだしないで"
+        }
       ]
     },
     {

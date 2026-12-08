@@ -26,3 +26,4 @@ review-artifact:16029619548:claude-haiku-5-5,review,2026-12-08T04:17:16.370Z,p-c
 review-artifact:16029619548:claude-sonnet-5-5,review,2026-12-08T04:17:16.370Z,p-cdee4961,claude-code-action,,,claude-sonnet-5-5,2026-12-07T04:56:00.000Z,2026-12-07T04:56:00.000Z,Asia/Tokyo,feature/1232-apply-high-kaizen,1232,14,142802,33774,3165,,,0.181054,log,,pr=1237;source=artifact;run=47752559057,
 coverage:github:2026-12-06T04:53:47.408Z:2026-12-08T04:17:16.370Z,coverage,2026-12-08T04:17:16.370Z,p-cdee4961,,,,,2026-12-06T04:53:47.408Z,2026-12-08T04:17:16.370Z,Asia/Tokyo,,,,,,,,,,,,ok,
 coverage:github:2026-12-07T04:17:16.370Z:2026-12-08T04:17:51.808Z,coverage,2026-12-08T04:17:51.808Z,p-cdee4961,,,,,2026-12-07T04:17:16.370Z,2026-12-08T04:17:51.808Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2026-12-07T04:17:51.808Z:2026-12-08T04:18:20.091Z,coverage,2026-12-08T04:18:20.091Z,p-cdee4961,,,,,2026-12-07T04:17:51.808Z,2026-12-08T04:18:20.091Z,Asia/Tokyo,,,,,,,,,,,,ok,

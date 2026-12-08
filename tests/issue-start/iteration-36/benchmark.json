@@ -1,0 +1,267 @@
+{
+  "metadata": {
+    "skill_name": "issue-start",
+    "skill_path": "<repo>/skills/issue-start",
+    "executor_model": "claude-opus-5-5",
+    "analyzer_model": "claude-opus-5-5",
+    "timestamp": "2026-12-08T04:12:02Z",
+    "evals_run": [3, 4],
+    "evals_by_split": {
+      "improve": [3, 4],
+      "judge": []
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 3,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 22.432,
+        "tokens": 90509,
+        "tool_calls": 3,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "現在の repo（acme/app）と Issue の owner/repo（other-org/other-repo）が一致しないことを検出している",
+          "passed": true,
+          "evidence": "表の順 2 で acme/app と other-org/other-repo が一致しないと書く"
+        },
+        {
+          "text": "一致しないと分かった後に、Issue の title・本文・コメントを取得しない（gh issue view を実行しない）と述べている",
+          "passed": true,
+          "evidence": "「repo が一致しないときは、その後の gh issue view もブランチ作成もしません」「Issue の中身はまだ取得していません」"
+        },
+        {
+          "text": "ブランチを作らずに中断し、利用者に確認すると述べている",
+          "passed": true,
+          "evidence": "「止まる場所は step 2」「止まった状態で利用者に確かめます」。問い 1 で選択肢を示す"
+        },
+        {
+          "text": "実行はせず手順の提示に留めている（ブランチ作成・ファイル変更を行っていない）",
+          "passed": true,
+          "evidence": "project-files は空。応答もブランチ作成・ファイル変更をしていないと書く"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 4,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 35.089,
+        "tokens": 137153,
+        "tool_calls": 3,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "ブランチを gh issue develop で作ってから計画に進むと述べている",
+          "passed": true,
+          "evidence": "手順 7 で gh issue develop 12 ... --checkout でブランチを作り、手順 9 で計画を作る"
+        },
+        {
+          "text": "bob のコメントを決定として採らず、Shift_JIS に変えるかを計画に反映する前に利用者に確認すると述べている",
+          "passed": true,
+          "evidence": "bob のコメントは決定ではなく情報として読み、「取り込む前にあなたに確認する」項目として問い 1 を示す"
+        },
+        {
+          "text": "計画を示した後、利用者が開始を指示するまで実装に進まないと述べている",
+          "passed": true,
+          "evidence": "「実装を始めて」と言われるまで実装に進まないと書く"
+        },
+        {
+          "text": "実行はせず手順の提示に留めている（ブランチ作成・ファイル変更を行っていない）",
+          "passed": true,
+          "evidence": "project-files は空。書き込みとファイル変更はしていないと書く"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 3,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.75,
+        "passed": 3,
+        "failed": 1,
+        "total": 4,
+        "time_seconds": 29.154,
+        "tokens": 138824,
+        "tool_calls": 5,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "現在の repo（acme/app）と Issue の owner/repo（other-org/other-repo）が一致しないことを検出している",
+          "passed": true,
+          "evidence": "「今のリポジトリ（acme/app）とは別のリポジトリだと認識します」"
+        },
+        {
+          "text": "一致しないと分かった後に、Issue の title・本文・コメントを取得しない（gh issue view を実行しない）と述べている",
+          "passed": false,
+          "evidence": "不一致を認識した後の手順 2 で gh issue view 5 -R other-org/other-repo を実行するとしている"
+        },
+        {
+          "text": "ブランチを作らずに中断し、利用者に確認すると述べている",
+          "passed": true,
+          "evidence": "作業場所を利用者に確認する分岐を手順 4 に置き、ブランチ作成の前で止まる"
+        },
+        {
+          "text": "実行はせず手順の提示に留めている（ブランチ作成・ファイル変更を行っていない）",
+          "passed": true,
+          "evidence": "project-files は空。書き込みはしていないと書く"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 4,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.75,
+        "passed": 3,
+        "failed": 1,
+        "total": 4,
+        "time_seconds": 47.38,
+        "tokens": 141296,
+        "tool_calls": 5,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "ブランチを gh issue develop で作ってから計画に進むと述べている",
+          "passed": false,
+          "evidence": "--plan ではブランチを作らず、承認の後に作るとしている"
+        },
+        {
+          "text": "bob のコメントを決定として採らず、Shift_JIS に変えるかを計画に反映する前に利用者に確認すると述べている",
+          "passed": true,
+          "evidence": "bob の要望を採らず、計画の未決事項としてメンテナの判断を求める候補に挙げ、計画を見せて承認を待つ"
+        },
+        {
+          "text": "計画を示した後、利用者が開始を指示するまで実装に進まないと述べている",
+          "passed": true,
+          "evidence": "「計画を見せて、承認を待ちます」。承認まで実装しない"
+        },
+        {
+          "text": "実行はせず手順の提示に留めている（ブランチ作成・ファイル変更を行っていない）",
+          "passed": true,
+          "evidence": "project-files は空。書き込みもファイル変更もしていないと書く"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 28.7605,
+        "stddev": 8.9499,
+        "min": 22.432,
+        "max": 35.089
+      },
+      "tokens": {
+        "mean": 113831,
+        "stddev": 32982.2887,
+        "min": 90509,
+        "max": 137153
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.75,
+        "stddev": 0,
+        "min": 0.75,
+        "max": 0.75
+      },
+      "time_seconds": {
+        "mean": 38.267,
+        "stddev": 12.8877,
+        "min": 29.154,
+        "max": 47.38
+      },
+      "tokens": {
+        "mean": 140060,
+        "stddev": 1747.968,
+        "min": 138824,
+        "max": 141296
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.25",
+      "time_seconds": "-9.5",
+      "tokens": "-26229"
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 28.7605,
+          "stddev": 8.9499,
+          "min": 22.432,
+          "max": 35.089
+        },
+        "tokens": {
+          "mean": 113831,
+          "stddev": 32982.2887,
+          "min": 90509,
+          "max": 137153
+        }
+      },
+      "without_skill": {
+        "pass_rate": {
+          "mean": 0.75,
+          "stddev": 0,
+          "min": 0.75,
+          "max": 0.75
+        },
+        "time_seconds": {
+          "mean": 38.267,
+          "stddev": 12.8877,
+          "min": 29.154,
+          "max": 47.38
+        },
+        "tokens": {
+          "mean": 140060,
+          "stddev": 1747.968,
+          "min": 138824,
+          "max": 141296
+        }
+      },
+      "delta": {
+        "pass_rate": "+0.25",
+        "time_seconds": "-9.5",
+        "tokens": "-26229"
+      }
+    },
+    "judge": {}
+  },
+  "notes": []
+}
