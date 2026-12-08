@@ -18,7 +18,7 @@
 // | 段 | 起点（0）/ 取り込み（1）/ 取り込んだ文書の中の取り込み（数えない） |
 // | ファイル | 起点どうしの重複 / 起点を取り込む / 取り込み先が無い / パスの %20 |
 import { describe, expect, test } from "vitest";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,7 @@ import {
   sessionContextFiles,
 } from "./session-context.ts";
 import { makeTempDir } from "../../lib/testing/test-tmpdir.ts";
+import { parseConfig } from "./check-cost-metrics.ts";
 
 function repo(files: Record<string, string>): string {
   const root = makeTempDir("session-context-");
@@ -176,8 +177,8 @@ describe("Antigravity CLI が読む文書", () => {
       "docs/a.md": "@[b](b.md)\n",
     });
     expect(agyContextFiles(root, ["AGENTS.md", ".agents/AGENTS.md", "AGENTS.md"])).toEqual([
-      { path: "AGENTS.md", bytes: 21, hops: 0 },
-      { path: ".agents/AGENTS.md", bytes: 43 + 11 + 21, hops: 0 },
+      { path: "AGENTS.md", bytes: 21, hops: 0, expandedBytes: 21 },
+      { path: ".agents/AGENTS.md", bytes: 43, hops: 0, expandedBytes: 43 + 11 + 21 },
       { path: "docs/a.md", bytes: 11, hops: 1 },
     ]);
   });
@@ -202,10 +203,14 @@ describe("Antigravity CLI が読む文書", () => {
 });
 
 // agy は、取り込みを展開した後の大きさで 1 ファイルを 24,000 バイトまで読み、超えた分を警告なしに切り詰める（Issue #1247 の実測）。
-test("実リポジトリ: Antigravity CLI が読む起点のファイルは、取り込みを展開した後も 24,000 バイト以下である", () => {
-  const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-  const entries = ["AGENTS.md", ".agents/AGENTS.md", ".agents/GEMINI.md"];
+// 起点の一覧と上限は、週次の指標と同じ check-cost-metrics.json の agy_context から読む。
+test("実リポジトリ: Antigravity CLI が読む起点のファイルは、取り込みを展開した後も上限以下である", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const repoRoot = join(here, "..", "..", "..");
+  const { entries, fileLimitBytes: limit } = parseConfig(
+    readFileSync(join(here, "check-cost-metrics.json"), "utf8"),
+  ).agyContext;
   const files = agyContextFiles(repoRoot, entries).filter((f) => f.hops === 0);
   expect(files.map((f) => f.path)).toEqual(entries);
-  for (const f of files) expect(f.bytes, f.path).toBeLessThanOrEqual(24_000);
+  for (const f of files) expect(f.expandedBytes, f.path).toBeLessThanOrEqual(limit);
 });

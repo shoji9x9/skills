@@ -73,7 +73,7 @@ Antigravity は、frontmatter の `trigger` で rule を読むときを決める
 
 Antigravity は、`@<パス>` の形の取り込みを展開せず、シンボリックリンクもたどらない。そのため、Claude Code と Copilot の方法では Antigravity に届かない。
 `.agents/AGENTS.md` を基底ドキュメントと同じ一覧にそろえ、取り込む文書を変えたら両方を直す。
-取り込んだ文書は、1 ファイルの上限（24,000 バイト）を、取り込んだ後の大きさで数える。`.agents/AGENTS.md` が上限を超えるなら、一部の取り込みを `.agents/GEMINI.md` に移す（`references/docs.md`）。
+取り込んだ後の大きさの上限と、超えたときの分け方は、`references/docs.md`「Antigravity が読む文書と大きさの上限」にある。
 
 ## ルール作成手順
 

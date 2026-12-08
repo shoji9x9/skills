@@ -32,7 +32,12 @@ import { isNonBlankString, isPlainObject, isRecord } from "../../lib/guards.ts";
 import { isArray } from "../../lib/is-array.ts";
 import { defaultRunner, type Runner } from "./runner.ts";
 import { median } from "./median.ts";
-import { agyContextFiles, type ContextFile, sessionContextFiles } from "./session-context.ts";
+import {
+  type AgyContextFile,
+  agyContextFiles,
+  type ContextFile,
+  sessionContextFiles,
+} from "./session-context.ts";
 import {
   collectKaizen,
   type KaizenConfig,
@@ -656,16 +661,20 @@ export function contextSize(
 
 /** agy が読む起点のファイルのうち、取り込みを展開した後の大きさが上限の報告の割合に達したものを 1 件ずつ挙げる。 */
 export function agyContextSize(
-  files: readonly ContextFile[],
+  files: readonly AgyContextFile[],
   agy: Config["agyContext"],
 ): Finding[] {
-  return files
-    .filter((f) => f.hops === 0 && f.bytes >= agy.fileLimitBytes * agy.reportRatio)
-    .map((f) => ({
-      kind: "agy-context-size",
-      target: f.path,
-      detail: `取り込みを展開した後 ${f.bytes} バイト（1 ファイルを読む上限 ${agy.fileLimitBytes} バイトの ${percent(f.bytes, agy.fileLimitBytes)}）`,
-    }));
+  return files.flatMap(({ path, expandedBytes }) =>
+    expandedBytes !== undefined && expandedBytes >= agy.fileLimitBytes * agy.reportRatio
+      ? [
+          {
+            kind: "agy-context-size" as const,
+            target: path,
+            detail: `取り込みを展開した後 ${expandedBytes} バイト（1 ファイルを読む上限 ${agy.fileLimitBytes} バイトの ${percent(expandedBytes, agy.fileLimitBytes)}）`,
+          },
+        ]
+      : [],
+  );
 }
 
 // ---- 追跡 Issue の本文
@@ -733,18 +742,24 @@ function contextTable(files: readonly ContextFile[], ctx: Config["sessionContext
   );
 }
 
-function agyContextTable(files: readonly ContextFile[], agy: Config["agyContext"]): string[] {
-  return filesTable(
-    `Antigravity CLI が読む文書（1 ファイルを読む上限 ${agy.fileLimitBytes} バイト。段 0 の行は取り込みを展開した後のバイト数）`,
-    files,
-  );
+function agyContextTable(files: readonly AgyContextFile[], agy: Config["agyContext"]): string[] {
+  const lines = [
+    `<details><summary>Antigravity CLI が読む文書（1 ファイルを読む上限 ${agy.fileLimitBytes} バイト）</summary>`,
+    "",
+    "| 文書 | 取り込みの段 | バイト数 | 取り込みを展開した後 |",
+    "| --- | --- | --- | --- |",
+  ];
+  for (const f of files) {
+    lines.push(`| ${tableCell(f.path)} | ${f.hops} | ${f.bytes} | ${f.expandedBytes ?? ""} |`);
+  }
+  return [...lines, "", "</details>", ""];
 }
 
 type Result = {
   findings: Finding[];
   rows: JobRow[];
   context: ContextFile[];
-  agyContext: ContextFile[];
+  agyContext: AgyContextFile[];
   kaizen: KaizenMetrics | null;
   testLines: TestLinesMetrics;
   config: Config;

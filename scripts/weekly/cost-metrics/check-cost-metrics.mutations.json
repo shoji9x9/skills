@@ -105,8 +105,8 @@
       "id": "agy-context-never-reported",
       "why": "Antigravity CLI が読む起点のファイルが、取り込みを展開した後に 1 ファイルを読む上限に近づいても候補にせず、切り詰められる文書を見逃す",
       "file": "scripts/weekly/cost-metrics/check-cost-metrics.ts",
-      "find": ".filter((f) => f.hops === 0 && f.bytes >= agy.fileLimitBytes * agy.reportRatio)",
-      "replace": ".filter(() => false)",
+      "find": "expandedBytes !== undefined && expandedBytes >= agy.fileLimitBytes * agy.reportRatio",
+      "replace": "false",
       "occurrences": 1,
       "expect_failing": [
         "Antigravity CLI が読む文書 報告の割合ちょうどの起点を挙げる",
@@ -117,8 +117,8 @@
       "id": "agy-context-reports-imports",
       "why": "取り込んだ文書を単独のファイルとして上限と比べ、agy が単独では読まない文書を候補に挙げる",
       "file": "scripts/weekly/cost-metrics/check-cost-metrics.ts",
-      "find": ".filter((f) => f.hops === 0 && f.bytes",
-      "replace": ".filter((f) => f.bytes",
+      "find": "files.flatMap(({ path, expandedBytes }) =>",
+      "replace": "files.map((f) => ({ ...f, expandedBytes: f.expandedBytes ?? f.bytes })).flatMap(({ path, expandedBytes }) =>",
       "occurrences": 1,
       "expect_failing": [
         "Antigravity CLI が読む文書 取り込んだファイルは、上限を超えても単独では挙げない"
@@ -128,8 +128,8 @@
       "id": "agy-context-not-expanded",
       "why": "起点のファイルを取り込みを展開する前の大きさで数え、展開した後に上限を超えて切り詰められる文書を見逃す",
       "file": "scripts/weekly/cost-metrics/session-context.ts",
-      "find": "row.bytes += statSync(target).size;",
-      "replace": "void statSync(target).size;",
+      "find": "total += bytesByReal.get(real) ?? 0;",
+      "replace": "void bytesByReal.get(real);",
       "occurrences": 1,
       "expect_failing": [
         "まとめて集める Antigravity CLI が読む文書が上限の報告の割合に達したら、候補に挙げて表に載せる"

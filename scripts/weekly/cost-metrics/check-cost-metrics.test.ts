@@ -923,7 +923,12 @@ describe("Antigravity CLI が読む文書", () => {
     reportRatio: 0.8,
   };
   const files = (...bytes: number[]) =>
-    bytes.map((b, i) => ({ path: `f${i}.md`, bytes: b, hops: i === 0 ? 0 : 1 }));
+    bytes.map((b, i) => ({
+      path: `f${i}.md`,
+      bytes: b,
+      hops: i === 0 ? 0 : 1,
+      ...(i === 0 ? { expandedBytes: b } : {}),
+    }));
   const finding = (path: string, detail: string) => ({
     kind: "agy-context-size",
     target: path,
@@ -1178,9 +1183,9 @@ describe("まとめて集める", () => {
     ]);
     const body = formatBody(result);
     expect(body).toContain("| Antigravity CLI が読む文書 | .agents/AGENTS.md |");
-    expect(body).toContain(
-      "Antigravity CLI が読む文書（1 ファイルを読む上限 100 バイト。段 0 の行は取り込みを展開した後のバイト数）",
-    );
+    expect(body).toContain("Antigravity CLI が読む文書（1 ファイルを読む上限 100 バイト）");
+    expect(body).toContain(`| .agents/AGENTS.md | 0 | ${agyBytes - 70} | ${agyBytes} |`);
+    expect(body).toContain("| rules.md | 1 | 70 |  |");
   });
 
   test("起点のファイルが無ければ、ジョブの API を呼ぶ前に例外にする", async () => {
