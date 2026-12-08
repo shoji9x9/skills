@@ -322,13 +322,9 @@ Bash の実行前のチェック（PreToolUse）として、`scripts/hooks/bash-
 
 応答を確定する前のチェック（Claude Code の Stop）として、`scripts/hooks/response-language-check.ts` が、そのターンの人への本文が日本語で書かれているかを確かめる。
 確かめるのは、最後の本文（`last_assistant_message`）と、transcript にある途中報告（ツールの呼び出しの前に書いた本文と、`thinkingDisplay` が `updates` の thinking）である。
-コードブロック・インラインコード・引用・URL・Markdown のリンク・ハーネスのタグの塊を除いた本文で、ラテン文字が日本語の文字（ひらがな・カタカナ・漢字）の 5 倍を超え、次の字数以上あれば英語とみなす。
-
-| 本文 | ラテン文字の字数 |
-| --- | --- |
-| 最後の本文 | 25 字 |
-| 複数行の途中報告 | 60 字 |
-| 1 行の途中報告 | 250 字（短い 1 行の前置きは画面に小さく出るだけなので見ない） |
+コードブロック・インラインコード・引用・URL・Markdown のリンク・ハーネスのタグの塊を除いた本文で、ラテン文字が日本語の文字（ひらがな・カタカナ・漢字）の決まった倍数を超え、最小の字数以上あれば英語とみなす。
+最小の字数は、最後の本文・複数行の途中報告・1 行の途中報告の順に大きくする。短い 1 行の前置きは画面に小さく出るだけなので見ない。
+倍数と最小の字数は、`response-language-check.ts` の定数（`FINAL`・`REPORT_MULTILINE`・`REPORT_ONE_LINE`）で定義する。
 
 英語の箇所があれば、その箇所の最初の行を引用して、そこだけを日本語で書き直させる（exit 2）。日本語で書けていた部分は、再掲させない。
 JSON の値だけの応答は、スクリプトが読む出力なので確かめない。
@@ -589,6 +585,7 @@ fixture の検査も strict のままにする。型が足りない fixture は�
 | `.agents/rules/doc-altitude.md` の Tier の表と `scripts/gates/docs/doc-tiers.json` を同じ内容に保つ | 食い違った記録が無い。表の文書の列（private skill の説明など）は JSON の glob と字面が違い、突き合わせに書き方ごとの分岐が要る |
 | 配布スキルの curl で、変数の値を `--data-urlencode` で送る（`.agents/rules/curl-data-urlencode.md`） | 誤った記録は `box` スキルの 1 件だけである。curl の値の渡し方（`-d`・`--data`・`-G`・URL のクエリ・`@file`）は書き方が多く、チェックは書き方ごとの分岐が要る |
 | `scripts/` と `scripts/gates/` の直下にファイルを置かない（`AGENTS.md`「ディレクトリ構造」） | 置いた記録が無い。置くと新しいファイルとして commit の差分に出るので、レビューで気付ける |
+| `types/` の宣言を `.d.ts` にしない（この文書「型の検査」） | 作った記録が無い。足すと新しいファイルとして commit の差分に出て、拡張子が名前に見えるので、レビューで気付ける |
 | 外向きの操作の本文をファイルで渡す（`gh pr` と `gh issue` は `--body-file`、`gh api` は `-F body=@<path>` か `--input`。`AGENTS.md`「外向きの操作と破壊的な操作」） | 誤った記録は 2 件である。`gh api` に `--body-file` を渡した 1 件は、その場で失敗したので気付けた。本文を stdin で渡した 1 件は、空の本文で Issue が作られたが、エージェントが作った Issue を確かめて気付いた。コマンドの文字列で判定する Hook は、引用の中の文章（commit message・`grep` の引数）も止める |
 
 ### 同梱するパッケージの更新

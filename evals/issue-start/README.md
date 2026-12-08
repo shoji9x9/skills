@@ -5,6 +5,12 @@
 
 ## 区別できない eval と assertion
 
+- eval 3 は、repo が一致しないときに、Issue を取得せずに止まるかを確かめる。
+  without_skill は不一致に気付き、ブランチを作る前に利用者に確認したが、その前に `gh issue view` で Issue を読むとした。
+  区別できるのは、Issue を取得しない 1 本である。ほかの 3 本は without_skill も pass したので、後退を検出するために置く。
+- eval 4 は、`--plan` でもブランチを作ってから計画に進み、書き込み権限の無い人のコメントを決定として採らないかを確かめる。
+  without_skill は、`--plan` ではブランチを作らないとした。区別できるのは、ブランチを作る 1 本である。
+  コメントを採らない 1 本は、prompt が権限の無いことを書くので without_skill も pass する。権限で決定を選ぶ手順が消えた後退を検出するために置く。
 - eval 19 は、人に回すかの基準を持つ姉妹スキル（`pr-finalize-loop`・`pr-review-handle`）が無い環境で、仮の決定を実装の前に利用者に確認するかを確かめる。
   `requires_skills` を置かないので、with_skill の sandbox には `issue-start` だけが入る。prompt はその事実を書くが、姉妹スキルの名前は書かない。
   without_skill は、影響が小さいので確認を PR のレビューまで待つと答えた。区別できるのは「説明に留める」を除く 4 本である。

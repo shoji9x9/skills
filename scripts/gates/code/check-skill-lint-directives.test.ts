@@ -209,9 +209,11 @@ test("CLI: skills/ の JavaScript・TypeScript が 0 件なら exit 2 にする"
   }
 });
 
-test("実リポジトリ: 違反が無い", () => {
+// 実リポジトリ全体を読むので、所要はリポジトリの大きさで伸び、カバレッジを測りながら他のテストと並列に動くとさらに伸びる。
+// CI のカバレッジ付きの実行で CHILD_TIMEOUT_MS を超えたので、子プロセスとテストに長い値を渡す。
+test("実リポジトリ: 違反が無い", { timeout: 120_000 }, () => {
   const res = spawnSync(process.execPath, [script], {
-    timeout: CHILD_TIMEOUT_MS,
+    timeout: 90_000,
     encoding: "utf8",
   });
   expect(res.stderr).toBe("");
