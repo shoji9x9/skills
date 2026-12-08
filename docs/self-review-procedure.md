@@ -44,7 +44,7 @@
 ### 2. 文書の間の食い違いと重複（`inconsistency`）
 
 - 文書に書いたスクリプト・ファイル・ジョブ・コマンドの名前が、実在するものと合わない
-- `AGENTS.md` の参照スキルガイドと各 `SKILL.md` の `description` の食い違い
+- `README.md` のスキル表と各 `SKILL.md` の `description` の食い違い
 - 上位と下位の Tier（`.agents/rules/doc-altitude.md`）で同じ事実を書いた 2 か所の内容の食い違い。食い違ったら上位を正として、下位を指摘する
 - 改善を繰り返すうちに増えた、同じ規則の重複と矛盾
 

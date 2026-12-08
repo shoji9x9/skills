@@ -274,7 +274,7 @@ pre-commit:
             # 参照される側の変更（見出しの変更・ファイルの移動）で参照する側が失敗するので、全体を見る。
             run: node scripts/gates/docs/check-doc-refs.ts
           - name: skill-index
-            # AGENTS.md の参照スキルガイドと README のスキル表が skills/ の実体と対応しているか。
+            # README のスキル表が skills/ の実体と対応しているか。
             run: node scripts/gates/packaging/check-skill-index.ts
           - name: rule-symlinks
             # rule の多エージェントへの接続（.agents/rules → .claude/rules / .github/instructions）。

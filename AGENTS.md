@@ -16,7 +16,6 @@ Claude Code・Codex・GitHub Copilot に対応した、マルチエージェン�
   `node_modules/.bin` の bin は中で `node` を PATH から名前で呼ぶので、`node` の実体のディレクトリを PATH の先頭に足す（`PATH="$(dirname "$(mise which node)"):$PATH"`）。
   新しいパスの worktree は trust を引き継がないので、依存を入れる前に `mise trust` を実行する。
 - Markdown の整形は `markdownlint-cli2 --fix` で行う。prettier は使わない。
-- 整形ツールが書き換える種類は、ツールの設定（`.markdownlint-cli2.yaml` の `ignores`・`oxfmt.config.ts` の許可リスト）で割り当てた種類に閉じている。割り当てる種類を変えるときは、設定と `lefthook.yml` を同時に変える。
 
 | 対象 | リント | 整形 |
 | --- | --- | --- |
@@ -38,6 +37,7 @@ JavaScript の拡張子は、配布する `skills/**` では `.mjs` にする。
 ツールが読む設定ファイル（`vitest.config.ts` など）は `.ts` にする。
 `skills/**`・`scripts/**`・private skill の拡張子は、`scripts/gates/code/check-js-extensions.ts` がチェックする。
 
+テストは `pnpm test`、型の検査は `pnpm run typecheck` で実行する。lint と整形は commit のときに lefthook の pre-commit が実行し、手で実行するときは `pnpm exec lefthook run pre-commit` を使う。
 pre-commit と CI で実行するチェックの一覧、ミューテーションテスト、Markdown の行長などの詳細は [`docs/tooling.md`](docs/tooling.md) にある。
 テストは振る舞いを確かめ、期待値は仕様から決める。テストを書く対象・粒度・偽物の使い方・並列実行・カバレッジの閾値（CI で確かめる）は [`docs/testing.md`](docs/testing.md) にある。
 
@@ -61,13 +61,6 @@ types/                  型の検査だけで使う宣言（このリポジト�
 .claude/skills/<name>   → ../../.agents/skills/<name>（Claude Code 用のシンボリックリンク）
 scripts/                リポジトリ内のツールとテスト（配布しない）。直下にファイルを置かない
   gates/                横断チェック（check-* / lint-*）と、それが読む定義データ。直下にファイルを置かない
-    docs/               文書の構造・参照・階層・サイズ
-    prose/              文章の表現（使わない語・時期に依る記述）
-    packaging/          スキル・rule・eval の宣言・frontmatter・索引と、インストール済みのコピーの整合
-    code/               コード・設定ファイルの中身（拡張子・配置・制御文字・YAML・抑止コメント）
-    types/              型の検査を外す書き方（JSDoc の型）
-    tooling/            lint と整形のツールの対象範囲と起動
-    supply-chain/       依存とツールの取り込み（mise のツールが公開から期間を経たか）
   mutation/             ミューテーションテストのランナー
   coverage/             カバレッジの測定のランナーと、ファイルごとの閾値のチェック
   eval/                 eval の実行・隔離・集計と、evals/ の fixture の生成・チェック
@@ -83,8 +76,6 @@ scripts/                リポジトリ内のツールとテスト（配布し�
 `scripts/` のテスト（`*.test.ts`）とミューテーションテストの定義ファイル（`*.mutations.json`）は、テスト対象の隣に置く。
 `scripts/` のツールのテストはそのツールと同じディレクトリに置く。
 配布スキルと private skill のスクリプトのテストは `scripts/skills/<name>/` に置き、複数のスキルにまたがるものは `scripts/skills/_cross/` に置く。
-
-新しいチェックは、チェックする対象で `scripts/gates/` の分類を選び、どれにも当たらなければ分類を足す。
 
 1 つのディレクトリの直下のファイルは、原則 20 件以下に保つ。超えたら、役割ごとに分ける。
 分けられないディレクトリ（ツールが決まった場所から読むもの、eval が一式を入力にする fixture、スキルが溜めていく記録）は、20 件を超えてよい。
@@ -166,7 +157,6 @@ Claude Code はセッション開始時に両方を読み込み、Copilot のレ
 ### 編集
 
 - 文字列の一致で編集するときは、置換元を直前に読んだ内容からそのまま使う。フォーマッタを通した後は読み直す。
-  ミューテーションテストの定義の `find` も、整形した後のファイルから取る。
 - 一括で書き換える前に、その文字列を鍵にする他のチェック（内容のハッシュ・テスト名の参照・`find` の出現数）を grep で挙げ、扱いを決めてから始める。
 - コードを別のファイルへ移す・分ける前に、パスや名前の形で対象を決めるチェック（カバレッジの対象と閾値・変異の差分選択・`oxlint.config.ts` の `overrides`）を挙げる。
   移した先で新しく当たるか外れるかを決めてから始める。
@@ -188,18 +178,12 @@ Claude Code はセッション開始時に両方を読み込み、Copilot のレ
 - 機能の PR は、通常のマージ（`gh pr merge <番号> --merge`）で取り込む。squash は、Dependabot の PR（`dependabot-merge` の設定と `dependabot-automerge.yml`）だけに使う。
 - `main` への直接の push、commit の `--amend`、force push はしない。無関係な変更を同じ commit に入れない。
 - `main` はルールセットで保護し、force push とブランチの削除を禁じている。
-- `main` への取り込みには、PR と CI の必須チェックの成功が必要である。
-  必須チェックは `Supply chain`・`Lint`・`Unit tests`・`Mutation proof (PR)`・`GitHub Actions lint`・`Secret scan` である。
-  加えて、ルールセットの code scanning の規則が、CodeQL の指摘のある PR のマージを止める。
-- CI は `pull_request` でだけ実行し、マージ後の `main` への push では実行しない。
-  ルールセットが PR のブランチに `main` の最新を取り込むことを求め、迂回できる人もいないので、マージ後の `main` は PR の CI が検証した中身と同じになる。
-  どちらかの条件を変えるときは、`main` への push でも CI を実行する設定に戻す。
+- `main` への取り込みには、PR と CI の必須チェックの成功が必要である。必須チェックの一覧と、CI を実行するイベントは `.agents/rules/github-actions-authoring.md` にある。
 
 ### commit message
 
 - conventional commits（`feat:`・`fix:`・`docs:` など）で書く。commitlint と lefthook の commit-msg フックがチェックする。
-- 種別は `commit-types.ts` で定義し、commitlint・semantic-release・`.github/dependabot.yml` が同じ種別を使う。
-  `build` と `style` は使わず、依存の更新は `chore` にする。dependabot.yml との一致は `scripts/gates/code/commit-types-consistency.test.ts` が CI で確かめる。
+- 種別は `commit-types.ts` で定義する。`build` と `style` は使わず、依存の更新は `chore` にする。
 - 本文は 1 行 100 文字以内にする。長い本文は `git commit -F <file>` で渡す。
 - 配布スキルの破壊的変更（更新した利用者が、手を入れないと従来の使い方を続けられない変更）は、`!` か `BREAKING CHANGE:` のフッターを書き、major を上げる。
   PR の本文には、当たるかと理由を書く。当たるものと当たらないものの定義は [`docs/skill-development.md`](docs/skill-development.md)「配布スキルの破壊的変更」にある。
@@ -207,7 +191,6 @@ Claude Code はセッション開始時に両方を読み込み、Copilot のレ
   PreToolUse のチェック（kaizen など）は呼び出し全体を止めるので、準備も実行されず、後で `could not read log file` で失敗する。
 - PreToolUse のチェックは文字列で判定するので、`git commit` を実行しない呼び出しでも、その文字列を含むだけで止まる。
   テストや置換の文字列では語を分けて組み立てる（python なら `"com" + "mit"`）か、ファイル編集ツールを使う。
-- 実行中のセッション自身をチェックする仕組みの範囲を広げるときは、自分の呼び出しが新たに何に当たるかを先に 1 行で述べる。
 
 ## 脆弱性対応
 
@@ -254,34 +237,6 @@ rule は、対象のファイルを触るときに自動で読み込まれる。
 - `.agents/rules/skill-file-format.md`: `SKILL.md` の frontmatter を Agent Skills 仕様に合わせる
 - `.agents/rules/eval-assertion-discrimination.md`: 回帰 eval の assertion と fixture を書いたときに確かめること
 - `.agents/rules/eval-run-scope.md`: eval を実行する前に、目的と範囲を述べる
-- `.agents/rules/check-cost-benefit.md`: 新しいチェックを作る前に効果と費用を書き、見合わなければ規約の追記で終える
+- `.agents/rules/check-cost-benefit.md`: 新しいチェックを作る前に効果と費用を書き、見合わなければ規約の追記で終える。チェックの置き場所と、範囲を広げるときの注意
 - `.agents/rules/state-space-and-mutation-proof.md`: チェックを書く前に入力の状態を列挙し、ミューテーションテストで効果を確かめる
 - `.agents/rules/skill-consistency-pass.md`: 配布スキルを変えたときに、push 前に整合を確認する
-
-## 参照スキルガイド
-
-各スキルの用途だけを書く。モード・前提・手順は各スキルの `SKILL.md` にある（ここへ書き写さない）。
-
-- `multiagent-setup`: スキル・ルール・Hooks・ドキュメントを、マルチエージェントに対応した構成でセットアップする
-- `kaizen`: セッションから学びを抽出し、根本原因を分析して、スキルやルールなどに反映する
-- `git-worktree`: git worktree で作業を隔離する（セッションの移動・ファイルの持ち込み・チェックからの除外・後片付け）。branch の作成と Issue との紐付けは呼び出し側が行う
-- `writing-style`: 人が読む日本語の文章を規則に沿って書き、要約の文（タイトル・commit message の 1 行目・見出し）を外に出す前に読み直す。要約の文や本文を書く他の配布スキルから参照する
-- `issue-create`: 短い説明から、重複の確認と下書きの承認を経て GitHub Issue を作る
-- `issue-start`: GitHub Issue を起点に、branch の作成から実装・commit・PR の作成・受け入れ条件の確認までを標準化する
-- `issue-batch`: 複数の Issue を、隔離した worktree と独立した PR で依存先から順に処理し、merge・Issue の close・deployment・後片付けまで追う
-- `pr-review-handle`: PR のレビューコメントを確認し、妥当性を判断して、必要なときだけ修正し、返信して解決する
-- `pr-finalize-loop`: 作成済みの PR の CI エラーとレビューの指摘を、CI が成功して未解決が無くなるまで自律的に解消する
-- `dependabot-merge`: Dependabot の PR の CI の確認・影響のレビュー・判断の記録・マージを標準化する
-- `dependabot-alert-issue`: Dependabot alerts（または外部の audit の結果）から、解消用の Issue を作る
-- `browser-test`: 変更による回帰を、実際のブラウザ（chrome-devtools MCP）で確認する
-- `aws-architecture-diagram`: IaC や説明から AWS の構成図を spec に起こし、SVG として生成・更新する
-- `box`: Box のファイルとフォルダを、Box REST API（`curl` と `jq`）で参照・検索・更新する
-- `agent-usage`: コーディングエージェントの利用実績（費用・稼働と停止の時間・PR のレビュー）を、人別にリポジトリへ記録して HTML と CSV に集計する
-- `replace-strategy`: 仕様を変えないアプリケーションのリプレイスの起点。現行アプリを測って戦略を決め、機能を姉妹スキルに振り分ける
-- `current-environment-bootstrap`: replace-strategy の姉妹スキル。受け取った資産だけを基に、現行のテスト環境を作り直す
-- `golden-dataset`: replace-strategy の姉妹スキル。新旧の比較に使う共通のデータセットを投入する、冪等で決定論的なツールを作る
-- `parity-component`: replace-strategy の姉妹スキル。共通の UI 部品の見た目の基準を現行から採り、実装してカタログで照合する
-- `parity-suite`: replace-strategy の姉妹スキル。新旧どちらの実装にも当てられる合否の基準を Playwright で作り、故障を注入して強度を確かめる
-- `parity-replace`: replace-strategy の姉妹スキル。parity-suite の論理名に対して新しい実装を作る
-- `parity-diff`: replace-strategy の姉妹スキル。新旧の差分を決定論的なツールで検出し、LLM は分類だけを行う
-- `spec-parity`: replace-strategy の姉妹スキル。UI の見た目を現行に合わせないリプレイスで、画面のある機能・横断 API・バッチの e2e のスイートを現行に対して作り、新側だけを確かめて収束を判定する

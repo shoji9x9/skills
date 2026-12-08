@@ -195,7 +195,7 @@ jscpd は 3 か所以上の重複を 2 つずつの組で報告するので、1 
 | `prose/check-time-sensitive-prose.ts` | 日付・「現状は」「当面」を Tier 1〜3 の文書とコメントに書いていないか。変異の件数や全件の実測値は `mutation-proof.yml` だけに書く |
 | `prose/check-version-mentions.ts` | Tier 1〜3 の文書とコメントに書いた「<ツール> X.Y.Z」が、リポジトリで宣言したバージョンと食い違っていないか。依存を上げたら、食い違う記述を直す |
 | `docs/check-doc-refs.ts` | リンクと節名の実在、参照の向き。節名は、パス（バッククォート・リンク・スキル名付き）の後に「」で書いたものを照合する。間に「の」や空白を挟んでもよく、節名でない語句を引用するときは名詞を挟む。導入先で生成するファイルは `scripts/gates/docs/doc-refs.json`、違反の形だが正しい記述の許可は `scripts/gates/docs/doc-allowed.json` に書く |
-| `packaging/check-skill-index.ts` | スキルガイド・README とスキルの実体の対応 |
+| `packaging/check-skill-index.ts` | README のスキル表とスキルの実体の対応 |
 | `prose/lint-prose.ts` | 人が読む Markdown の文章と、JavaScript・TypeScript・シェル・YAML のコメントの文章。JavaScript・TypeScript の文字列と `evals/<name>/evals.json` の prompt・expected_output・assertions には、使わない語の規則だけを当てる（取り出し方は `scripts/lib/text/code-strings.ts`）。シェルのコメントは `shfmt --to-json` の構文木から取り出すので、shfmt（`mise.toml` でバージョンを固定）が要る |
 | `docs/agents-md/check-agents-md-size.ts` | `AGENTS.md` のサイズが、Codex が読む上限（`project_doc_max_bytes` のデフォルトの 32 KiB）を超えていないか |
 
@@ -363,7 +363,7 @@ mise のツールが公開から `minimum_release_age` の期間たったかは�
 フォーマッタを当てる前に、そのファイルの種類がそのフォーマッタに割り当てられているかを、`lefthook.yml` と `package.json` で確かめる。
 割り当てられていないファイルに `--check` を当てて失敗しても、誰も強制していないチェックなので指摘にはならない。直すと無関係な差分になる。
 
-整形ツールが書き換える種類は、ツールの設定で割り当てた種類に閉じている。
+整形ツールが書き換える種類は、ツールの設定で割り当てた種類に閉じている。割り当てる種類を変えるときは、設定と `lefthook.yml` を同時に変える。
 整形ツールは渡された範囲を自分の判断で整形するので、閉じていないと、ディレクトリ・glob・引数なしの呼び出しで目的外の種類が警告なしに書き換わる。
 markdownlint-cli2 は `.mjs`・`.png`・`.yml` まで書き換えて構文エラーや fixture の破損を起こし、oxfmt は `.md` の表の桁をそろえた。
 
