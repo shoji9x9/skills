@@ -192,7 +192,7 @@ PR ごとのセキュリティの検査（CodeQL・zizmor・push の前の `/sec
 
 ## 参照ルールガイド
 
-`.agents/rules/` の rule は、対象のファイルを触るときに自動で読み込まれる。
+`.agents/rules/` の rule は、対象のファイルを触るときに自動で読み込まれる。Antigravity CLI は、description の「対象:」を見て読むかを自分で決める。
 
 - `doc-altitude.md`: 文書に載せる粒度と、文書の階層（Tier）
 - `github-actions-authoring.md`: ワークフローを書くときのレビューの観点

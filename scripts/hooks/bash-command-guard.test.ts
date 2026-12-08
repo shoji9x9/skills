@@ -247,8 +247,9 @@ test("不正な JSON は通すが、検査していないことを stderr に残
 
 // --- payload の形（エージェントごとに違う） ---
 //
-// このチェックは 3 エージェント（Claude Code / Codex / Copilot）へ組み込んである。
-// `.tool_input.command` だけを読むと、残り 2 つでは command が空になる。JSON 自体は読めるので、
+// このチェックは 4 つのエージェント（Claude Code / Codex / Copilot / Antigravity CLI）へ組み込んである。
+// Antigravity CLI の入力は、変換の処理（agy-hook-adapter.sh）が Claude Code の形に直してから渡す（末尾のテスト）。
+// `.tool_input.command` だけを読むと、Codex と Copilot では command が空になる。JSON 自体は読めるので、
 // 警告も出ないまま全件素通りする（組み込み済みに見えて、1 つしか機能しない）。
 // 検出されることの確認は、各形に同じ違反コマンドを載せて行う。
 const OFFENDING = "pkill -f dump-dom";
