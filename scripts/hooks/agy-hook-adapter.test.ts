@@ -78,7 +78,11 @@ type Fake = { rc?: number; out?: string; err?: string; noRead?: boolean; outRepe
 function run(
   event: string,
   input: string,
-  { fake = {}, path }: { fake?: Fake; path?: string } = {},
+  {
+    fake = {},
+    path,
+    command = [bashPath, fakeHook],
+  }: { fake?: Fake; path?: string; command?: string[] } = {},
 ) {
   const log = join(makeTempDir("agy-adapter-log-"), "input.json");
   const env: NodeJS.ProcessEnv = {
@@ -92,7 +96,7 @@ function run(
     ...(path ? { PATH: path } : {}),
   };
   delete env.CLAUDE_PROJECT_DIR;
-  const result = spawnSync(bashPath, [adapter, event, "--", bashPath, fakeHook], {
+  const result = spawnSync(bashPath, [adapter, event, "--", ...command], {
     timeout: CHILD_TIMEOUT_MS,
     input,
     encoding: "utf8",
@@ -410,16 +414,8 @@ describe.each(parsers)("JSON を $name で読む", ({ path }) => {
   describe("包んだコマンド", () => {
     // 0・2 以外の終了コードは、Claude Code と同じく止めずに通す。登録のパスを書き間違えたときもこの扱いになる。
     test("存在しないコマンドを包んだ PreToolUse は、止めずに通し、起動の失敗を stderr に出す", () => {
-      const r = spawnSync(
-        bashPath,
-        [adapter, "PreToolUse", "--", "/nonexistent/agy-adapter-hook.sh"],
-        {
-          timeout: CHILD_TIMEOUT_MS,
-          input: shell("ls"),
-          encoding: "utf8",
-          env: { ...process.env, ...(path ? { PATH: path } : {}) },
-        },
-      );
+      const command = ["/nonexistent/agy-adapter-hook.sh"];
+      const r = run("PreToolUse", shell("ls"), { path, command });
       expect(r.stdout).toBe("");
       expect(r.status).toBe(0);
       expect(r.stderr).toContain("/nonexistent/agy-adapter-hook.sh");

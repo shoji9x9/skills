@@ -14,6 +14,7 @@
 #   - SessionStart では、source を startup にする
 #   - Stop では、continuationActive が true か executionNum が 1 以上なら、stop_hook_active を true にする（書き直しを求め続けないための印）。
 #     agy 1.5.26 では、Stop の Hook が continue で続けさせた後も continuationActive は false のままで、executionNum だけが増えた。
+#     executionNum は、同じ会話でもユーザーの新しい指示を受けると 0 に戻った（--conversation で 2 つ目の指示を送って確かめた）。
 #     continuationActive だけを見ると、包んだ Hook が書き直しを求め続け、agy -p が終わらなかった
 #   - agy は CLAUDE_PROJECT_DIR を渡さないので、workspacePaths のうち cwd を含むもの（無ければ先頭、それも無ければ cwd）を入れる
 # 出力は、Claude Code の形から agy の形へ、次のように変換する。
