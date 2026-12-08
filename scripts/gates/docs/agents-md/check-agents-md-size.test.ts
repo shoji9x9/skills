@@ -25,8 +25,8 @@ function rootWith(size: number) {
   return root;
 }
 
-test("上限は Codex の project_doc_max_bytes のデフォルト（32 KiB）", () => {
-  expect(LIMIT_BYTES).toBe(32768);
+test("上限は Antigravity CLI が読む 24,000 バイト（Codex の 32 KiB より小さい）", () => {
+  expect(LIMIT_BYTES).toBe(24000);
 });
 
 test.each([
@@ -48,7 +48,7 @@ test("CLI: 上限を超えたら、サイズと上限を出して exit 1", () =>
   });
   expect(r.status).toBe(1);
   expect(r.stderr).toContain(
-    `${LIMIT_BYTES + 1} バイトで、Codex が読む上限の ${LIMIT_BYTES} バイト`,
+    `${LIMIT_BYTES + 1} バイトで、Antigravity CLI が読む上限の ${LIMIT_BYTES} バイト`,
   );
 });
 

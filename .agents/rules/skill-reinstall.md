@@ -4,6 +4,8 @@ paths:
   - ".agents/skills/**"
   - ".claude/skills/**"
 applyTo: "skills/**,.agents/skills/**,.claude/skills/**"
+trigger: model_decision
+description: "スキル編集後の再インストール。対象: skills/**, .agents/skills/**, .claude/skills/**"
 ---
 
 # スキル編集後の再インストール

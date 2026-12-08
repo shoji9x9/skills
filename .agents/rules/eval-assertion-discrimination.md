@@ -2,6 +2,8 @@
 paths:
   - "evals/**"
 applyTo: "evals/**"
+trigger: model_decision
+description: "回帰 eval の assertion と fixture は、測れるかを書いた時点で確かめる。対象: evals/**"
 ---
 
 # 回帰 eval の assertion と fixture は、測れるかを書いた時点で確かめる

@@ -49,6 +49,8 @@ const EXCLUDED_FILES = new Set([
   ".textlintrc.json",
   ".textlint/word-list.md",
   ".mcp.json",
+  ".agents/mcp_config.json",
+  ".agents/hooks.json",
   ".github/dependabot.yml",
 ]);
 const EXCLUDED_DIRS = [".codex/", ".config/", ".github/hooks/"];

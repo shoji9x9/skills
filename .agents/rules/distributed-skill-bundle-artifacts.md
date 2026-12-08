@@ -2,6 +2,8 @@
 paths:
   - "skills/**"
 applyTo: "skills/**"
+trigger: model_decision
+description: "配布スキルの成果物は同梱する。対象: skills/**"
 ---
 
 # 配布スキルの成果物は同梱する

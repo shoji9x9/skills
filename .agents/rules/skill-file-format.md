@@ -4,6 +4,8 @@ paths:
   - ".agents/skills/*/SKILL.md"
   - ".claude/skills/*/SKILL.md"
 applyTo: "skills/*/SKILL.md,.agents/skills/*/SKILL.md,.claude/skills/*/SKILL.md"
+trigger: model_decision
+description: "スキルファイル形式。対象: skills/*/SKILL.md, .agents/skills/*/SKILL.md, .claude/skills/*/SKILL.md"
 ---
 
 # スキルファイル形式

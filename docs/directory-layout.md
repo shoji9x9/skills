@@ -2,6 +2,40 @@
 
 1 つのディレクトリの直下のファイル数を 20 件以下に保つ規約と、超えたときの扱いを決める。
 
+## 主なディレクトリ
+
+`AGENTS.md`「ディレクトリ構造」は最上位のディレクトリだけを挙げる。中の構成は次のとおりである。
+
+```text
+skills/<name>/          スキルの実体（gh skill publish の対象）
+  SKILL.md              スキルのメインの指示
+  references/           SKILL.md から必要なときに読む補助ドキュメント
+  checks.json           利用者の pre-commit・CI に組み込むべきチェックの宣言（scripts/ の直下に *-check.* を持つスキルだけ）
+  config-schemas/       設定のスキーマ（設定を読むスキルだけ。読み取りは scripts/skill-config/ に同梱する）
+evals/<name>/           回帰テスト（配布しないので skills/<name>/ の外に置く）
+  evals.json            回帰テストの定義
+  README.md             テストケースへの案内と、スキルに固有の観点と前提（README に置くものの決まりと実行の手順は docs/skill-development.md）
+  fixtures/             eval の初期状態
+tests/<name>/           テスト結果（git にはサマリーだけを入れる）
+  iteration-N/
+    benchmark.json      結果のサマリー
+types/                  型の検査だけで使う宣言（このリポジトリに無いモジュールと、JSON.parse を unknown にする大域の宣言）
+.agents/skills/<name>/  インストール済みのスキル（Codex と Antigravity CLI が直接読む）
+.claude/skills/<name>   → ../../.agents/skills/<name>（Claude Code 用のシンボリックリンク）
+scripts/                リポジトリ内のツールとテスト（配布しない）。直下にファイルを置かない
+  gates/                横断チェック（check-* / lint-*）と、それが読む定義データ。直下にファイルを置かない
+  mutation/             ミューテーションテストのランナー
+  coverage/             カバレッジの測定のランナーと、ファイルごとの閾値のチェック
+  eval/                 eval の実行・隔離・集計と、evals/ の fixture の生成・チェック
+  hooks/                エージェントの Hook から起動するスクリプト
+  tools/                手で起動する補助スクリプト（reinstall-skill.sh など）
+  weekly/               週次のワークフローが起動する点検のスクリプト（費用の指標・無視した脆弱性・セルフ点検）
+  monthly/              月次のワークフローが起動する点検のスクリプト（agent-usage の単価表と料金ページの差）
+  lib/                  テストとツールの共有ライブラリ、vitest の globalSetup
+  skills/<name>/        配布スキルと private skill のスクリプトのテストと fixture
+  skills/_cross/        複数のスキルにまたがる取り決めのテスト
+```
+
 ## 数え方
 
 git 管理下のファイル（`git ls-files`）を、ディレクトリごとに直下だけで数える。
@@ -43,7 +77,7 @@ git 管理下のファイル（`git ls-files`）を、ディレクトリごと�
 - ファイルと、それに付くテスト（`*.test.ts`）・ミューテーションテストの定義（`*.mutations.json`）・fixture は、同じディレクトリにまとめて移す。
   テストを対象の隣に置く規約（`AGENTS.md`「ディレクトリ構造」）を保つためである。
 - 分けた後の各ディレクトリも 20 件以下にする。サブディレクトリを作ったなら、親の直下に残すのは、どのグループにも当たらない共通のファイルだけにする。
-- `AGENTS.md`「ディレクトリ構造」の図に載っているディレクトリを足したり名前を変えたりしたら、図も直す。
+- `AGENTS.md`「ディレクトリ構造」の図か、この文書の「主なディレクトリ」の図に載っているディレクトリを足したり名前を変えたりしたら、図も直す。
 - 配布スキル（`skills/<name>/`）の中を分けたら、`scripts/tools/reinstall-skill.sh <name>` でインストール済みのコピーも作り直す。
   コピーは `skills/` と同じ構成になるので、コピーの側だけを 20 件を超えてよいものとして扱わない。
 

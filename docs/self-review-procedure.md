@@ -82,7 +82,7 @@
   意味や意図を読まないと違反かどうかを決められない規約（「読み手が補わずに意味を取れるように書く」など）は対象にしない
 - 機構は、lint の設定（`oxlint.config.ts`・`.textlint/`・`.markdownlint-cli2.yaml`）と、`scripts/gates/` のチェックである。
   `lefthook.yml`、`.github/workflows/` のジョブ、テストも機構に含める。
-  Hook は、設定（`.claude/settings.json`・`.codex/`・`.github/hooks/`）に書かれたスクリプトを機構に含める。
+  Hook は、設定（`.claude/settings.json`・`.codex/`・`.github/hooks/`・`.agents/hooks.json`）に書かれたスクリプトを機構に含める。
   そのスクリプトは `scripts/hooks/` のほかに、インストール済みのスキル（`.agents/skills/<name>/scripts/`）にもあるので、同じ名前のファイルを `skills/<name>/scripts/` で読む。
   規約の語（コマンド名・ファイル名・決まった字面）でこれらを検索し、規約を確かめるものが見つからないときだけ指摘にする
 - チェックを作らずに規約の追記で終えると決めた記録（規約の本文・`docs/tooling.md`「チェックを作らない規約」の表・Issue への参照・`.kaizen/` の学びの判断）があれば、指摘にせず `notes` に書く

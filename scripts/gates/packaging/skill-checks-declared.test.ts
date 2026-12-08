@@ -1,6 +1,6 @@
 // scripts/ の直下に *-check.* を持つ配布スキルが、checks.json（利用者の pre-commit・CI に組み込むチェックの宣言）を持つかを確かめる。
 //
-// 取り決めの原本は AGENTS.md「ディレクトリ構造」の checks.json の行である。
+// 取り決めの原本は docs/directory-layout.md「主なディレクトリ」の checks.json の行である。
 // 宣言が無いと、取り込む側は「組み込まないと決めた」と「宣言を忘れた」を見分けられない。組み込まないなら "wire": [] を置く。
 // browser-test の宣言が欠けたまま配られた（Issue #1147）ので、配る前にここで止める。
 //

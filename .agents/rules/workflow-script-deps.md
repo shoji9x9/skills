@@ -6,6 +6,8 @@ paths:
   - "scripts/mutation/**"
   - "scripts/lib/**"
 applyTo: ".github/workflows/**,scripts/weekly/**,scripts/monthly/**,scripts/mutation/**,scripts/lib/**"
+trigger: model_decision
+description: "ワークフローが起動するスクリプトの依存。対象: .github/workflows/**, scripts/weekly/**, scripts/monthly/**, scripts/mutation/**, scripts/lib/**"
 ---
 
 # ワークフローが起動するスクリプトの依存

@@ -2,6 +2,8 @@
 paths:
   - "evals/**"
 applyTo: "evals/**"
+trigger: model_decision
+description: "eval を実行する前に目的と範囲を述べる。対象: evals/**"
 ---
 
 # eval を実行する前に目的と範囲を述べる

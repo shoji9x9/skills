@@ -20,6 +20,7 @@ import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeSharedTempDir, makeTempDir } from "../lib/testing/test-tmpdir.ts";
 import { CHILD_TIMEOUT_MS } from "../lib/testing/child-timeout.ts";
+import { parseJsonAs } from "../lib/parse-as.ts";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = join(repoRoot, "scripts/hooks/bash-command-guard.sh");
@@ -246,8 +247,9 @@ test("不正な JSON は通すが、検査していないことを stderr に残
 
 // --- payload の形（エージェントごとに違う） ---
 //
-// このチェックは 3 エージェント（Claude Code / Codex / Copilot）へ組み込んである。
-// `.tool_input.command` だけを読むと、残り 2 つでは command が空になる。JSON 自体は読めるので、
+// このチェックは 4 つのエージェント（Claude Code / Codex / Copilot / Antigravity CLI）へ組み込んである。
+// Antigravity CLI の入力は、変換の処理（agy-hook-adapter.sh）が Claude Code の形に直してから渡す（末尾のテスト）。
+// `.tool_input.command` だけを読むと、Codex と Copilot では command が空になる。JSON 自体は読めるので、
 // 警告も出ないまま全件素通りする（組み込み済みに見えて、1 つしか機能しない）。
 // 検出されることの確認は、各形に同じ違反コマンドを載せて行う。
 const OFFENDING = "pkill -f dump-dom";
@@ -478,4 +480,52 @@ test("共通ライブラリがシェルのオプションを外しても、読�
   expect(m?.[2]).toBe("1");
   // 判定は 1 を返したので、検査に進んで止める。
   expect(r.status).toBe(2);
+});
+
+// --- Antigravity CLI の登録（.agents/hooks.json。Issue #1246） ---
+//
+// agy は終了コード 2 を見ず、stdout の {"decision":"deny"} でだけ止める。.agents/hooks.json は、変換の処理
+// （scripts/hooks/agy-hook-adapter.sh）でこの Hook を包んで登録する。登録のコマンドのパスを書き間違えると、
+// 変換の処理は包んだコマンドの起動の失敗を止めずに通すので、登録したコマンドをそのまま実行して止まることを確かめる。
+type AgyGroup = { matcher?: string; hooks?: { command?: string }[] };
+function agyGuardCommand(): { matcher: string | undefined; command: string } {
+  const config = parseJsonAs<Record<string, { PreToolUse?: AgyGroup[] } | undefined>>(
+    readFileSync(join(repoRoot, ".agents/hooks.json"), "utf8"),
+  );
+  const found = (config["bash-command-guard"]?.PreToolUse ?? [])
+    .flatMap((g) => (g.hooks ?? []).map((h) => ({ matcher: g.matcher, command: h.command })))
+    .find((e) => e.command?.includes("bash-command-guard.sh"));
+  if (found?.command === undefined)
+    throw new Error(".agents/hooks.json に bash-command-guard.sh の登録が無い");
+  return { matcher: found.matcher, command: found.command };
+}
+
+const agyInput = (commandLine: string) =>
+  JSON.stringify({
+    conversationId: "agy-1",
+    cwd: repoRoot,
+    workspacePaths: [repoRoot],
+    hookEventName: "PreToolUse",
+    toolCall: { id: "t1", name: "run_command", args: { CommandLine: commandLine } },
+  });
+
+test("実リポジトリ: .agents/hooks.json の登録は run_command だけに当て、止めるコマンドを deny で止める", () => {
+  const { matcher, command } = agyGuardCommand();
+  expect(matcher).toBe("run_command");
+  const env: NodeJS.ProcessEnv = { ...process.env, COPILOT_CLI: "" };
+  delete env.CLAUDE_PROJECT_DIR;
+  const run = (commandLine: string) =>
+    spawnSync("bash", ["-c", command], {
+      timeout: CHILD_TIMEOUT_MS,
+      input: agyInput(commandLine),
+      encoding: "utf8",
+      cwd: repoRoot,
+      env,
+    });
+  const blocked = run(OFFENDING);
+  expect(blocked.status).toBe(0);
+  expect(JSON.parse(blocked.stdout)).toMatchObject({ decision: "deny" });
+  const passed = run("ls");
+  expect(passed.status).toBe(0);
+  expect(passed.stdout).toBe("");
 });

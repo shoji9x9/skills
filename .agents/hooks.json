@@ -1,0 +1,15 @@
+{
+  "bash-command-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/scripts/hooks/agy-hook-adapter.sh\" PreToolUse -- bash \"$r/scripts/hooks/bash-command-guard.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

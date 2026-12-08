@@ -2,6 +2,8 @@
 paths:
   - "skills/**"
 applyTo: "skills/**"
+trigger: model_decision
+description: "配布スキル変更時の整合パス。対象: skills/**"
 ---
 
 # 配布スキル変更時の整合パス
