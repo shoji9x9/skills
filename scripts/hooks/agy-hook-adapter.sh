@@ -181,7 +181,7 @@ convert_input() {
 				tool_use_id: s($call.id)
 			} as $tool
 			| (if s(.error) != "" then s(.error)
-				elif (s(.result) | test("^Command exited with code [1-9][0-9]*\\.")) then s(.result)
+				elif (s(.result) | test("\\ACommand exited with code [1-9][0-9]*\\.")) then s(.result)
 				else "" end) as $failure
 			| (if $ev == "PreToolUse" then $common + $tool
 			elif $ev == "PostToolUse" then

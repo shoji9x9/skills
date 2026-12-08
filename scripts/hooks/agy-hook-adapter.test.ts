@@ -510,6 +510,7 @@ describe.each(parsers)("PostToolUse の案内を PreInvocation で渡す（$name
   test.each([
     ["終了コードが 0", { result: "Command exited with code 0.\n" }],
     ["終了コードが文の途中にある", { result: "note: Command exited with code 2.\n" }],
+    ["終了コードが改行の後の行頭にある", { result: "ok\nCommand exited with code 2.\n" }],
     ["result も error も無い", { result: undefined, error: undefined }],
     ["成功した read_file", { toolCall: { id: "c", name: "read_file", args: {} }, result: "abc" }],
   ])("%s なら、包んだ Hook を呼ばない", (_name, over) => {
