@@ -11,5 +11,24 @@
         ]
       }
     ]
+  },
+  "tool-error-guide": {
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; if command -v node >/dev/null 2>&1; then bash \"$r/scripts/hooks/agy-hook-adapter.sh\" PostToolUse -- node \"$r/scripts/hooks/tool-error-guide.ts\"; else echo 'tool-error-guide: node が無いので、失敗に当てる規約を案内していない' >&2; fi"
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/scripts/hooks/agy-hook-adapter.sh\" PreInvocation"
+      }
+    ]
   }
 }

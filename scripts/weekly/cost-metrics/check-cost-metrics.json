@@ -10,6 +10,7 @@
     "閾値は、Issue #939 の作業で実測した値から決めた（PR の本文にある）。",
     "session_context は、entries のファイルと、そこから @path で取り込む文書（4 段まで）のバイト数を数え、合計が limit_bytes の report_ratio の割合に達したら挙げる（Issue #1095）。",
     "entries は、Claude Code がリポジトリで読む CLAUDE.md にする。AGENTS.md 単体の上限（Antigravity CLI が読む 24,000 バイト）は、pre-commit と CI の check-agents-md-size.ts が確かめる。",
+    "agy_context は、Antigravity CLI が読む文書（entries と、そこから @[label](path) で取り込む文書）を 1 段だけ数え、どれかのファイルが file_limit_bytes（agy が 1 ファイルを読む上限）の report_ratio の割合に達したら挙げる（Issue #1246）。agy は @path を展開しない。AGENTS.md が上限を超えて切り詰められることは、check-agents-md-size.ts が先に止める。",
     "kaizen は、dir の学びを数える（Issue #1096）。pending が max_pending 件を超えたとき、pending のまま stale_days 日を過ぎた学びが max_stale 件を超えたとき、直近 days 日に再発の学び（recurrence-of を書いた学び）を書いたときに挙げる。",
     "max_pending は、kaizen.jsonc の inject_max_entries（セッションの開始時に注入する件数）と同じ値にする。stale_days は、忘却の閾値（forget_after_days のデフォルト）と同じ値にする。忘却されずに残る古い pending は、priority が high か判断待ちの学びなので、1 件でも挙げる。",
     "test_lines は、tests と implementation の glob（git の pathspec の glob）に当たるファイルの行数を、HEAD と days 日前の commit で数える（Issue #1109）。implementation に当たるファイルのうち tests に当たるものは、実装として数えない。",
@@ -97,6 +98,11 @@
   "session_context": {
     "entries": ["CLAUDE.md"],
     "limit_bytes": 65536,
+    "report_ratio": 0.8
+  },
+  "agy_context": {
+    "entries": ["AGENTS.md", ".agents/AGENTS.md"],
+    "file_limit_bytes": 24000,
     "report_ratio": 0.8
   },
   "kaizen": {

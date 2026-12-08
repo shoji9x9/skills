@@ -7,12 +7,14 @@
 // - 修正の PR が多いチェック: 直近の期間に、チェックのファイルを変えた fix の PR の数（lists の一覧と fix_prs.exclude のファイルは数えない）
 // - GitHub Actions のジョブの所要時間: 直近の期間と前の期間の中央値を比べ、遅くなったジョブを挙げる（最大値は所要時間の表にだけ載せる）
 // - セッションの開始時に読み込む文書のバイト数: 起点のファイルと `@path` で取り込む文書の合計が、上限の報告の割合に達したら挙げる（session-context.ts）
+//   Antigravity CLI が読む文書（agy_context）は、取り込みの形と上限が違うので別に数える。
+//   1 ファイルを読む上限の報告の割合に達したファイルを挙げる
 // - kaizen の学び: status ごとの件数と増減・直近の期間の記録と適用と忘却・適用までの日数・古い pending・再発を数え、閾値を超えたら挙げる（kaizen-learnings.ts）
 // - テストと実装の行数: 直近の期間の増分と比を数え、テスト ÷ 実装の比の上昇率が上限を超えたら挙げる（test-lines.ts）
 //
 // 確かめられなかったものを「該当なし」として扱わない。次のときは exit 1 で止まる。
 // - 設定・一覧のファイルを読めない
-// - セッションの開始時に読み込む文書（起点か取り込み先）が無い
+// - セッションの開始時に読み込む文書と Antigravity CLI が読む文書（起点か取り込み先）が無い
 // - git の履歴が浅い
 // - kaizen の学びを読めない、または学びの status が git の履歴と食い違う（kaizen-learnings.ts の冒頭に条件がある）
 // - テストと実装の行数を数えられない（test-lines.ts の冒頭に条件がある）
@@ -30,7 +32,7 @@ import { isNonBlankString, isPlainObject, isRecord } from "../../lib/guards.ts";
 import { isArray } from "../../lib/is-array.ts";
 import { defaultRunner, type Runner } from "./runner.ts";
 import { median } from "./median.ts";
-import { type ContextFile, sessionContextFiles } from "./session-context.ts";
+import { agyContextFiles, type ContextFile, sessionContextFiles } from "./session-context.ts";
 import {
   collectKaizen,
   type KaizenConfig,
@@ -103,6 +105,8 @@ export type Config = {
   };
   /** entries は読み込みの起点のファイル、reportRatio は limitBytes に対して候補に挙げる割合（0 より大きく 1 以下）。 */
   sessionContext: { entries: string[]; limitBytes: number; reportRatio: number };
+  /** Antigravity CLI が読む文書。fileLimitBytes は 1 ファイルを読む上限で、どれかのファイルが reportRatio に達したら挙げる。 */
+  agyContext: { entries: string[]; fileLimitBytes: number; reportRatio: number };
   /** dir は学びのディレクトリ、days は直近の期間、stale_days は古い pending の日数、max_* は候補に挙げない上限の件数。 */
   kaizen: KaizenConfig;
   /** tests と implementation は数えるファイルの glob、max_ratio_increase_percent はテスト ÷ 実装の比の上昇率の上限（百分率の整数）。 */
@@ -230,6 +234,7 @@ export function parseConfig(text: string): Config {
   const fix = section(value, "fix_prs");
   const dur = section(value, "durations");
   const ctx = section(value, "session_context");
+  const agy = section(value, "agy_context");
   const kz = section(value, "kaizen");
   const lists = value["lists"].map(parseList);
   // 同じ一覧を 2 回書くと、識別子が重複し、次の実行が前回の本文を読めなくなる。
@@ -255,6 +260,11 @@ export function parseConfig(text: string): Config {
       entries: stringList(ctx["entries"], "session_context.entries"),
       limitBytes: positive(ctx["limit_bytes"], "session_context.limit_bytes"),
       reportRatio: ratio(ctx["report_ratio"], "session_context.report_ratio"),
+    },
+    agyContext: {
+      entries: stringList(agy["entries"], "agy_context.entries"),
+      fileLimitBytes: positive(agy["file_limit_bytes"], "agy_context.file_limit_bytes"),
+      reportRatio: ratio(agy["report_ratio"], "agy_context.report_ratio"),
     },
     kaizen: {
       dir: relativeDir(kz["dir"], "kaizen.dir"),
@@ -305,7 +315,7 @@ export function countEntries(rule: CountRule, value: unknown, file: string): num
 
 export type Finding =
   | {
-      kind: "empty-list" | "fix-heavy" | "slow-job" | "context-size";
+      kind: "empty-list" | "fix-heavy" | "slow-job" | "context-size" | "agy-context-size";
       target: string;
       detail: string;
     }
@@ -644,6 +654,20 @@ export function contextSize(
   ];
 }
 
+/** agy が読む文書のうち、1 ファイルを読む上限の報告の割合に達したものを 1 件ずつ挙げる。 */
+export function agyContextSize(
+  files: readonly ContextFile[],
+  agy: Config["agyContext"],
+): Finding[] {
+  return files
+    .filter((f) => f.bytes >= agy.fileLimitBytes * agy.reportRatio)
+    .map((f) => ({
+      kind: "agy-context-size",
+      target: f.path,
+      detail: `${f.bytes} バイト（1 ファイルを読む上限 ${agy.fileLimitBytes} バイトの ${percent(f.bytes, agy.fileLimitBytes)}）`,
+    }));
+}
+
 // ---- 追跡 Issue の本文
 
 const KIND_LABEL: Record<Finding["kind"], string> = {
@@ -651,6 +675,7 @@ const KIND_LABEL: Record<Finding["kind"], string> = {
   "fix-heavy": "修正の PR が多いチェック",
   "slow-job": "遅くなったジョブ",
   "context-size": "セッションの開始時に読み込む文書",
+  "agy-context-size": "Antigravity CLI が読む文書",
   "kaizen-pending": "pending の kaizen の学び",
   "kaizen-stale": "古い pending の kaizen の学び",
   "kaizen-recurrence": "適用した後に再発した kaizen の学び",
@@ -689,10 +714,9 @@ function durationTable(rows: readonly JobRow[], days: number): string[] {
   return [...lines, "", "</details>", ""];
 }
 
-function contextTable(files: readonly ContextFile[], ctx: Config["sessionContext"]): string[] {
-  const total = totalBytes(files);
+function filesTable(summary: string, files: readonly ContextFile[]): string[] {
   const lines = [
-    `<details><summary>セッションの開始時に読み込む文書（合計 ${total} バイト、上限 ${ctx.limitBytes} バイトの ${percent(total, ctx.limitBytes)}）</summary>`,
+    `<details><summary>${summary}</summary>`,
     "",
     "| 文書 | 取り込みの段 | バイト数 |",
     "| --- | --- | --- |",
@@ -701,10 +725,26 @@ function contextTable(files: readonly ContextFile[], ctx: Config["sessionContext
   return [...lines, "", "</details>", ""];
 }
 
+function contextTable(files: readonly ContextFile[], ctx: Config["sessionContext"]): string[] {
+  const total = totalBytes(files);
+  return filesTable(
+    `セッションの開始時に読み込む文書（合計 ${total} バイト、上限 ${ctx.limitBytes} バイトの ${percent(total, ctx.limitBytes)}）`,
+    files,
+  );
+}
+
+function agyContextTable(files: readonly ContextFile[], agy: Config["agyContext"]): string[] {
+  return filesTable(
+    `Antigravity CLI が読む文書（1 ファイルを読む上限 ${agy.fileLimitBytes} バイト）`,
+    files,
+  );
+}
+
 type Result = {
   findings: Finding[];
   rows: JobRow[];
   context: ContextFile[];
+  agyContext: ContextFile[];
   kaizen: KaizenMetrics | null;
   testLines: TestLinesMetrics;
   config: Config;
@@ -713,7 +753,7 @@ type Result = {
 
 /** 追跡 Issue の本文。最後の行に、次の実行が差分に使う識別子の一覧を埋める。 */
 export function formatBody(result: Result, previous: readonly string[] = []): string {
-  const { findings, rows, context, kaizen, testLines, config, now } = result;
+  const { findings, rows, context, agyContext, kaizen, testLines, config, now } = result;
   const { kept, resolved } = diffFindings(findings, previous);
   const lines = [
     "チェックと CI の費用の指標から挙げた、直す候補の一覧です。廃止するか直すかは人が決めます。",
@@ -724,6 +764,7 @@ export function formatBody(result: Result, previous: readonly string[] = []): st
     ...findingTable(findings, kept),
     ...durationTable(rows, config.durations.days),
     ...contextTable(context, config.sessionContext),
+    ...agyContextTable(agyContext, config.agyContext),
     ...kaizenTable(kaizen, { now, config: config.kaizen }),
     ...testLinesTable(testLines, config.testLines),
   ];
@@ -745,6 +786,7 @@ export async function collect(
   // 手元で済む指標を先に集め、一覧を読めないときや履歴が浅いときは、時間のかかるジョブの API を呼ぶ前に止める。
   const lists = await emptyLists(config.lists, root);
   const context = sessionContextFiles(root, config.sessionContext.entries);
+  const agyContext = agyContextFiles(root, config.agyContext.entries);
   const fixes = await fixHeavyChecks(run, config.fixPrs, {
     root,
     now,
@@ -758,10 +800,11 @@ export async function collect(
     ...fixes,
     ...slowJobs(rows, config.durations),
     ...contextSize(context, config.sessionContext),
+    ...agyContextSize(agyContext, config.agyContext),
     ...kaizenFindings(kaizen, { now, config: config.kaizen }),
     ...testLinesFindings(testLines, config.testLines),
   ];
-  return { findings, rows, context, kaizen, testLines, config, now };
+  return { findings, rows, context, agyContext, kaizen, testLines, config, now };
 }
 
 /** `options` はテストが一時ディレクトリと偽の時刻を渡すためにある。ワークフローはデフォルトで呼ぶ。 */

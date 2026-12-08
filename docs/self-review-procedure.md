@@ -26,7 +26,7 @@
 - `skills/writing-style/references/rules.md` と `docs/writing-style.md`（文章の規則）
 - `.textlint/word-list.md`（使わない語の一覧）
 
-- `self-review-input/cost-metrics.md`: 費用の指標の追跡 Issue（`check-cost-metrics.yml` が書く）の本文。空の一覧・修正の PR が多いチェック・遅くなったジョブ・セッションの開始時に読み込む文書・kaizen の学び・テストと実装の行数の表がある
+- `self-review-input/cost-metrics.md`: 費用の指標の追跡 Issue（`check-cost-metrics.yml` が書く）の本文。空の一覧・修正の PR が多いチェック・遅くなったジョブ・セッションの開始時に読み込む文書・Antigravity CLI が読む文書・kaizen の学び・テストと実装の行数の表がある
 - `self-review-input/test-lines.md`: テストと実装の行数と、直近 7 日に行数の増えたテストのファイルの表（`self-review.yml` が `scripts/weekly/cost-metrics/test-lines.ts` で、費用の指標に候補が無い週も書く）
 - `self-review-input/files.txt`: 点検の対象のファイルの一覧（`git ls-files` と同じ形）
 - `self-review-input/commits.txt`: マージを除いた commit の件名（新しい順。1 行に短い SHA・日付・件名）
