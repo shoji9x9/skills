@@ -5,6 +5,7 @@ priority: medium
 confidence: medium
 status: pending
 applied-to: []
+session: claude-code
 ---
 
 # run の出力から足した eval の assertion が、スキルの条件付きの取り決めと合わなかった
@@ -25,6 +26,8 @@ assertion を外し、prompt で Antigravity を対象にすると書いた eval
 
 ## 根拠
 
+根本原因はこのセッションの振り返りで、同じ原因での再発は確かめていないので medium にした。
+
 - レビューのスレッド PRRT_kwDOSszyIc7BfUJV（PR #1260 の `evals/multiagent-setup/evals.json:77`）。
 - iteration-17 の eval 3 の run は 8/8 だったが、レビューの指摘どおり、条件を無視した run も同じく通る形だった。
 
@@ -37,7 +40,8 @@ assertion を外し、prompt で Antigravity を対象にすると書いた eval
 
 ## 食い違い
 
-なし。
+- 相手: なし
+- 判断: なし
 
 ## 提案
 
