@@ -48,9 +48,9 @@ branch を削除する場合は、それがデフォルトの branch でも保�
 中にいるまま解除しても、`git worktree remove` は成功する（実測で終了コード 0）。
 自分の作業ディレクトリごと消えるので、その後のコマンドが `getcwd: cannot access parent directories` で失敗する。
 
-Antigravity CLI（`agy`）は会話の途中で worktree から出られないので、解除を会話の最後の操作にして、worktree の中から行う。
-sandbox の中では `Device or resource busy` で失敗し、git の登録だけが消えてディレクトリが残った。`run_command` の `BypassSandbox` を `true` にして sandbox の外で実行すると、ディレクトリも消えた（Antigravity CLI 1.5.27 で確かめた）。
-解除の後は、元のリポジトリを `git -C <元のリポジトリのルート>` で指して、`git worktree list` を実行し、branch を削除する。remote の branch の削除も、sandbox の外で実行する。
+会話の途中で worktree から出られないエージェント（Antigravity CLI）は、解除を会話の最後の操作にして、worktree の中から行う。
+その後の `git worktree list` と branch の削除は、`git -C <元のリポジトリのルート>` で元のリポジトリを指して行う。
+Antigravity CLI では、解除と remote の branch の削除を、最初から sandbox の外で実行する（[isolation.md](isolation.md)「セッションを移す（Antigravity CLI の場合）」）。sandbox の中の解除は `Device or resource busy` で失敗し、git の登録だけが消えてディレクトリが残る。
 
 ```bash
 git worktree remove "<worktree パス>"

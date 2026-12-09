@@ -254,19 +254,18 @@ manifest に書いてよいのは、次のものだけである。
 token・cookie・認証の header・秘密の環境変数・設定から渡された変わる URL は、記録しない。
 やり直すときは、manifest を起点に候補を得ても、branch・PR・CI の今の状態を、GitHub と git から確かめ直す。
 
-### Antigravity CLI で実行するとき
+### 会話の途中で worktree に移れないエージェント
 
-Antigravity CLI（`agy`）は会話の途中で worktree に移れないので、1 回の起動で 1 件の Issue だけを扱い、Issue ごとに起動し直す。
-起動し直す方法と、sandbox の外で実行するコマンド（`git fetch`・`git push`・`gh`）の扱いは、`git-worktree` の `references/isolation.md`「セッションを移す（Antigravity CLI の場合）」に従う。
+会話の途中で worktree に移れないエージェント（Antigravity CLI）では、1 回の起動で 1 件の Issue だけを扱い、Issue ごとに worktree で起動し直す。
+起動し直す方法は `git-worktree` の `references/isolation.md`（Antigravity CLI なら「セッションを移す（Antigravity CLI の場合）」）に従う。
 
-1. 呼び出し元の作業ツリーで起動した会話は、全体 preflight と manifest の作成の後、実行の順で最初の Issue だけを進める。
-   担当者を確かめ、branch と worktree を作り、無視対象のファイルを運んだところで止まる。ほかの Issue には着手しない。
-2. 止まるときの最終報告には、manifest のパス、worktree で起動し直すコマンド、起動し直した会話に渡すプロンプト（その 1 件だけを渡す `issue-batch run`）を書く。
-   残りの Issue は、着手していない状態のまま最終報告に挙げる。
-3. 起動し直した会話では、全体 preflight の 4 で、作った branch と worktree を再開する対象として使う。
-   `git rev-parse --show-toplevel` がその worktree を返すことを確かめてから、実装から branch cleanup まで進める。
-4. branch cleanup の worktree の解除は、会話の最後の操作として worktree の中から行う（`git-worktree` の `references/cleanup.md`「3. 解除する」）。
-   最終報告には、残りの Issue を進めるために、呼び出し元の作業ツリーで起動し直して渡すプロンプトを書く。
+1. 呼び出し元の作業ツリーで起動した会話は、実行の順で最初の Issue の branch と worktree を作り、無視対象のファイルを運んだところで止まる。ほかの Issue には着手しない。
+2. 止まるときの最終報告に、manifest のパス、worktree で起動し直すコマンド、その 1 件だけを渡す `issue-batch run` のプロンプトを書く。
+3. 起動し直した会話は、作った branch と worktree を全体 preflight の 4 で再開する対象として使い、branch cleanup まで進める。
+   worktree の解除は会話の最後の操作にする（`git-worktree` の `references/cleanup.md`「3. 解除する」）。
+   最終報告には、残りの Issue を進めるために呼び出し元の作業ツリーで起動し直して渡すプロンプトを書く。
+
+この種類のエージェントでは、下の「merge、close、deployment」の 3 と「worktree に残った記録の引き継ぎ」の、セッションを移せないエージェントの扱いも当てる。
 
 ## issue-start への handoff
 

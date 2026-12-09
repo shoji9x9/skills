@@ -223,3 +223,8 @@ rm -rf "$S/wt/linked/"                     # 末尾スラッシュあり
 
 なお、`git worktree remove` 自体はリンクをたどらない。Windows でも、worktree の中のリンクはリンクだけを消し、
 指す先のフォルダを残す。危ないのは、手で書いた `rm` や編集のコマンドの方である。
+
+## Antigravity CLI の場合
+
+Antigravity CLI（`agy`）は、worktree を自分で作らず、`git worktree add` で作った worktree で起動し直す（[isolation.md](isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
+そのため、ファイルは運ばれない。上の「Codex の場合」の手順で、起動し直す前に、元の会話で運ぶ。

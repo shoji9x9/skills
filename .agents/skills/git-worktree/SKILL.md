@@ -115,12 +115,12 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 3. worktree を用意する。branch を作らせない形で呼ぶ（[`references/isolation.md`](references/isolation.md)）。
 4. セッションをその worktree へ移す。移るまでは隔離されていない。
    移し方はエージェントごとに違う（Claude Code は `EnterWorktree` の `path`、Codex CLI は `codex -C <パス>` か `/cd <パス>`。[`references/isolation.md`](references/isolation.md)）。
-   Antigravity CLI は会話の途中で移れないので、worktree を作った会話はここで止まり、起動し直すコマンドを利用者に示す。起動し直した会話で手順 5 から続ける（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
+   会話の途中で移れないエージェント（Antigravity CLI）では、worktree を作った会話はここで止まり、worktree で起動し直すコマンドを利用者に示す。起動し直した会話で手順 5 から続ける（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
 5. 移ったことを、`git rev-parse --show-toplevel` と `git branch --show-current` が期待どおりの値を返すことで確かめる。
 6. 運ぶ必要があるファイルを、[`references/carry-in.md`](references/carry-in.md) に従って揃える。
    エージェントがファイルを自動で運ぶのは新しく作るときだけなので、既存の worktree に入った場合は手で運ぶ。
    Codex CLI は新しく作るときも運ばないので、Codex CLI では常に手で運ぶ（[`references/carry-in.md`](references/carry-in.md)「Codex の場合」）。
-   Antigravity CLI も運ばないので、同じ手順で、起動し直す前に元の会話で運ぶ。
+   Antigravity CLI も運ばないので、起動し直す前に元の会話で運ぶ（[`references/carry-in.md`](references/carry-in.md)「Antigravity CLI の場合」）。
 7. 運んだファイルがチェックの対象に入っていないことを確かめる（`.env` の本物の資格情報が、シークレットのスキャンで検出される）。
 8. パスで信頼や承認を判定するツール（mise の trust など）で、信頼の設定を通す。worktree は新しいパスなので、
    共有ツリーで通した信頼は引き継がれない（`mise ERROR ... are not trusted` で `node -e` も失敗する）。

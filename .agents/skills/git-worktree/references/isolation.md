@@ -225,12 +225,8 @@ sandbox の中は、ネットワークにつながらず、`~/.ssh` と `~/.conf
 `permissions.allow` に `command(git push)` のようなルールを書くと、確認なしで実行される。ルールを足すだけでは sandbox の中で実行されるので、sandbox の外で実行するよう指示する。
 ルールに当たるコマンドはホストの全権限で動くので、足す前に利用者に確かめる。
 
-サブエージェントの workspace を `branch` にして起動する方法は、`enter` に使わない。
-`agy` がブランチと worktree を自分の決めた名前で `~/.gemini/antigravity-cli/worktrees/` に作り、渡した branch を checkout しないからである。
-確かめた範囲では、その worktree から git のオブジェクトを書けず（commit できない）、元の作業ツリーに書き込めた。終わった後も、worktree とブランチが残った。
-
-`agy` の中から、worktree で子の `agy -p` を起動する方法も使えない。sandbox の中では `~/.gemini/antigravity-cli` に書き込めず、起動に失敗した。
+サブエージェントの workspace を `branch` にする方法と、`agy` の中から子の `agy -p` を起動する方法は、`enter` に使わない。
+前者は渡した branch を checkout せず、`agy` が決めた名前の branch と worktree を作る。後者は sandbox の中で起動に失敗した。
 
 起動し直した後は、Codex CLI と同じく、`git rev-parse --show-toplevel` と `git branch --show-current` で対象を確かめる。
-無視対象のファイルは運ばれないので、起動し直す前に、元の会話で [carry-in.md](carry-in.md) の「Codex の場合」の手順で運ぶ。
-後片付けは、起動し直した会話の最後に、worktree の中から行う（[cleanup.md](cleanup.md)「3. 解除する」）。
+無視対象のファイルの運び方は [carry-in.md](carry-in.md)「Antigravity CLI の場合」に、後片付けは [cleanup.md](cleanup.md)「3. 解除する」に従う。

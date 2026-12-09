@@ -79,7 +79,7 @@ run の途中で判断待ちの `BLOCKED` にならないよう、run の前に�
    呼び出し元の worktree を checkout せず、Issue ごとに一意な隔離した worktree を `git-worktree` の取り決めで用意して、セッションを移す。
    branch を作る前に、その Issue の担当者を確かめ、自分を割り当てて読み直す（`references/orchestration.md`「issue-start への handoff」の 1。割り当てができなければ、branch も worktree も作らない）。
    置き場所は `git-worktree setup` の決定に従う。Issue ごとに worktree を移るので、リポジトリの中に置く必要がある。
-   Antigravity CLI は会話の途中で worktree に移れないので、1 回の起動で 1 件を扱い、worktree で起動し直して続ける（`references/orchestration.md`「Antigravity CLI で実行するとき」）。
+   会話の途中で worktree に移れないエージェント（Antigravity CLI）では、1 回の起動で 1 件を扱う（`references/orchestration.md`「会話の途中で worktree に移れないエージェント」）。
 4. 各 Issue を実行の順に `issue-start` の取り決めで実装し、次に進める。
    現在のエージェントのローカルレビュー、必要な検証、browser-test、`kaizen extract --current --record-pending`、commit・push・PR の作成である。
    Claude Code では、範囲を渡すために、ローカルレビューの前に変更を commit する（`references/orchestration.md`「ローカルレビュー」）。
