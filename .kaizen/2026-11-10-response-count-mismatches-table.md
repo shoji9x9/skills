@@ -3,7 +3,7 @@ date: 2026-11-10
 type: doc
 priority: low
 confidence: medium
-status: pending
+status: forgotten
 ---
 
 # 応答の本文に書いた件数が、同じ応答の表の行数と食い違った
