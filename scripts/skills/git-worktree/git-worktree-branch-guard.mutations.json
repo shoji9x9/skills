@@ -73,7 +73,9 @@
       "replace": "if false; then",
       "occurrences": 1,
       "expect_failing": [
-        "jq も python3 も無いとき worktree を含む呼び出しには、判定できないことを stderr と additionalContext で知らせる"
+        "jq も python3 も無いとき worktree を含む呼び出しには、判定できないことを stderr と additionalContext で知らせる",
+        "jq も python3 も無いとき Copilot（COPILOT_CLI あり）の camelCase の登録 でも、stderr で知らせる",
+        "jq も python3 も無いとき Copilot（COPILOT_CLI あり）の PascalCase の登録 でも、stderr で知らせる"
       ]
     }
   ]

@@ -350,12 +350,12 @@ describe("jq も python3 も無いとき", () => {
     encoding: "utf8",
   }).stdout.trim();
   const emptyPath = makeSharedTempDir("worktree-guard-no-parser-");
-  function runWithoutParser(payload: unknown) {
+  function runWithoutParser(payload: unknown, copilotCli = "") {
     const result = spawnSync(bashPath, [script], {
       timeout: CHILD_TIMEOUT_MS,
       input: JSON.stringify(payload),
       encoding: "utf8",
-      env: { ...process.env, PATH: emptyPath },
+      env: { ...process.env, PATH: emptyPath, COPILOT_CLI: copilotCli },
     });
     return {
       status: result.status,
@@ -372,6 +372,26 @@ describe("jq も python3 も無いとき", () => {
     expect(stderr).toContain("jq も python3 も無い");
     const parsed = parseJsonAs<{ hookSpecificOutput: { additionalContext: string } }>(stdout);
     expect(parsed.hookSpecificOutput.additionalContext).toContain("jq も python3 も無い");
+  });
+
+  // Copilot の登録の形を見分けられないので、.claude/settings.json と .github/hooks/ のどちらの登録でも知らせる。
+  test.each([
+    {
+      name: "camelCase の登録",
+      payload: { toolName: "bash", toolArgs: { command: "git worktree add -b feature/1-x ../x" } },
+    },
+    {
+      name: "PascalCase の登録",
+      payload: {
+        timestamp: "2026-12-09T00:00:00Z",
+        ...bash("git worktree add -b feature/1-x ../x"),
+      },
+    },
+  ])("Copilot（COPILOT_CLI あり）の $name でも、stderr で知らせる", ({ payload }) => {
+    const { status, stdout, stderr } = runWithoutParser(payload, "1");
+    expect(status).toBe(0);
+    expect(stderr).toContain("jq も python3 も無い");
+    expect(stdout).toContain("jq も python3 も無い");
   });
 
   test("worktree を含まない呼び出しには、何も出さない", () => {

@@ -163,7 +163,9 @@ done
 #   - 入力の最上位に `hook_event_name` がある。Copilot CLI 1.0.105 で、PascalCase の登録にこのキーがあることを確かめた。
 #     camelCase で書く `.github/hooks/` の登録では省かれる。出典は https://docs.github.com/en/copilot/reference/hooks-reference である。
 # Copilot のシェルから起動した Claude Code は COPILOT_CLI を引き継ぎうるが、その入力には `timestamp` が無い。
-# jq も python3 も無いときと読めないときは、claude_settings_shape が 0 のままなので判定に当たらず、下で通知せずに終わる。
+# jq も python3 も無いときと読めないときは、claude_settings_shape が 0 のままなので判定に当たらない。
+# 読めないときは下で通知せずに終わり、jq も python3 も無いときは下の分岐が判定できないことを知らせる。
+# そのため、Copilot が 2 つの登録を両方実行する環境で jq も python3 も無いと、同じ知らせが 2 回出る（止めはしない）。
 if [ -n "${COPILOT_CLI:-}" ] && [ "${claude_settings_shape}" = "1" ]; then
 	exit 0
 fi

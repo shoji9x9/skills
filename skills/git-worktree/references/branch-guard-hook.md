@@ -60,6 +60,7 @@ Copilot は、PascalCase のイベント名で書いた登録（`.claude/setting
 代わりに、`worktree` を含む呼び出しには、判定できないことと `jq` か `python3` を入れることを、stderr と `additionalContext` で知らせる。
 警告なしに何もしないと、通知が出ないことを「branch を作る呼び出しが無かった」と区別できないからである。
 payload の形を読めないので、この文は Claude Code と Codex の形で出す。Copilot はこの欄を読まないので、stderr だけが残る。
+Copilot が `.claude/settings.json` と `.github/hooks/` の登録を両方実行する環境では、どちらの登録かを見分けられないので、同じ文が 2 回出る。
 
 ## 手順
 
