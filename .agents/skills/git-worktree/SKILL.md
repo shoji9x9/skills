@@ -119,7 +119,8 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
    会話の途中で移れないエージェント（Antigravity CLI）では、`git rev-parse --show-toplevel` でどちらの会話かを見分ける。
    メインチェックアウトで動く会話は、worktree を作ったか既存の worktree を見つけたかに関わらず、手順 6 で運ぶファイルを確かめてから止まり、worktree で起動し直すコマンドを利用者に示す。
    渡された branch の worktree で動く会話は、起動し直した会話として手順 5 から続け、手順 6 の運搬は済んでいるので飛ばす。
-   どちらでもない会話（別の branch の worktree で動く会話など）は、起動し直した会話とみなさず、渡された branch の worktree で起動し直すコマンドを示して止まる（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
+   どちらでもない会話（別の branch の worktree で動く会話など）は、起動し直した会話とみなさず、渡された branch の worktree で起動し直すコマンドを示して止まる。
+   その worktree がまだ無ければ、メインチェックアウトで起動し直すコマンドを示す（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
 5. 移ったことを、`git rev-parse --show-toplevel` と `git branch --show-current` が期待どおりの値を返すことで確かめる。
 6. 運ぶ必要があるファイルを、[`references/carry-in.md`](references/carry-in.md) に従って揃える。
    エージェントがファイルを自動で運ぶのは新しく作るときだけなので、既存の worktree に入った場合は手で運ぶ。

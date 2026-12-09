@@ -266,7 +266,8 @@ token・cookie・認証の header・秘密の環境変数・設定から渡さ�
    その Issue の状態は `PREFLIGHTED` のままにし、manifest に worktree のパスと、起動し直しを待っていることを残作業として書く。ほかの Issue の状態も変えない。
 3. 起動し直した会話は、作った branch と worktree を全体 preflight の 4 で再開する対象として使い、branch cleanup まで進める。
    worktree の解除は、worktree の中で行う作業をすべて終えてから行う（`git-worktree` の `references/cleanup.md`「3. 解除する」）。
-   最終報告には、残りの Issue を進めるために呼び出し元の作業ツリーで起動し直して渡すプロンプトを書く。
+   最終報告には、残りの Issue を進めるために呼び出し元の作業ツリーで起動し直して渡すプロンプトを書く。残りが無ければ、無いと書く。
+   着手しなかった Issue は、`PREFLIGHTED` のまま表に載せる。
 
 この種類のエージェントでは、下の「merge、close、deployment」の 3 の、セッションを移せないエージェントの扱いも当てる。
 1 回の起動で扱う Issue はその run の最後の Issue なので、「worktree に残った記録の引き継ぎ」は 5 を当て、記録が残って clean にならない worktree は残して最終報告に書く。
