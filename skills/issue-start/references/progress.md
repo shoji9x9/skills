@@ -100,11 +100,11 @@ stdin の JSON の形と更新の時点は、<https://www.antigravity.google/doc
 stdin の `session_id` は `conversation_id` と同じ値で、`set` が読む `ANTIGRAVITY_CONVERSATION_ID` と一致する。
 コマンドが 5 秒を超えると止められ、30 回続けて失敗するとそのセッションでは実行されなくなる（`/statusline enable` で戻す）。
 
-Antigravity CLI の terminal sandbox が有効なときは、シェルのツールから、許可していないホームの下の場所が見えない。
-そのため、`~/.local` などに入れた `node` と、進捗のディレクトリ（上の「Claude Code・GitHub Copilot CLI・Antigravity CLI での更新」の場所）が見えず、`set` は失敗する。
-statusline の stdin の `sandbox.enabled` が `true` なら、sandbox が有効である。
-エージェントはこの stdin を読めないので、Antigravity CLI で `set` が 127（`node` が見つからない）か 1 で終わったら、sandbox が原因である見込みが高い。進捗を出さずに作業を続け、下の許可を利用者に示す。
-有効なときに進捗を出すには、`settings.json` の `permissions.allow` に、`node` のディレクトリの読み取りと、進捗のディレクトリへの書き込みを足す。
+Antigravity CLI のシェルのツールは、ホームの下の場所の一部が見えない環境でコマンドを実行する。
+`/config` の `Sandbox Mode` が `off` の対話モードでも、`agy -p` でも、許可を足さないと `~/.local` の下に入れた `node` が見つからなかった。
+そのため、`node` と進捗のディレクトリ（上の「Claude Code・GitHub Copilot CLI・Antigravity CLI での更新」の場所）が見えず、`set` は失敗する。
+Antigravity CLI で `set` が 127（`node` が見つからない）か 1 で終わったら、進捗を出さずに作業を続け、下の許可を利用者に示す。
+進捗を出すには、`settings.json` の `permissions.allow` に、`node` のディレクトリの読み取りと、進捗のディレクトリへの書き込みを足す。
 パスは絶対パスで書く。`node` のディレクトリは `node` のバージョンを上げると変わるので、上げたら書き直す。
 許可するのは進捗のディレクトリだけなので、まだ無ければ、許可を足すときに作っておく（`set` は無いディレクトリを親から作ろうとする）。
 次の例は、`node` を mise で入れ、進捗のディレクトリをデフォルトの場所に置いたときのものである。
@@ -120,7 +120,7 @@ statusline の stdin の `sandbox.enabled` が `true` なら、sandbox が有効
 }
 ```
 
-許可を足すと、sandbox の中のコマンドがその場所を読み書きできるようになる。足す前に利用者に確かめる。
+許可を足すと、シェルのツールで実行するコマンドがその場所を読み書きできるようになる。足す前に利用者に確かめる。
 `agy -p` は statusline を表示しないので、進捗を出す手順を行わない。
 
 ### Codex の設定
