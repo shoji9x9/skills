@@ -83,12 +83,6 @@
           }
         ]
       }
-    ],
-    "PreInvocation": [
-      {
-        "type": "command",
-        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/.agents/skills/git-worktree/scripts/agy-hook-adapter.sh\" PreInvocation"
-      }
     ]
   }
 }

@@ -410,8 +410,7 @@ if result is not None:
 
 response=$(convert_output "$*") || fail "包んだ Hook の出力を変換できない（終了コード ${rc}）"
 # {"stash":...} は、次の PreInvocation で渡す案内である。残せなくても止めず、理由を出すだけにする（案内は止める理由にならない）。
-case "${response}" in
-'{"stash":'*)
+if [[ "${response}" == '{"stash":'* ]]; then
 	session=$(string_field "${payload}" session_id)
 	if ! file=$(context_file "${session}"); then
 		echo "${self}: 会話の ID（${session}）で案内を残すファイルを作れないので、案内を渡さない" >&2
@@ -419,8 +418,7 @@ case "${response}" in
 		echo "${self}: 案内を ${file} に残せない" >&2
 	fi
 	exit 0
-	;;
-esac
+fi
 if [ -n "${response}" ]; then
 	printf '%s\n' "${response}"
 fi

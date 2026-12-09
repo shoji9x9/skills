@@ -337,6 +337,7 @@ transcript を読めないときと、JSON として読めない行があると�
 `.agents/hooks.json` には、この形で応答の言語と使わない語のチェック（説明は後の段落）も登録してある。`agy` の transcript は Claude Code と形が違うので、言語のチェックは途中報告を読まず、最後の本文だけを確かめる。
 kaizen の Hook（センチネルの記録・コミット前のチェック・学びの注入）も `.agents/hooks.json` に登録してあり、kaizen に同梱した変換の処理（`skills/kaizen/scripts/agy-hook-adapter.sh`）で包む。
 git-worktree のブランチを守る Hook も同じく登録し、git-worktree に同梱した変換の処理（`skills/git-worktree/scripts/agy-hook-adapter.sh`）で包む。
+git-worktree の通知は、`tool-error-guide` の登録の PreInvocation が渡す。どのコピーも案内を同じ場所に残すので、PreInvocation は 1 つで足りる。
 同梱したものは `scripts/hooks/agy-hook-adapter.sh` のコピーで、`identical-copies.json` が 3 つを同じ内容に保つ。
 
 `agy` は MCP サーバーを `.agents/mcp_config.json` から読む。中身は `.mcp.json` と同じにする（`identical-copies.json` が確かめる）。
