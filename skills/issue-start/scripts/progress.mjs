@@ -2,12 +2,12 @@
 // 原本はこのスキルの側にあり、スキルのディレクトリから直接実行する（プロジェクトへコピーしない）。
 // 手順（いつ何を書くか・statusline の設定）は references/progress.md にある。
 //
-// set: エージェントが手順の変わり目に実行する。セッションの ID は --session か、エージェントがシェルに渡す環境変数
-// （Claude Code の CLAUDE_CODE_SESSION_ID、Copilot CLI の COPILOT_AGENT_SESSION_ID）から取る。
+// set: エージェントが手順の変わり目に実行する。セッションの ID は --session か、エージェントがシェルに渡す環境変数から取る。
+// Claude Code は CLAUDE_CODE_SESSION_ID、Copilot CLI は COPILOT_AGENT_SESSION_ID、Antigravity CLI は ANTIGRAVITY_CONVERSATION_ID を渡す。
 // 終了コードは次のとおりである。0 は書いた、1 はファイルを書けない、2 は引数の誤り（値の形・未知の名前・重複・--session の ID の形）。
 // 3 は、環境変数のセッションの ID が無いか形が違う。2 は引数を直せば変わるが、3 は呼び出し方を直しても変わらない環境の状態なので分ける。
 //
-// statusline: Claude Code と Copilot CLI の statusLine の command として起動される。場所（user@host・ディレクトリ・branch）、
+// statusline: Claude Code・Copilot CLI・Antigravity CLI の statusLine の command として起動される。場所（user@host・ディレクトリ・branch）、
 // セッション（モデル・effort・コンテキスト・費用と、stdin の JSON の session_id で選んだ進捗）、プランの利用枠（5 時間・7 日）を、
 // 色を付けて最大 3 行に出す。表示は補助なので、入力が読めなくても読めた部分だけを出して exit 0 で終わる
 // （statusline の失敗で作業を止めない）。
@@ -30,6 +30,11 @@ const USAGE = [
 // Copilot CLI の COPILOT_AGENT_SESSION_ID は `copilot help environment` に載っている。
 // Claude Code の CLAUDE_CODE_SESSION_ID は、Bash ツールの子プロセスの環境変数で実在を確かめた。
 const SESSION_ENV = ["CLAUDE_CODE_SESSION_ID", "COPILOT_AGENT_SESSION_ID"];
+// Antigravity CLI（agy）の ANTIGRAVITY_CONVERSATION_ID は、run_command の子プロセスの環境変数で実在を確かめた。
+// agy は、起動したプロセスの環境変数を run_command に引き継ぐ。Claude Code から起動した agy では、CLAUDE_CODE_SESSION_ID も残る。
+// 逆に、agy から起動した Claude Code では ANTIGRAVITY_CONVERSATION_ID が残る。どちらが今のエージェントかを環境変数では見分けられない。
+// そのため、ANTIGRAVITY_CONVERSATION_ID とほかの ID が両方あるときは、親のセッションのファイルを書き換えないように、どちらも使わない。
+const AGY_SESSION_ENV = "ANTIGRAVITY_CONVERSATION_ID";
 // ファイル名に使うので、パスの区切りや `..` を含む値を受け付けない。
 const SESSION_FORM = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
 const LABEL_MAX = 40;
@@ -142,9 +147,19 @@ export function resolveSession(given, env) {
       ? { session: given }
       : { error: "--session の ID に、使えない文字がある", code: 2 };
   }
-  const session = SESSION_ENV.map((name) => env[name]).find(Boolean);
+  const agy = env[AGY_SESSION_ENV];
+  const other = SESSION_ENV.map((name) => env[name]).find(Boolean);
+  if (agy && other)
+    return {
+      error: `${AGY_SESSION_ENV} とほかのエージェントのセッションの ID が両方あり、どちらのセッションかを決められない（--session で渡す）`,
+      code: 3,
+    };
+  const session = agy || other;
   if (!session)
-    return { error: `セッションの ID が無い（--session か ${SESSION_ENV.join("・")}）`, code: 3 };
+    return {
+      error: `セッションの ID が無い（--session か ${[...SESSION_ENV, AGY_SESSION_ENV].join("・")}）`,
+      code: 3,
+    };
   if (!SESSION_FORM.test(session))
     return { error: "環境変数のセッションの ID に、使えない文字がある", code: 3 };
   return { session };
@@ -246,15 +261,18 @@ export function formatProgress({ done, total, label }) {
 }
 
 /**
- * 費用を表示の形にする。Claude Code は USD（cost.total_cost_usd）、Copilot CLI は premium requests の数（cost.total_premium_requests）を渡す。
- * Claude Code の stdin の形は https://code.claude.com/docs/en/statusline にある。Copilot CLI の stdin の形は公式の文書で確かめていないので、
+ * 費用を表示の形にする。Claude Code は USD（cost.total_cost_usd）、Antigravity CLI は USD（cost.total_usd）、
+ * Copilot CLI は premium requests の数（cost.total_premium_requests）を渡す。
+ * Claude Code の stdin の形は https://code.claude.com/docs/en/statusline に、Antigravity CLI の形は
+ * https://www.antigravity.google/docs/cli/statusline にある。Copilot CLI の stdin の形は公式の文書で確かめていないので、
  * 名前が違っても表示しないだけで止まらない形にしている。
  * @param {unknown} cost
  * @returns {string | undefined}
  */
 export function formatCost(cost) {
   if (!isRecord(cost)) return undefined;
-  const { total_cost_usd: usd, total_premium_requests: requests } = cost;
+  const { total_cost_usd: claudeUsd, total_usd: agyUsd, total_premium_requests: requests } = cost;
+  const usd = claudeUsd ?? agyUsd;
   if (typeof usd === "number" && Number.isFinite(usd)) return `$${usd.toFixed(2)}`;
   if (typeof requests === "number" && Number.isFinite(requests)) return `${requests} premium`;
   return undefined;
@@ -463,13 +481,15 @@ function locationLine(cwd, branch, at) {
 
 /**
  * モデルと effort を、区切らずに 1 つの項目（`Opus effort:high`）にする。どちらも無ければ空にする。
+ * effort は、Claude Code では effort.level に、Antigravity CLI では model.effort にある。
  * @param {Record<string, unknown>} input
  * @param {boolean} color
  * @returns {string}
  */
 function modelPart(input, color) {
   const model = cleanLabel(textOf(pick(input, ["model", "display_name"])));
-  const effort = textOf(pick(input, ["effort", "level"]));
+  const effort =
+    textOf(pick(input, ["effort", "level"])) || textOf(pick(input, ["model", "effort"]));
   return [
     model && paint(model, COLORS.model, color),
     effort && paint(`effort:${effort}`, COLORS.effort, color),

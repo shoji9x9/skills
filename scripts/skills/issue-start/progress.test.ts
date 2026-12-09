@@ -73,6 +73,37 @@ test("set は、Copilot CLI のセッションの ID も読み、--session が�
   expect(readSaved(dir, "copilot-1")).toMatchObject({ done: 0 });
 });
 
+test("set は、Antigravity CLI の会話の ID の名前で進捗を書く", () => {
+  const dir = makeTempDir("progress-");
+  const env = { ISSUE_START_PROGRESS_DIR: dir, ANTIGRAVITY_CONVERSATION_ID: "agy-1" };
+  expect(run(setArgs("1", "4"), { env }).code).toBe(0);
+  expect(readSaved(dir, "agy-1")).toMatchObject({ done: 1, total: 4 });
+});
+
+// Claude Code から起動した agy では、agy の run_command に CLAUDE_CODE_SESSION_ID も引き継がれる（Issue #1250 の実測）。
+// 逆向き（agy から起動した Claude Code）と見分けられないので、どちらのファイルも書かない。
+test.each([
+  { other: "CLAUDE_CODE_SESSION_ID", value: SESSION },
+  { other: "COPILOT_AGENT_SESSION_ID", value: "copilot-1" },
+])(
+  "set は、ANTIGRAVITY_CONVERSATION_ID と $other が両方あれば、exit 3 で止まり、どちらのファイルも書かない",
+  ({ other, value }) => {
+    const dir = makeTempDir("progress-");
+    const env = {
+      ISSUE_START_PROGRESS_DIR: dir,
+      ANTIGRAVITY_CONVERSATION_ID: "agy-1",
+      [other]: value,
+    };
+    const r = run(setArgs("1", "4"), { env });
+    expect(r.code).toBe(3);
+    expect(r.stderr).toContain("どちらのセッションかを決められない");
+    expect(readdirSync(dir)).toEqual([]);
+    // --session で渡せば書ける。
+    expect(run([...setArgs("1", "4"), "--session", "agy-1"], { env }).code).toBe(0);
+    expect(readdirSync(dir)).toEqual(["agy-1.json"]);
+  },
+);
+
 test("set は、同じセッションの進捗を上書きし、全体の数を後から増やせる", () => {
   const dir = makeTempDir("progress-");
   run(setArgs("2", "5"), { env: claudeEnv(dir) });
@@ -263,6 +294,31 @@ test("statusline は、Copilot CLI の入力では premium requests の数とコ
   });
   const r = run(["statusline"], { env: { ISSUE_START_PROGRESS_DIR: dir }, stdin });
   expect(r.stdout).toBe("ctx:12% | 4 premium\n");
+});
+
+// 形は https://www.antigravity.google/docs/cli/statusline にある。session_id は conversation_id と同じ値である。
+test("statusline は、Antigravity CLI の入力では model.effort と cost.total_usd を出し、会話の ID で進捗を選ぶ", () => {
+  const dir = makeTempDir("progress-");
+  writeFileSync(
+    join(dir, "agy-1.json"),
+    JSON.stringify({ done: 2, total: 5, label: "実装", branch: "feature/1250-x" }),
+  );
+  const stdin = JSON.stringify({
+    cwd: "/home/u/repo",
+    session_id: "agy-1",
+    conversation_id: "agy-1",
+    model: { id: "m", display_name: "Gemini", effort: "low" },
+    context_window: { used_percentage: 21 },
+    cost: { total_usd: 0.5, estimated: true },
+  });
+  const r = run(["statusline"], {
+    env: { ISSUE_START_PROGRESS_DIR: dir },
+    stdin,
+    branch: "feature/1250-x",
+  });
+  expect(r.stdout).toBe(
+    "~/repo (feature/1250-x)\nGemini effort:low | ctx:21% | $0.50 | [████░░░░░░] 40% 実装\n",
+  );
 });
 
 test("statusline は、記録した branch と今の branch が違えば進捗を出さず、費用の後ろに区切りを残さない", () => {
