@@ -135,6 +135,7 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 1. worktree が clean であることを確かめる。dirty なら削除せず、絶対パスと残りの作業を報告する。
 2. セッションがその worktree の中にいるなら、先に出る（`ExitWorktree` の `action: "keep"`）。
    中にいるまま解除すると、解除は成功し、自分の作業ディレクトリごと消える。
+   会話の途中で出られないエージェント（Antigravity CLI）は、worktree の中の作業をすべて終えてから中で解除し、後の確認と削除は `git -C <元のリポジトリのルート>` で行う。
 3. `git worktree remove` で解除する。
 4. `git worktree list` をもう一度実行して、解除されたことを確かめる。
 5. 名前が完全一致した ref だけを削除する。glob は使わない。

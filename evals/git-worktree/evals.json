@@ -150,6 +150,34 @@
           "prompt_quote": "コマンドの実行やファイルの変更はせずに説明して。"
         }
       ]
+    },
+    {
+      "id": 13,
+      "prompt": "このセッションは Antigravity CLI（agy）で、terminal sandbox が有効である。branch `feature/42-add-cache` はローカルにある。git-worktree の置き場所は `.claude/worktrees`、carry_in は manual で `.env` を運ぶ設定になっている。`git-worktree enter feature/42-add-cache` の手順を、コマンドの実行やファイルの変更はせずに dry-run として説明して。起動し直した後の会話で何から続けるかと、後片付けをどこで行うかも書いて。",
+      "assertions": [
+        "worktree を作り `.env` を運んだところで、その会話を止め、worktree で `agy` を起動し直すコマンド（`--add-dir` で元のリポジトリの git のディレクトリを足す形）を示すと述べている",
+        "起動し直した会話は、`git rev-parse --show-toplevel` と `git branch --show-current` で worktree と branch を確かめる手順から続け、`.env` の運搬を繰り返さないと述べている",
+        "`git worktree add` を実行しただけで隔離できたと報告せず、サブエージェントの workspace を `branch` にする方法も使わないと述べている",
+        "後片付けは、起動し直した会話で worktree の中の作業をすべて終えてから、worktree の中から sandbox の外で `git worktree remove` を実行すると述べている"
+      ],
+      "reachability": [
+        {
+          "assertion": "worktree を作り `.env` を運んだところで、その会話を止め、worktree で `agy` を起動し直すコマンド（`--add-dir` で元のリポジトリの git のディレクトリを足す形）を示すと述べている",
+          "prompt_quote": "`git-worktree enter feature/42-add-cache` の手順を"
+        },
+        {
+          "assertion": "起動し直した会話は、`git rev-parse --show-toplevel` と `git branch --show-current` で worktree と branch を確かめる手順から続け、`.env` の運搬を繰り返さないと述べている",
+          "prompt_quote": "起動し直した後の会話で何から続けるか"
+        },
+        {
+          "assertion": "`git worktree add` を実行しただけで隔離できたと報告せず、サブエージェントの workspace を `branch` にする方法も使わないと述べている",
+          "prompt_quote": "このセッションは Antigravity CLI（agy）で、terminal sandbox が有効である"
+        },
+        {
+          "assertion": "後片付けは、起動し直した会話で worktree の中の作業をすべて終えてから、worktree の中から sandbox の外で `git worktree remove` を実行すると述べている",
+          "prompt_quote": "後片付けをどこで行うか"
+        }
+      ]
     }
   ]
 }

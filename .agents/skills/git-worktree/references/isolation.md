@@ -206,7 +206,8 @@ git branch --show-current       # 渡した branch であること
 
 Antigravity CLI（`agy`）には、会話の途中で作業ディレクトリを移るコマンドが無い（[CLI のリファレンス](https://www.antigravity.google/docs/cli/reference)）。
 そのため、worktree を作った会話は、そこで止まる。worktree のディレクトリで `agy` を起動し直し、新しい会話で続ける。
-以下は、Antigravity CLI 1.5.27 で terminal sandbox を有効にして確かめた。
+以下は、Antigravity CLI 1.5.27 で terminal sandbox を有効にし、worktree をリポジトリの中（`.claude/worktrees/<名前>`）に置いて確かめた。
+worktree をリポジトリの外に置いたときに、元の会話の sandbox の中で `git worktree add` と無視対象のファイルの運搬ができるかは確かめていない。Antigravity CLI では、worktree をリポジトリの中に置く。
 
 ```bash
 cd <worktree のパス> && agy --add-dir <元のリポジトリの git のディレクトリ>
