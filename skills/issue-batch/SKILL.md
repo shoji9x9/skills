@@ -156,8 +156,10 @@ preflight で Issue ごと外した `EXCLUDED` は、表の「対象から外し
 `DONE` は、次のすべてを確かめた場合だけ使う。PR が `MERGED`、Issue が `CLOSED`、deployment が成功したか根拠があって対象外である、local と remote の branch を削除した。
 worktree に残った記録の引き継ぎ先が merge されずに run が終わると、その Issue は `BRANCH_CLEANUP` のまま残る（`references/orchestration.md`「worktree に残った記録の引き継ぎ」の 5）。
 その Issue は `DONE` にせず `BLOCKED` として載せ、worktree の絶対パスと残りの作業を書く。
-会話の途中で worktree に移れないエージェント（Antigravity CLI）では、起動し直しを待って止めた Issue の停止の理由に「起動し直し待ち」と書く。
-表の後には、起動し直すコマンドと次の会話に渡すプロンプトを載せる（`references/orchestration.md`「会話の途中で worktree に移れないエージェント」）。
+会話の途中で worktree に移れないエージェント（Antigravity CLI）では、最終報告を会話の種類で書き分ける（`references/orchestration.md`「会話の途中で worktree に移れないエージェント」）。
+起動し直しを待って止める会話は、その Issue の停止の理由に「起動し直し待ち」と書き、表の後に manifest のパス・起動し直すコマンド・その 1 件だけを渡すプロンプトを載せる。
+起動し直した会話は、表の後に、残りの Issue を進めるプロンプトを載せる。残りが無ければ、無いと書く。
+どちらの会話でも、着手しなかった Issue は最後の状態（未着手なら `PREFLIGHTED`）のまま表に載せる。
 
 ## 利用者への確認
 
