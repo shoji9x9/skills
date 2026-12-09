@@ -578,7 +578,9 @@ describe.each(parsers)("JSON を $name で読む", ({ path }) => {
       ["空", ""],
     ])("PreToolUse の入力が%sなら、包んだ Hook を実行せずに deny で止める", (_label, input) => {
       const r = run("PreToolUse", input, { path });
-      expect(json(r.stdout).decision).toBe("deny");
+      const out = json(r.stdout);
+      expect(out.decision).toBe("deny");
+      expect(out.reason).toContain("読めない");
       expect(r.received).toBeUndefined();
       expect(r.status).toBe(0);
     });
@@ -766,7 +768,10 @@ describe.each(parsers)("PreToolUse の案内を PreInvocation で渡す（$name�
 describe("引数と環境", () => {
   test("jq も python3 も無ければ、PreToolUse は deny で止める", () => {
     const r = run("PreToolUse", shell("ls"), { path: noParserPath });
-    expect(json(r.stdout).decision).toBe("deny");
+    // エージェントが原因を読めるように、理由の文に jq と python3 を書く。
+    const out = json(r.stdout);
+    expect(out.decision).toBe("deny");
+    expect(out.reason).toContain("jq も python3 も無い");
     expect(r.stderr).toContain("jq も python3 も無い");
     expect(r.received).toBeUndefined();
   });

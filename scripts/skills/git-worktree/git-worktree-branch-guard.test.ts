@@ -342,6 +342,44 @@ describe("Copilot が .claude/settings.json の登録として呼んだとき", 
   });
 });
 
+// jq も python3 も無い環境では、branch を作るかを判定できない。警告なしに何もしない状態を作らないように、
+// 判定できないことを stderr とエージェントへの文で知らせる。bash 以外のコマンドを置かない PATH で起動する。
+describe("jq も python3 も無いとき", () => {
+  const bashPath = spawnSync("bash", ["-c", "command -v bash"], {
+    timeout: CHILD_TIMEOUT_MS,
+    encoding: "utf8",
+  }).stdout.trim();
+  const emptyPath = makeSharedTempDir("worktree-guard-no-parser-");
+  function runWithoutParser(payload: unknown) {
+    const result = spawnSync(bashPath, [script], {
+      timeout: CHILD_TIMEOUT_MS,
+      input: JSON.stringify(payload),
+      encoding: "utf8",
+      env: { ...process.env, PATH: emptyPath },
+    });
+    return {
+      status: result.status,
+      stdout: (result.stdout ?? "").trim(),
+      stderr: result.stderr ?? "",
+    };
+  }
+
+  test("worktree を含む呼び出しには、判定できないことを stderr と additionalContext で知らせる", () => {
+    const { status, stdout, stderr } = runWithoutParser(
+      bash("git worktree add -b feature/1-x ../x"),
+    );
+    expect(status).toBe(0);
+    expect(stderr).toContain("jq も python3 も無い");
+    const parsed = parseJsonAs<{ hookSpecificOutput: { additionalContext: string } }>(stdout);
+    expect(parsed.hookSpecificOutput.additionalContext).toContain("jq も python3 も無い");
+  });
+
+  test("worktree を含まない呼び出しには、何も出さない", () => {
+    const { status, stdout, stderr } = runWithoutParser(bash("ls"));
+    expect({ status, stdout, stderr }).toEqual({ status: 0, stdout: "", stderr: "" });
+  });
+});
+
 // 事前の絞り込みは、Hook の入力のうちツールの名前と入力（`tool_name`・`tool_input`・Copilot の `toolArgs`）だけを見る（Issue #678）。
 // 入力の全体を見ると、`.claude/worktrees/<name>` の中のセッションでは、`cwd` の語ですべての呼び出しが jq / python3 まで進む。
 // 出力はどちらも空なので、jq と python3 を、起動を記録してから実体を実行するスクリプトに差し替えて、起動したかで確かめる。

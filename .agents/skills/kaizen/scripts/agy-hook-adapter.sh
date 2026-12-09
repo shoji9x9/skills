@@ -58,12 +58,18 @@ set -uo pipefail
 
 self="agy-hook-adapter"
 event="${1:-}"
-deny_unreadable='{"decision":"deny","reason":"agy-hook-adapter: 入力を Claude Code の形に変換できないので、包んだ Hook を実行せずに止めた。stderr を見てください"}'
-
+# 止めた理由を、エージェントが原因（jq も python3 も無い、など）を読めるように deny の reason に入れる。
+# jq も python3 も無いときにも使うので、JSON の文字列はシェルだけでエスケープする。
 fail() { # $1: 理由。PreToolUse なら止め、それ以外は理由を出すだけにする
 	echo "${self}: $1" >&2
 	if [ "${event}" = "PreToolUse" ]; then
-		printf '%s\n' "${deny_unreadable}"
+		local s="${self}: $1。そのため、ツールの呼び出しを止めた"
+		s=${s//\\/\\\\}
+		s=${s//\"/\\\"}
+		s=${s//$'\n'/\\n}
+		s=${s//$'\r'/\\r}
+		s=${s//$'\t'/\\t}
+		printf '{"decision":"deny","reason":"%s"}\n' "${s}"
 	fi
 	exit 0
 }

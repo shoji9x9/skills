@@ -136,8 +136,10 @@ for field in (s(data.get("tool_name") or data.get("toolName")), s(args.get("comm
 }
 
 extracted=0
+parser_found=0
 for interp in jq python3; do
 	command -v "${interp}" >/dev/null 2>&1 || continue
+	parser_found=1
 	out=$(extract_with "${interp}") || out=""
 	[ -n "${out}" ] || continue
 	{
@@ -166,9 +168,18 @@ if [ -n "${COPILOT_CLI:-}" ] && [ "${claude_settings_shape}" = "1" ]; then
 	exit 0
 fi
 
-# jq も python3 も無い環境では、構造として取り出せないので通知しない。
+# jq も python3 も無い環境では、構造として取り出せないので、branch を作るかを判定しない。
 # ここで文字列だけの照合に切り替えると、コマンド文字列の中の `worktree` に反応し、無関係な呼び出しに
 # 通知を出し続ける（通知が信頼されなくなる方が、見逃すより損失が大きい）。
+# 代わりに、判定できないことを stderr とエージェントへの文で知らせ、警告なしに何もしない状態を作らない。
+# 知らせるのは、`worktree` を含んで上の絞り込みを通った呼び出しだけである。payload の形を読めないので、
+# Claude Code と Codex の形（additionalContext）で出す。Copilot はこの欄を読まないので、stderr だけが残る。
+if [ "${parser_found}" -eq 0 ]; then
+	no_parser="git-worktree: jq も python3 も無いので、この呼び出しが branch を作る git worktree add かを判定できません。ブランチを守る通知を受けるには、jq か python3 を入れてください。"
+	echo "${no_parser}" >&2
+	printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"%s"}}\n' "${no_parser}"
+	exit 0
+fi
 [ "${extracted}" -eq 1 ] || exit 0
 
 # --- 検出 ---------------------------------------------------------------------

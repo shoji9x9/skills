@@ -1,5 +1,6 @@
 {
   "groups": [
+    [".agents/mcp_config.json", ".mcp.json"],
     [
       "skills/pr-finalize-loop/references/review-threads.md",
       "skills/pr-review-handle/references/review-threads.md"
@@ -385,6 +386,11 @@
       "evals/spec-parity/fixtures/verify-overflow/setup.sh",
       "evals/spec-parity/fixtures/verify-rewritten-noise/setup.sh",
       "evals/spec-parity/fixtures/verify-unapproved/setup.sh"
+    ],
+    [
+      "scripts/hooks/agy-hook-adapter.sh",
+      "skills/git-worktree/scripts/agy-hook-adapter.sh",
+      "skills/kaizen/scripts/agy-hook-adapter.sh"
     ]
   ]
 }

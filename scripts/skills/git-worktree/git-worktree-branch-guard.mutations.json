@@ -64,6 +64,17 @@
       "replace": "",
       "occurrences": 1,
       "expect_failing": ["通知の文は、branch が作られた後に読んだときの回復の手順を案内する"]
+    },
+    {
+      "id": "WT-NO-PARSER-SILENT",
+      "why": "jq も python3 も無いことを知らせない（判定できないまま、警告なしに通知しない）",
+      "file": "skills/git-worktree/scripts/git-worktree-branch-guard.sh",
+      "find": "if [ \"${parser_found}\" -eq 0 ]; then",
+      "replace": "if false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "jq も python3 も無いとき worktree を含む呼び出しには、判定できないことを stderr と additionalContext で知らせる"
+      ]
     }
   ]
 }

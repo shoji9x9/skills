@@ -54,9 +54,12 @@ Copilot は、`.github/hooks/` に加えて `.claude/settings.json` の Hook も
 Copilot は、PascalCase のイベント名で書いた登録（`.claude/settings.json` の形）にだけ `hook_event_name` を入れる（<https://docs.github.com/en/copilot/reference/hooks-reference>）。
 そのため、`.github/hooks/` の登録は、下の例のとおり camelCase の `preToolUse` で書く。PascalCase で書くと、その登録も何もせずに終わる。
 
-`jq` も `python3` も無い環境では、payload を構造として取り出せないので、何も通知しない。
+`jq` も `python3` も無い環境では、payload を構造として取り出せないので、branch を作る呼び出しかを判定しない。
 ここでコマンドの文字列をそのまま照合する方法に切り替えると、`worktree` を含むだけの無関係な呼び出しに通知を出し続け、
 通知そのものが無視されるようになる。
+代わりに、`worktree` を含む呼び出しには、判定できないことと `jq` か `python3` を入れることを、stderr と `additionalContext` で知らせる。
+警告なしに何もしないと、通知が出ないことを「branch を作る呼び出しが無かった」と区別できないからである。
+payload の形を読めないので、この文は Claude Code と Codex の形で出す。Copilot はこの欄を読まないので、stderr だけが残る。
 
 ## 手順
 
