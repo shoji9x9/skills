@@ -41,7 +41,7 @@ Copilot の `preToolUse` の出力は、許可の判定だけに使うもので�
 Antigravity CLI の PreToolUse も `decision` だけを受け付け、止めずにエージェントへ文を渡す欄を持たない。
 `ask` は使わない。`agy` は、対話でも `agy -p` でも、`ask` を受けて確認を求めずにコマンドを実行した。`agy -p` では、理由の文もエージェントに届かなかった（agy 1.5.27 で確かめた）。
 そこで変換の処理は、`additionalContext` を会話ごとのファイルに残し、コマンドを実行した後、次にモデルを呼ぶ前（`PreInvocation`）に渡す。
-エージェントは、`git worktree add` を実行した後に通知を読む。commit する前なら、Issue との紐付けを作り直せる（`references/isolation.md`「作らせてしまった後の回復」）。
+エージェントは、`git worktree add` を実行した後に通知を読む。Issue との紐付けを作り直せるかは、`references/isolation.md`「作らせてしまった後の回復」の条件で決まる。
 
 **スクリプトは常に exit 0 で終える。** Copilot は 0 以外の終了（timeout を除く）を deny として扱い、ツールの呼び出しを止める。
 通知が目的の hook が、ツールの呼び出しを止めてはいけない。
