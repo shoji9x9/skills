@@ -14,10 +14,8 @@
         { "glob": "AGENTS.md" },
         { "glob": "CLAUDE.md", "note": "`AGENTS.md` を読み込むだけ" },
         { "glob": ".github/copilot-instructions.md", "note": "`AGENTS.md` を参照するだけ" },
-        {
-          "glob": ".agents/AGENTS.md",
-          "note": "Antigravity CLI に文章の規約と作業の原則を取り込ませるだけ"
-        }
+        { "glob": ".agents/AGENTS.md", "note": "Antigravity CLI に文章の規約を取り込ませるだけ" },
+        { "glob": ".agents/GEMINI.md", "note": "Antigravity CLI に作業の原則を取り込ませるだけ" }
       ]
     },
     {

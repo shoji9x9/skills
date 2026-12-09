@@ -1,7 +1,7 @@
 # 作業で守る原則
 
 どのファイルを触る作業でも守る原則を置く。`AGENTS.md` が要点を書き、ここに箇条の全体を置く。
-Claude Code は `AGENTS.md` の取り込みでセッション開始時に読み込み、Antigravity CLI は `.agents/AGENTS.md` から取り込む。他のエージェントはこのファイルを開いて従う。
+Claude Code は `AGENTS.md` の取り込みでセッション開始時に読み込み、Antigravity CLI は `.agents/GEMINI.md` から取り込む。他のエージェントはこのファイルを開いて従う。
 各原則の理由と実例は [`agent-workflow.md`](agent-workflow.md) にある。
 
 ## 確かめ方

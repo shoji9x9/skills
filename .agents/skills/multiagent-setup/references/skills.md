@@ -10,6 +10,7 @@
 ```
 
 Copilot は `.agents/skills/` と `.claude/skills/` の両方を参照するので、追加の対応は要らない。
+Antigravity（CLI の `agy` とデスクトップアプリ）は、`.agents/skills/` の直下の実体のディレクトリを読む。シンボリックリンクにしたスキルは一覧に出ないので、実体は `.agents/skills/` に置く。
 
 ## 初期セットアップ
 
@@ -18,6 +19,7 @@ Copilot は `.agents/skills/` と `.claude/skills/` の両方を参照するの�
 - `AGENTS.md`
 - `CLAUDE.md`
 - `.github/copilot-instructions.md`
+- `.agents/AGENTS.md`（Antigravity を対象にするとき）
 - `README.md`
 
 ファイルがすでにあれば上書きせず、更新するかをユーザーに確かめる。

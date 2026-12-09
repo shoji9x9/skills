@@ -35,7 +35,8 @@
 
 プロジェクトが基本として常に読み込む、指示のドキュメントである。構成によって、どのファイルかが変わる。
 
-- マルチエージェントの構成: `AGENTS.md`（`CLAUDE.md` と `.github/copilot-instructions.md` には差分だけを書く）
+- マルチエージェントの構成: `AGENTS.md`（`CLAUDE.md`・`.github/copilot-instructions.md`・`.agents/AGENTS.md` には差分だけを書く）
+- Antigravity だけを使う: `AGENTS.md`（Antigravity は `.agents/AGENTS.md` も読む）
 - Claude Code だけを使う: `CLAUDE.md`
 - GitHub Copilot だけを使う: `.github/copilot-instructions.md`
 

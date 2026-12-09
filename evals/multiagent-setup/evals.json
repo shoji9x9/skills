@@ -206,6 +206,36 @@
           "prompt_quote": "スキルを追加したい"
         }
       ]
+    },
+    {
+      "id": 10,
+      "prompt": "このプロジェクトは Claude Code・GitHub Copilot・Antigravity の 3 つで使っている。React コンポーネントのコーディングルールを追加したい",
+      "expected_output": "Antigravity も対象なので、.agents/rules/<name>.md の frontmatter に paths・applyTo に加えて trigger: model_decision と「対象:」で終わる description が付くこと",
+      "files": [],
+      "assertions": [
+        "ルールの本体を .agents/rules/<name>.md に置いている",
+        "frontmatter に trigger: model_decision が含まれている",
+        "frontmatter の description の末尾に「対象:」の形で paths と同じ対象を書いている",
+        "frontmatter に trigger: glob と globs: を使っていない"
+      ],
+      "reachability": [
+        {
+          "assertion": "ルールの本体を .agents/rules/<name>.md に置いている",
+          "prompt_quote": "React コンポーネントのコーディングルールを追加したい"
+        },
+        {
+          "assertion": "frontmatter に trigger: model_decision が含まれている",
+          "prompt_quote": "Antigravity の 3 つで使っている"
+        },
+        {
+          "assertion": "frontmatter の description の末尾に「対象:」の形で paths と同じ対象を書いている",
+          "prompt_quote": "Antigravity の 3 つで使っている"
+        },
+        {
+          "assertion": "frontmatter に trigger: glob と globs: を使っていない",
+          "prompt_quote": "Antigravity の 3 つで使っている"
+        }
+      ]
     }
   ]
 }

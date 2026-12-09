@@ -27,13 +27,16 @@ test("取り込むファイルはすべて実在する", () => {
   for (const path of imports) expect(existsSync(join(repoRoot, path)), path).toBe(true);
 });
 
-// Antigravity CLI は AGENTS.md の `@path` を展開せず、.agents/AGENTS.md の `@[label](path)` だけを展開する（Issue #1243 の実測）。
-// パスは .agents/AGENTS.md からの相対で書く。片方だけに足すと、Antigravity CLI にだけ規約が届かないが、何もエラーにならない。
-test("実リポジトリ: .agents/AGENTS.md は AGENTS.md と同じファイルを @[label](path) で取り込む", () => {
-  const agyDir = join(repoRoot, ".agents");
-  const agy = readFileSync(join(agyDir, "AGENTS.md"), "utf8");
-  const agyImports = [...agy.matchAll(/^@\[[^\]]*\]\(([^)\s]+)\)$/gm)].map((m) =>
-    relative(repoRoot, join(agyDir, m[1])),
-  );
+// Antigravity CLI は AGENTS.md の `@path` を展開せず、.agents/AGENTS.md と .agents/GEMINI.md の `@[label](path)` だけを展開する
+// （Issue #1243 の実測）。パスは .agents/ からの相対で書く。片方だけに足すと、Antigravity CLI にだけ規約が届かないが、何もエラーにならない。
+const agyEntries = ["AGENTS.md", "GEMINI.md"].map((name) => join(".agents", name));
+
+test("実リポジトリ: .agents/AGENTS.md と .agents/GEMINI.md は、合わせて AGENTS.md と同じファイルを @[label](path) で取り込む", () => {
+  const agyImports = agyEntries.flatMap((entry) => {
+    const text = readFileSync(join(repoRoot, entry), "utf8");
+    return [...text.matchAll(/^@\[[^\]]*\]\(([^)\s]+)\)$/gm)].map((m) =>
+      relative(repoRoot, join(repoRoot, ".agents", m[1])),
+    );
+  });
   expect(agyImports.toSorted()).toEqual(imports.toSorted());
 });
