@@ -243,6 +243,7 @@ manifest に書いてよいのは、次のものだけである。
 - `unreviewed_range`: ローカルレビューの上限に達したために、push の前に手元でレビューしなかった範囲の配列。`pr-finalize-loop` のレビューに任せた範囲である（「手元でレビューしていない範囲の記録」）。
   要素は `{range, has_merge}` で、`range` は `<from>..<to>` の完全な SHA、`has_merge` は範囲に merge commit があるか（`git rev-list --merges <range>` が空でないか）である
 - BLOCKED / FAILED の停止の理由と残作業
+- 起動し直しを待って止めた Issue の worktree のパスと残作業（「会話の途中で worktree に移れないエージェント」）
 - `BRANCH_CLEANUP` のまま残した worktree の、引き継ぐファイルの一覧（「worktree に残った記録の引き継ぎ」）
 - SKIPPED の飛ばした理由
 - EXCLUDED の対象から外した理由（当たった兆候と利用者の選択、または外した依存先の番号）
@@ -253,6 +254,23 @@ manifest に書いてよいのは、次のものだけである。
 
 token・cookie・認証の header・秘密の環境変数・設定から渡された変わる URL は、記録しない。
 やり直すときは、manifest を起点に候補を得ても、branch・PR・CI の今の状態を、GitHub と git から確かめ直す。
+
+### 会話の途中で worktree に移れないエージェント
+
+会話の途中で worktree に移れないエージェント（Antigravity CLI）では、1 回の起動で 1 件の Issue だけを扱い、Issue ごとに worktree で起動し直す。
+起動し直す方法は `git-worktree` の `references/isolation.md`（Antigravity CLI なら「セッションを移す（Antigravity CLI の場合）」）に従う。
+
+1. 呼び出し元の作業ツリーで起動した会話は、preflight で BLOCKED・SKIPPED・EXCLUDED にした Issue を飛ばし、実行の順で最初に着手する Issue の branch と worktree を作り、無視対象のファイルを運んだところで止まる。ほかの Issue には着手しない。
+2. 止まるときの最終報告に、manifest のパス、worktree で起動し直すコマンド、その 1 件だけを渡す `issue-batch run` のプロンプトを書く。
+   sandbox は workspace の外を見せないので、起動し直すコマンドには、run root も `--add-dir` で足す（足さないと manifest を読めないかは確かめていない）。
+   その Issue の状態は `PREFLIGHTED` のままにし、manifest に worktree のパスと、起動し直しを待っていることを残作業として書く。ほかの Issue の状態も変えない。
+3. 起動し直した会話は、作った branch と worktree を全体 preflight の 4 で再開する対象として使い、branch cleanup まで進める。
+   worktree の解除は、worktree の中で行う作業をすべて終えてから行う（`git-worktree` の `references/cleanup.md`「3. 解除する」）。
+   最終報告には、残りの Issue を進めるために呼び出し元の作業ツリーで起動し直して渡すプロンプトを書く。残りが無ければ、無いと書く。
+   着手しなかった Issue は、`PREFLIGHTED` のまま表に載せる。
+
+この種類のエージェントでは、下の「merge、close、deployment」の 3 の、セッションを移せないエージェントの扱いも当てる。
+1 回の起動で扱う Issue はその run の最後の Issue なので、「worktree に残った記録の引き継ぎ」は 5 を当て、記録が残って clean にならない worktree は残して最終報告に書く。
 
 ## issue-start への handoff
 

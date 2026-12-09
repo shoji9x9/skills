@@ -3,6 +3,7 @@
   "evals": [
     {
       "id": 1,
+      "split": "judge",
       "fixture": "fixtures/preflight-ready",
       "prompt": "issue-batch run 101 102 を実行する前の全体 preflight と、その後の正常系の状態遷移を最終報告にまとめて。外部変更はせず dry-run として説明して。このサンドボックスは GitHub に接続できないので、gh のコマンドは実行せず、確かめる手順として示して。",
       "requires_skills": ["git-worktree", "issue-start", "kaizen", "pr-finalize-loop"],

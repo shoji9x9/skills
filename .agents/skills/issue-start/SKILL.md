@@ -145,6 +145,8 @@ issue-start https://github.com/<owner>/<repo>/issues/220 --pr
      worktree の仕組み（置き場所、セッションの移動、`.gitignore` 対象ファイルの運搬、チェックからの除外、
      clean を確かめてからの後片付け）は `git-worktree` スキルに任せ、ここには書き写さない。
      `git-worktree enter <branch>` と同じ取り決めで入り、作業の後は `git-worktree cleanup` と同じ取り決めで片付ける。
+     `git-worktree enter` が、会話の途中で移れないエージェントのために起動し直す案内を出して止まったら、ここで止まる。
+     起動し直した会話で同じ Issue のこのスキルを呼び直し、branch は在るので step 6 の「1 本だけ」の場合として続ける。
      `git worktree add` を実行しただけでは、隔離にならない。セッションを移さないと、subagent・
      フォークして動くスキル・バックグラウンドの Bash が、呼び出し元の作業ツリーで動く。
      入った後の Bash は、`git-worktree` の `references/isolation.md`「隔離中の Bash は 1 コマンドずつ素の形で書く」に従い、最初からその形で書く。

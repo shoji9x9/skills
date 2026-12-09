@@ -78,6 +78,7 @@ run の途中で判断待ちの `BLOCKED` にならないよう、run の前に�
    呼び出し元の worktree を checkout せず、Issue ごとに一意な隔離した worktree を `git-worktree` の取り決めで用意して、セッションを移す。
    branch を作る前に、その Issue の担当者を確かめ、自分を割り当てて読み直す（`references/orchestration.md`「issue-start への handoff」の 1。割り当てができなければ、branch も worktree も作らない）。
    置き場所は `git-worktree setup` の決定に従う。Issue ごとに worktree を移るので、リポジトリの中に置く必要がある。
+   会話の途中で worktree に移れないエージェント（Antigravity CLI）では、1 回の起動で 1 件を扱う（`references/orchestration.md`「会話の途中で worktree に移れないエージェント」）。
 4. 各 Issue を実行の順に `issue-start` の取り決めで実装し、次に進める。
    現在のエージェントのローカルレビュー、必要な検証、browser-test、`kaizen extract --current --record-pending`、commit・push・PR の作成である。
    Claude Code では、範囲を渡すために、ローカルレビューの前に変更を commit する（`references/orchestration.md`「ローカルレビュー」）。
@@ -154,6 +155,10 @@ preflight で Issue ごと外した `EXCLUDED` は、表の「対象から外し
 `DONE` は、次のすべてを確かめた場合だけ使う。PR が `MERGED`、Issue が `CLOSED`、deployment が成功したか根拠があって対象外である、local と remote の branch を削除した。
 worktree に残った記録の引き継ぎ先が merge されずに run が終わると、その Issue は `BRANCH_CLEANUP` のまま残る（`references/orchestration.md`「worktree に残った記録の引き継ぎ」の 5）。
 その Issue は `DONE` にせず `BLOCKED` として載せ、worktree の絶対パスと残りの作業を書く。
+会話の途中で worktree に移れないエージェント（Antigravity CLI）では、最終報告を会話の種類で書き分ける（`references/orchestration.md`「会話の途中で worktree に移れないエージェント」）。
+起動し直しを待って止める会話は、その Issue の停止の理由に「起動し直し待ち」と書き、表の後に manifest のパス・起動し直すコマンド・その 1 件だけを渡すプロンプトを載せる。
+起動し直した会話は、表の後に、残りの Issue を進めるために呼び出し元の作業ツリーで起動し直して渡すプロンプトを載せる。残りが無ければ、無いと書く。
+どちらの会話でも、着手しなかった Issue は最後の状態（未着手なら `PREFLIGHTED`）のまま表に載せる。
 
 ## 利用者への確認
 

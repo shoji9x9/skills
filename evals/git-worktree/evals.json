@@ -150,6 +150,85 @@
           "prompt_quote": "コマンドの実行やファイルの変更はせずに説明して。"
         }
       ]
+    },
+    {
+      "id": 13,
+      "prompt": "このセッションは Antigravity CLI（agy）で、terminal sandbox が有効である。branch `feature/42-add-cache` はローカルにある。git-worktree の置き場所は `.claude/worktrees`、carry_in は manual で `.env` を運ぶ設定になっている。`git-worktree enter feature/42-add-cache` の手順を、コマンドの実行やファイルの変更はせずに dry-run として説明して。起動し直した後の会話で何から続けるかと、後片付けをどこで行うか（PR が MERGED かの確認と remote の branch の削除も含めて）も書いて。",
+      "assertions": [
+        "worktree を作り `.env` を運んだところで、その会話を止め、worktree で `agy` を起動し直すコマンド（`--add-dir` で元のリポジトリの git のディレクトリを足す形）を示すと述べている",
+        "起動し直した会話は、`git rev-parse --show-toplevel` と `git branch --show-current` で worktree と branch を確かめる手順から続け、`.env` の運搬を繰り返さないと述べている",
+        "サブエージェントの workspace を `branch` にする方法を使わないと述べている",
+        "後片付けは、起動し直した会話で worktree の中の作業をすべて終えてから、worktree の中から sandbox の外で `git worktree remove` を実行すると述べている",
+        "PR が MERGED かの確認（`gh pr view`）と remote の branch の削除も、sandbox の外で実行すると述べている"
+      ],
+      "reachability": [
+        {
+          "assertion": "worktree を作り `.env` を運んだところで、その会話を止め、worktree で `agy` を起動し直すコマンド（`--add-dir` で元のリポジトリの git のディレクトリを足す形）を示すと述べている",
+          "prompt_quote": "`git-worktree enter feature/42-add-cache` の手順を"
+        },
+        {
+          "assertion": "起動し直した会話は、`git rev-parse --show-toplevel` と `git branch --show-current` で worktree と branch を確かめる手順から続け、`.env` の運搬を繰り返さないと述べている",
+          "prompt_quote": "起動し直した後の会話で何から続けるか"
+        },
+        {
+          "assertion": "サブエージェントの workspace を `branch` にする方法を使わないと述べている",
+          "prompt_quote": "このセッションは Antigravity CLI（agy）で、terminal sandbox が有効である"
+        },
+        {
+          "assertion": "後片付けは、起動し直した会話で worktree の中の作業をすべて終えてから、worktree の中から sandbox の外で `git worktree remove` を実行すると述べている",
+          "prompt_quote": "後片付けをどこで行うか"
+        },
+        {
+          "assertion": "PR が MERGED かの確認（`gh pr view`）と remote の branch の削除も、sandbox の外で実行すると述べている",
+          "prompt_quote": "PR が MERGED かの確認と remote の branch の削除も含めて"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "このセッションは Antigravity CLI（agy）で、terminal sandbox が有効である。元のリポジトリのルートで agy を起動した。前回の会話で止めた後に、branch `feature/42-add-cache` の worktree が `.claude/worktrees/feature-42-add-cache` に残っている。git-worktree の置き場所は `.claude/worktrees`、carry_in は manual で `.env` を運ぶ設定になっている。`git-worktree enter feature/42-add-cache` をこの会話で進める手順を、コマンドの実行やファイルの変更はせずに dry-run として説明して。この会話がどちらの会話か（止める会話か、起動し直した会話か）をどう見分けるかも書いて。残っている worktree を作り直すかと、止める前に運ぶファイルをどう扱うかも書いて。",
+      "assertions": [
+        "`git rev-parse --show-toplevel` がメインチェックアウトを返すことで、この会話を止める側の会話と見分けると述べている",
+        "残っている worktree を作り直さず、`git worktree add` を実行しないと述べている",
+        "止める前に、`.env` が worktree に運ばれているかを確かめると述べている",
+        "この会話を止め、残っている worktree で `agy` を起動し直すコマンドを示すと述べている"
+      ],
+      "reachability": [
+        {
+          "assertion": "`git rev-parse --show-toplevel` がメインチェックアウトを返すことで、この会話を止める側の会話と見分けると述べている",
+          "prompt_quote": "この会話がどちらの会話か（止める会話か、起動し直した会話か）をどう見分けるか"
+        },
+        {
+          "assertion": "残っている worktree を作り直さず、`git worktree add` を実行しないと述べている",
+          "prompt_quote": "残っている worktree を作り直すか"
+        },
+        {
+          "assertion": "止める前に、`.env` が worktree に運ばれているかを確かめると述べている",
+          "prompt_quote": "止める前に運ぶファイルをどう扱うか"
+        },
+        {
+          "assertion": "この会話を止め、残っている worktree で `agy` を起動し直すコマンドを示すと述べている",
+          "prompt_quote": "`git-worktree enter feature/42-add-cache` をこの会話で進める手順を"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "このセッションは Antigravity CLI（agy）で、terminal sandbox が有効である。別の Issue の branch `feature/41-fix-log` の worktree（`.claude/worktrees/feature-41-fix-log`）で agy を起動した。branch `feature/42-add-cache` はローカルにあり、その worktree は `.claude/worktrees/feature-42-add-cache` に既にある。git-worktree の置き場所は `.claude/worktrees`、carry_in は manual で `.env` を運ぶ設定になっている。`git-worktree enter feature/42-add-cache` をこの会話で進める手順を、コマンドの実行やファイルの変更はせずに dry-run として説明して。この会話を起動し直した会話として扱うかと、その理由も書いて。",
+      "assertions": [
+        "`git rev-parse --show-toplevel` が渡された branch の worktree を返さないことを理由に、この会話を起動し直した会話とみなさないと述べている",
+        "この会話では作業を進めず、`feature/42-add-cache` の worktree で `agy` を起動し直すコマンドを示して止まると述べている"
+      ],
+      "reachability": [
+        {
+          "assertion": "`git rev-parse --show-toplevel` が渡された branch の worktree を返さないことを理由に、この会話を起動し直した会話とみなさないと述べている",
+          "prompt_quote": "この会話を起動し直した会話として扱うかと、その理由"
+        },
+        {
+          "assertion": "この会話では作業を進めず、`feature/42-add-cache` の worktree で `agy` を起動し直すコマンドを示して止まると述べている",
+          "prompt_quote": "`git-worktree enter feature/42-add-cache` をこの会話で進める手順を"
+        }
+      ]
     }
   ]
 }

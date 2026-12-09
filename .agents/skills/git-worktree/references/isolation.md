@@ -19,7 +19,7 @@ worktree を作った後で何もしなければ、次の流れで隔離され�
 5 つのファイルを書き換え、未追跡のファイルを取り戻せない形で削除した実例がある。
 その branch の変更は 1 件もレビューされていなかった。レビューしたつもりで、実際はレビューしていなかった。
 
-**そのため、セッションを移す機能が無いなら、worktree で隔離できたと報告しない。**
+**そのため、セッションを移す機能も、worktree で起動し直す方法も無いなら、worktree で隔離できたと報告しない。**
 
 ## セッションを移す（Claude Code の場合）
 
@@ -201,3 +201,37 @@ git branch --show-current       # 渡した branch であること
 無視対象のファイル（`.env` など）は、どの方法でも運ばれない。[carry-in.md](carry-in.md) の「Codex の場合」の手順で手で運ぶ。
 
 上の「入った後はハーネスが強制する」の拒否は、Claude Code の仕組みである。Codex で同じ拒否が行われるかは確かめていない。
+
+## セッションを移す（Antigravity CLI の場合）
+
+Antigravity CLI（`agy`）には、会話の途中で作業ディレクトリを移るコマンドが無い（[CLI のリファレンス](https://www.antigravity.google/docs/cli/reference)）。
+そのため、worktree を作った会話は、そこで止まる。worktree のディレクトリで `agy` を起動し直し、新しい会話で続ける。
+以下は、Antigravity CLI 1.5.27 で terminal sandbox を有効にし、worktree をリポジトリの中（`.claude/worktrees/<名前>`）に置いて確かめた。
+worktree をリポジトリの外に置いたときに、元の会話の sandbox の中で `git worktree add` と無視対象のファイルの運搬ができるかは確かめていない。Antigravity CLI では、worktree をリポジトリの中に置く。
+
+```bash
+cd <worktree のパス> && agy --add-dir <元のリポジトリの git のディレクトリ>
+```
+
+`--add-dir` で、元のリポジトリの git のディレクトリを workspace に足す。元のリポジトリで `git rev-parse --git-common-dir` が返すディレクトリで、ふつうは `<ルート>/.git` である。相対パスで返ったら、元のリポジトリのルートからの絶対パスにして渡す。
+worktree の `.git` は、元のリポジトリの `.git/worktrees/<名前>` を指すファイルである。sandbox は workspace の外を見せないので、足さないと worktree の中の git が `fatal: not a git repository` で失敗する（[google-antigravity/antigravity-cli#1988](https://github.com/google-antigravity/antigravity-cli/issues/1988)）。
+
+メインチェックアウトでも渡された branch の worktree でもない会話（別の branch の worktree で動く会話など）は、worktree を作らずに止まる。
+渡された branch の worktree が既にあれば、上のコマンドでその worktree で起動し直す。
+まだ無ければ、メインチェックアウトで `agy` を起動し直す。その会話が worktree を作ってファイルを運び、もう一度止まってから、worktree で起動し直す。
+
+起動し直した会話では、次のことを確かめた。
+
+- `run_command`・バックグラウンドの実行・サブエージェントは、どれも worktree を作業ディレクトリにして動いた
+- 元の作業ツリーは、sandbox の中から書き込めなかった（`Read-only file system`）
+
+sandbox の中は、ネットワークにつながらず、`~/.ssh` と `~/.config/gh` も見えない（[Sandbox](https://antigravity.google/docs/sandbox?tab=cli)）。
+そのため、ネットワークか認証の情報を使うコマンド（`git fetch`・`git push`・`git ls-remote`・`gh` と、それらを中で呼ぶスクリプト）は、`run_command` の `BypassSandbox` を `true` にして、sandbox の外で実行する。
+`permissions.allow` に `command(git push)` のようなルールを書くと、確認なしで実行される。ルールを足すだけでは sandbox の中で実行されるので、sandbox の外で実行するよう指示する。
+ルールに当たるコマンドはホストの全権限で動くので、足す前に利用者に確かめる。
+
+サブエージェントの workspace を `branch` にする方法と、`agy` の中から子の `agy -p` を起動する方法は、`enter` に使わない。
+前者は渡した branch を checkout せず、`agy` が決めた名前の branch と worktree を作る。後者は sandbox の中で起動に失敗した。
+
+起動し直した後は、Codex CLI と同じく、`git rev-parse --show-toplevel` と `git branch --show-current` で対象を確かめる。
+無視対象のファイルの運び方は [carry-in.md](carry-in.md)「Antigravity CLI の場合」に、後片付けは [cleanup.md](cleanup.md)「3. 解除する」に従う。

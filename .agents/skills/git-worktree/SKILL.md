@@ -30,7 +30,7 @@ git-worktree cleanup [<worktree パス>]
 
 - ツール: `git` 2.23 以上。下の手順が使うコマンドが入ったバージョンは、`git worktree list --porcelain` が 2.7、
   `git worktree remove` が 2.17、`git branch --show-current` が 2.22、`git switch` が 2.23 である。2.5 では揃わない。
-  加えて、エージェント側にセッションを移す機能（Claude Code の `EnterWorktree` など）が要る
+  加えて、エージェント側にセッションを移す機能（Claude Code の `EnterWorktree` など）か、worktree で起動し直す方法（Antigravity CLI）が要る
 - 前提スキル: なし
 - シェル: bash。Windows では WSL や Git Bash などを使う
 - 任意: `jq` か `python3`。同梱の Hook（`scripts/git-worktree-branch-guard.sh`）が入力を構造として読むのに使い、どちらも無ければ判定せず、判定できないことを知らせる。
@@ -38,7 +38,7 @@ git-worktree cleanup [<worktree パス>]
 - 任意: `gh`。cleanup で、squash merge などで取り込まれた branch の PR が merge 済みかを確かめるのに使う。リモートが無いリポジトリでは使わない（[`references/cleanup.md`](references/cleanup.md)）
 - Node.js: 設定ファイル（`location`・`carry_in`）を読み書きするときだけ要る（同梱の `scripts/skill-config/skill-config.mjs`）
 
-セッションを移す機能が無いエージェントでは、隔離は成り立たない。`git worktree add` だけを実行して
+セッションを移す機能も、worktree で起動し直す方法も無いエージェントでは、隔離は成り立たない。`git worktree add` だけを実行して
 「隔離した」と報告せず、その旨を述べて停止する（理由は [`references/isolation.md`](references/isolation.md)）。
 
 `references/` を読めない場合は、推測で代わりの方法を取らずに停止する。下の「破ってはいけない前提」は
@@ -76,6 +76,7 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 [`references/carry-in.md`](references/carry-in.md) にある。
 
 1. 置き場所を決める。この判断が後の手順を決めるので、最初に確定する（判断の材料は下の表）。
+   Antigravity CLI で使うリポジトリでは、リポジトリの中を選ぶ。リポジトリの外の worktree を sandbox の中で作れるかは確かめていない（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
 2. 置き場所がリポジトリの中なら、worktree のディレクトリをすべてのチェックから除外する。`.gitignore` の 1 か所では足りない。
 3. `.gitignore` の対象のうち worktree で要るファイル（`.env`・受領物・ベンダーの配布物）を挙げ、運ぶ方法を選ぶ。
    Codex CLI が作る worktree には `.worktreeinclude` が適用されないので、Codex CLI で使うリポジトリでは `manual` を選ぶ（[`references/carry-in.md`](references/carry-in.md)「Codex の場合」）。
@@ -100,7 +101,7 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 | 置き場所 | 利点 | 代償 |
 | --- | --- | --- |
 | リポジトリの中（`.claude/worktrees/<名前>` など） | 新しく作るときは、ファイルが自動で運ばれる（Codex CLI を除く）。セッションの移動に承認が要らない | すべてのチェックに除外が要る。除外を忘れると、共有ツリー側のチェックが失敗する |
-| リポジトリの外（`$(mktemp -d)` の下など） | 除外がまったく要らない | ファイルは手で運ぶ。セッションを移すたびに利用者の承認が要るので、無人の実行では止まる。入れるのは起動したディレクトリからの 1 回だけで、worktree の間は移れない（[`references/isolation.md`](references/isolation.md)「入れ子と再入場」） |
+| リポジトリの外（`$(mktemp -d)` の下など） | 除外がまったく要らない | ファイルは手で運ぶ。セッションを移すたびに利用者の承認が要るので、無人の実行では止まる。入れるのは起動したディレクトリからの 1 回だけで、worktree の間は移れない（[`references/isolation.md`](references/isolation.md)「入れ子と再入場」）。Antigravity CLI では選ばない |
 
 ### enter
 
@@ -115,10 +116,16 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 3. worktree を用意する。branch を作らせない形で呼ぶ（[`references/isolation.md`](references/isolation.md)）。
 4. セッションをその worktree へ移す。移るまでは隔離されていない。
    移し方はエージェントごとに違う（Claude Code は `EnterWorktree` の `path`、Codex CLI は `codex -C <パス>` か `/cd <パス>`。[`references/isolation.md`](references/isolation.md)）。
+   会話の途中で移れないエージェント（Antigravity CLI）では、`git rev-parse --show-toplevel` でどちらの会話かを見分ける。
+   メインチェックアウトで動く会話は、worktree を作ったか既存の worktree を見つけたかに関わらず、手順 6 で運ぶファイルを確かめてから止まり、worktree で起動し直すコマンドを利用者に示す。
+   渡された branch の worktree で動く会話は、起動し直した会話として手順 5 から続け、手順 6 の運搬は済んでいるので飛ばす。
+   どちらでもない会話（別の branch の worktree で動く会話など）は、起動し直した会話とみなさず、渡された branch の worktree で起動し直すコマンドを示して止まる。
+   その worktree がまだ無ければ、メインチェックアウトで起動し直すコマンドを示す（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
 5. 移ったことを、`git rev-parse --show-toplevel` と `git branch --show-current` が期待どおりの値を返すことで確かめる。
 6. 運ぶ必要があるファイルを、[`references/carry-in.md`](references/carry-in.md) に従って揃える。
    エージェントがファイルを自動で運ぶのは新しく作るときだけなので、既存の worktree に入った場合は手で運ぶ。
    Codex CLI は新しく作るときも運ばないので、Codex CLI では常に手で運ぶ（[`references/carry-in.md`](references/carry-in.md)「Codex の場合」）。
+   Antigravity CLI も運ばないので、起動し直す前に元の会話で運ぶ（[`references/carry-in.md`](references/carry-in.md)「Antigravity CLI の場合」）。
 7. 運んだファイルがチェックの対象に入っていないことを確かめる（`.env` の本物の資格情報が、シークレットのスキャンで検出される）。
 8. パスで信頼や承認を判定するツール（mise の trust など）で、信頼の設定を通す。worktree は新しいパスなので、
    共有ツリーで通した信頼は引き継がれない（`mise ERROR ... are not trusted` で `node -e` も失敗する）。
@@ -132,6 +139,8 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 1. worktree が clean であることを確かめる。dirty なら削除せず、絶対パスと残りの作業を報告する。
 2. セッションがその worktree の中にいるなら、先に出る（`ExitWorktree` の `action: "keep"`）。
    中にいるまま解除すると、解除は成功し、自分の作業ディレクトリごと消える。
+   会話の途中で出られないエージェント（Antigravity CLI）は、worktree の中の作業をすべて終えてから中で解除し、後の確認と削除は `git -C <元のリポジトリのルート>` で行う。
+   Antigravity CLI では、解除と、ネットワークか認証の情報を使うコマンド（remote の branch の削除・`gh pr view` など）を sandbox の外で実行する（[`references/cleanup.md`](references/cleanup.md)「3. 解除する」）。
 3. `git worktree remove` で解除する。
 4. `git worktree list` をもう一度実行して、解除されたことを確かめる。
 5. 名前が完全一致した ref だけを削除する。glob は使わない。
