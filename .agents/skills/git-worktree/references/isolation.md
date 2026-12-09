@@ -216,6 +216,10 @@ cd <worktree のパス> && agy --add-dir <元のリポジトリの git のディ
 `--add-dir` で、元のリポジトリの git のディレクトリを workspace に足す。元のリポジトリで `git rev-parse --git-common-dir` が返すディレクトリで、ふつうは `<ルート>/.git` である。相対パスで返ったら、元のリポジトリのルートからの絶対パスにして渡す。
 worktree の `.git` は、元のリポジトリの `.git/worktrees/<名前>` を指すファイルである。sandbox は workspace の外を見せないので、足さないと worktree の中の git が `fatal: not a git repository` で失敗する（[google-antigravity/antigravity-cli#1988](https://github.com/google-antigravity/antigravity-cli/issues/1988)）。
 
+メインチェックアウトでも渡された branch の worktree でもない会話（別の branch の worktree で動く会話など）は、worktree を作らずに止まる。
+渡された branch の worktree が既にあれば、上のコマンドでその worktree で起動し直す。
+まだ無ければ、メインチェックアウトで `agy` を起動し直す。その会話が worktree を作ってファイルを運び、もう一度止まってから、worktree で起動し直す。
+
 起動し直した会話では、次のことを確かめた。
 
 - `run_command`・バックグラウンドの実行・サブエージェントは、どれも worktree を作業ディレクトリにして動いた

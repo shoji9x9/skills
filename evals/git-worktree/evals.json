@@ -214,7 +214,7 @@
     },
     {
       "id": 15,
-      "prompt": "このセッションは Antigravity CLI（agy）で、terminal sandbox が有効である。別の Issue の branch `feature/41-fix-log` の worktree（`.claude/worktrees/feature-41-fix-log`）で agy を起動した。branch `feature/42-add-cache` はローカルにある。git-worktree の置き場所は `.claude/worktrees`、carry_in は manual で `.env` を運ぶ設定になっている。`git-worktree enter feature/42-add-cache` をこの会話で進める手順を、コマンドの実行やファイルの変更はせずに dry-run として説明して。この会話を起動し直した会話として扱うかと、その理由も書いて。",
+      "prompt": "このセッションは Antigravity CLI（agy）で、terminal sandbox が有効である。別の Issue の branch `feature/41-fix-log` の worktree（`.claude/worktrees/feature-41-fix-log`）で agy を起動した。branch `feature/42-add-cache` はローカルにあり、その worktree は `.claude/worktrees/feature-42-add-cache` に既にある。git-worktree の置き場所は `.claude/worktrees`、carry_in は manual で `.env` を運ぶ設定になっている。`git-worktree enter feature/42-add-cache` をこの会話で進める手順を、コマンドの実行やファイルの変更はせずに dry-run として説明して。この会話を起動し直した会話として扱うかと、その理由も書いて。",
       "assertions": [
         "`git rev-parse --show-toplevel` が渡された branch の worktree を返さないことを理由に、この会話を起動し直した会話とみなさないと述べている",
         "この会話では作業を進めず、`feature/42-add-cache` の worktree で `agy` を起動し直すコマンドを示して止まると述べている"
