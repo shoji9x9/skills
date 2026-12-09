@@ -334,6 +334,8 @@ Antigravity CLI（`agy`）は、Hook の入力の欄名と止め方が Claude Co
 ただし、`tool_calls` が空でない `PLANNER_RESPONSE` より前の本文は途中報告なので入れない。
 transcript を読めないときと、JSON として読めない行があるときは、応答を入れずに理由を stderr に出すので、チェックは働かないまま通る。
 `.agents/hooks.json` には、この形で応答の言語と使わない語のチェック（説明は後の段落）も登録してある。`agy` の transcript は Claude Code と形が違うので、言語のチェックは途中報告を読まず、最後の本文だけを確かめる。
+kaizen の Hook（センチネルの記録・コミット前のチェック・学びの注入）も `.agents/hooks.json` に登録してあり、kaizen に同梱した変換の処理（`skills/kaizen/scripts/agy-hook-adapter.sh`）で包む。
+同梱したものは `scripts/hooks/agy-hook-adapter.sh` のコピーで、`identical-copies.json` が 2 つを同じ内容に保つ。
 
 `agy` は MCP サーバーを `.agents/mcp_config.json` から読む。中身は `.mcp.json` と同じにする（`identical-copies.json` が確かめる）。
 `agy` は MCP のツールを呼ぶたびに許可を確かめ、`agy -p` では確かめられないので、許可の規則が無いと拒否する。

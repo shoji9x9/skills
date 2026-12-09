@@ -9,6 +9,15 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
+  agyEdit,
+  agyWrite,
+  agyPlanner,
+  agyRecord,
+  agySystemMessage,
+  agyToolResult,
+  agyUserInput,
+} from "./agy-transcript-helpers.ts";
+import {
   claudeAssistant,
   claudeEdit,
   claudeUser,
@@ -55,7 +64,7 @@ describe("走査を始められない入力は判定できないとして扱う"
     [
       "jq が 1 件も記録を出さない",
       "#!/bin/sh\nexit 0\n",
-      "no supported Claude Code or Codex records were found",
+      "no supported Claude Code, Codex or Antigravity CLI records were found",
     ],
   ])("%s なら exit 2", (_name, stub, message) => {
     const dir = workdir();
@@ -106,7 +115,7 @@ describe("エージェントの判定", () => {
     );
     const res = scan([transcript(dir, lines), join(dir, "no-checkpoint")]);
     expect(res.status).toBe(2);
-    expect(res.stderr).toContain("mixes Claude Code and Codex records");
+    expect(res.stderr).toContain("mixes records of more than one agent");
   });
 
   // 会話を運ばない補助レコードだけでは、どちらのエージェントか決められない。
@@ -375,4 +384,181 @@ test("根拠は 5 件まで出し、候補の件数は全件を数える", () =>
     [1, 2, 3, 4, 5].map((n) => `user correction: transcript line ${n}`),
   );
   expect(res.stdout).toMatch(/^kaizen-candidate-scan: 6 candidate\(s\) found$/m);
+});
+
+// Antigravity CLI（agy）の transcript_full.jsonl（Issue #1248）。
+// エージェントは環境変数ではなく、レコードの構造（step_index と、文字列の source・type）で見分ける。
+// 入力の軸:
+//   USER_INPUT        修正語が <USER_REQUEST> の中／<ADDITIONAL_METADATA> の中だけ／囲みが無い本文／本文が文字列でない。
+//   GENERIC           status が ERROR／error が空でない／行頭の「Command exited with code <0 以外>.」／
+//                     終了コード 0／行の途中の同じ文。
+//   PLANNER_RESPONSE  edit_file・write_file の同じ Path が 3 回／2 回、ほかの名前のツール。
+//   ほかの type       SYSTEM_MESSAGE と ERROR_MESSAGE（修正語や error を含んでも候補にしない）／知らない type で本文あり・本文なし。
+describe("Antigravity CLI の transcript", () => {
+  const userTask = agyUserInput("README の表を整えてください");
+  const readCall = agyPlanner(null, [{ name: "read_file", args: { Path: "/w/README.md" } }]);
+  const commandOk = agyToolResult("Command exited with code 0.\n\nCommand output:\nok");
+  const done = agyPlanner("整えました。");
+  const apiRetry = agyRecord("ERROR_MESSAGE", "SYSTEM", {
+    error: "API error (attempt 1): transport error (Unavailable, HTTP 503)",
+  });
+
+  function scanAgy(lines: string[]) {
+    const dir = workdir();
+    return scan([transcript(dir, lines), join(dir, "no-checkpoint")]);
+  }
+
+  test("候補の無い会話は、agent=agy の検証済みゼロにする", () => {
+    const res = scanAgy([
+      userTask,
+      readCall,
+      commandOk,
+      apiRetry,
+      agySystemMessage("Stop hook blocked termination: 違う形式で書き直してください"),
+      done,
+    ]);
+    expect(res.status, res.stderr).toBe(1);
+    expect(res.stdout).toMatch(/^kaizen-candidate-scan: agent=agy$/m);
+    expect(res.stdout).toMatch(/^kaizen-candidate-scan: scanned-lines=6$/m);
+  });
+
+  test.for<[string, number, string]>([
+    [
+      "run_command が 0 以外で終わった（status は DONE のまま）",
+      0,
+      agyToolResult("Command exited with code 2.\n\nCommand output:\nls: cannot access"),
+    ],
+    [
+      "status が ERROR",
+      0,
+      agyToolResult("Encountered error in step execution", {
+        status: "ERROR",
+        error: "tool call denied by pre-tool hook",
+      }),
+    ],
+    [
+      "status が ERROR で error が無い",
+      0,
+      agyToolResult("Encountered error in step execution", { status: "ERROR" }),
+    ],
+    [
+      "status が DONE で error が空でない",
+      0,
+      agyToolResult("Encountered error in step execution", { error: "permission check failed" }),
+    ],
+    ["終了コードが 0", 1, commandOk],
+    [
+      "終了コードの文が行の途中にある（コマンドの出力の一部）",
+      1,
+      agyToolResult(
+        "Command exited with code 0.\n\nCommand output:\necho Command exited with code 2.",
+      ),
+    ],
+    [
+      "終了コードの文が行の途中にある（Command output: の無いツールの結果）",
+      1,
+      agyRecord("GENERIC", "MODEL", {
+        content: "File: /w/log.txt\n1: echo Command exited with code 2.",
+      }),
+    ],
+    [
+      "終了コードの文がコマンドの出力の行頭にある",
+      1,
+      agyToolResult("Command exited with code 0.\n\nCommand output:\nCommand exited with code 2."),
+    ],
+    ["error が空の文字列", 1, agyToolResult("Command exited with code 0.", { error: "" })],
+  ])("ツールの結果: %s なら exit %i", ([, expected, result]) => {
+    const res = scanAgy([userTask, readCall, result, done]);
+    expect(res.status, res.stderr).toBe(expected);
+    expect(res.stdout).toMatch(/^kaizen-candidate-scan: agent=agy$/m);
+    if (expected === 0) expect(res.stdout).toMatch(/^tool error: transcript line 3$/m);
+    else expect(res.stdout).not.toContain("tool error");
+  });
+
+  test.for<[string, number, string]>([
+    ["修正語が <USER_REQUEST> の中にある", 0, agyUserInput("違う、やり直してください")],
+    [
+      "修正語が <ADDITIONAL_METADATA> の中だけにある",
+      1,
+      agyUserInput("続けてください", "The user said earlier: 違う、やり直して"),
+    ],
+    [
+      "囲みの無い本文に修正語がある",
+      0,
+      agyRecord("USER_INPUT", "USER_EXPLICIT", { content: "違う、やり直してください" }),
+    ],
+    [
+      "<USER_REQUEST> を閉じる印が無く、修正語がその後にある",
+      0,
+      agyRecord("USER_INPUT", "USER_EXPLICIT", {
+        content: "<USER_REQUEST>\n違う、やり直してください",
+      }),
+    ],
+    ["SYSTEM_MESSAGE だけに修正語がある", 1, agySystemMessage("違う、やり直してください")],
+  ])("利用者の指示: %s なら exit %i", ([, expected, record]) => {
+    const res = scanAgy([userTask, done, record, done]);
+    expect(res.status, res.stderr).toBe(expected);
+    expect(res.stdout).toMatch(/^kaizen-candidate-scan: agent=agy$/m);
+    if (expected === 0) expect(res.stdout).toMatch(/^user correction: transcript line 3$/m);
+    else expect(res.stdout).not.toContain("user correction");
+  });
+
+  test.for<[string, number, string[]]>([
+    ["同じ Path を 3 回編集", 0, [1, 2, 3].map(() => agyEdit("/w/a.md"))],
+    ["同じ Path を 2 回編集", 1, [1, 2].map(() => agyEdit("/w/a.md"))],
+    ["write_file で同じ Path を 3 回書く", 0, [1, 2, 3].map(() => agyWrite("/w/a.md"))],
+    [
+      "edit_file と write_file で同じ Path を合わせて 3 回",
+      0,
+      [agyEdit("/w/a.md"), agyWrite("/w/a.md"), agyEdit("/w/a.md")],
+    ],
+    [
+      "read_file で同じ Path を 3 回読む",
+      1,
+      [1, 2, 3].map(() => agyPlanner(null, [{ name: "read_file", args: { Path: "/w/a.md" } }])),
+    ],
+  ])("編集: %s なら exit %i", ([, expected, edits]) => {
+    const res = scanAgy([userTask, ...edits, done]);
+    expect(res.status, res.stderr).toBe(expected);
+    expect(res.stdout).toMatch(/^kaizen-candidate-scan: agent=agy$/m);
+    if (expected === 0) expect(res.stdout).toMatch(/^repeated edit: transcript line 4$/m);
+    else expect(res.stdout).not.toContain("repeated edit");
+  });
+
+  test.for<[string, number, string]>([
+    ["知らない type が本文を持つ", 2, agyRecord("NEW_KIND", "MODEL", { content: "x" })],
+    ["知らない type が error を持つ", 2, agyRecord("NEW_KIND", "SYSTEM", { error: "x" })],
+    ["知らない type が本文を持たない", 1, agyRecord("NEW_KIND", "SYSTEM")],
+    [
+      "USER_INPUT の本文が文字列でない",
+      2,
+      agyRecord("USER_INPUT", "USER_EXPLICIT", { content: ["違う"] }),
+    ],
+  ])("%s なら exit %i", ([, expected, record]) => {
+    const res = scanAgy([userTask, record, done]);
+    expect(res.status, res.stderr).toBe(expected);
+    if (expected === 2)
+      expect(res.stderr).toContain("unsupported or malformed record (first at transcript line 2)");
+  });
+
+  test.each([
+    ["Claude Code", "claude-no-candidate.jsonl"],
+    ["Codex", "codex-no-candidate.jsonl"],
+  ])("%s のレコードと混在すれば exit 2", (_name, fixture) => {
+    const other = readFileSync(join(fixturesDir, fixture), "utf8").split("\n").filter(Boolean);
+    const res = scanAgy([userTask, done, ...other]);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain("mixes records of more than one agent");
+  });
+
+  test("新しいレコードが無く、checkpoint の 3 行目が agy なら検証済みゼロ", () => {
+    const dir = workdir();
+    const t = transcript(dir, [userTask, done]);
+    const checkpoint = join(dir, ".extract-checkpoint.conv-1");
+    writeFileSync(checkpoint, `${t}\n${Buffer.byteLength(readFileSync(t))}\nagy\n2\n`);
+    const res = scan([t, checkpoint]);
+    expect(res.status, res.stderr).toBe(1);
+    expect(res.stdout).toMatch(/^kaizen-candidate-scan: agent=agy$/m);
+    expect(res.stderr).toContain("no new records since checkpoint");
+  });
 });

@@ -10,7 +10,8 @@
 # 「知らせるだけ」（exit 1）で、保持期間（既定 7 日、kaizen.jsonc で変更可）を過ぎたものは回収する。
 # 終了コード: 0=通す / 1=通すが警告あり / 2=ブロック。
 #
-# 第 1 引数 $1: エージェントのサフィックス（例: -codex / -copilot）。省略時は空（Claude Code 用）。
+# 第 1 引数 $1: エージェントのサフィックス（例: -codex / -copilot / -agy）。省略時は空（Claude Code 用）。
+# Antigravity CLI（agy）からは、agy-hook-adapter.sh で包んだ `-agy` 付きの登録が呼ぶ。変換の処理が、止めるときの exit 2 を deny の JSON にする。
 # `kaizen-stop-mark.sh` と同じ規約。**「ブロックしない非 0」を表せるかがエージェントで違う**ため受け取る。
 set -euo pipefail
 
@@ -1281,6 +1282,8 @@ sentinel_value_is_safe() { # $1: 値
 recovery_needs_transcript=0
 print_sentinel_recovery() { # $1..: センチネルのパス
 	local sentinel suffix s_transcript s_recorded s_agent s_session opts
+	# エージェントごとの transcript の置き場所。センチネルの transcript を探させる案内で使う。
+	local transcript_places='Claude Code: ~/.claude/projects/**、Codex: ~/.codex/sessions/**、Antigravity CLI: ~/.gemini/antigravity-cli/brain/<conversationId>/.system_generated/logs/transcript_full.jsonl'
 	for sentinel in "$@"; do
 		suffix=$(kaizen_sentinel_suffix_of "${sentinel}")
 		s_transcript=$(sed -n '2p' "${sentinel}" 2>/dev/null || true)
@@ -1288,7 +1291,7 @@ print_sentinel_recovery() { # $1..: センチネルのパス
 		s_agent=$(sed -n '3p' "${sentinel}" 2>/dev/null || true)
 		s_session=$(sed -n '4p' "${sentinel}" 2>/dev/null || true)
 		case "${s_agent}" in
-		claude-code | codex | copilot) ;;
+		claude-code | codex | copilot | agy) ;;
 		*) s_agent="" ;;
 		esac
 		sentinel_value_is_safe "${s_session}" || s_session=""
@@ -1335,7 +1338,7 @@ print_sentinel_recovery() { # $1..: センチネルのパス
 				# transcript が剪定された後に、ここに来る（checkpoint のあるセッションのセンチネルは、マーカーで上書きされないため）。
 				# 実在していて読めないだけの場合（上の分岐）は、これまでどおり抽出を求める。
 				printf '    センチネルが記録した transcript が実在しません（移動・削除済み、剪定、または値が不正）。\n' >&2
-				printf '    該当セッションの transcript を探し（Claude Code: ~/.claude/projects/**、Codex: ~/.codex/sessions/**）、見つかれば抽出後に実行してください:\n' >&2
+				printf '    該当セッションの transcript を探し（%s）、見つかれば抽出後に実行してください:\n' "${transcript_places}" >&2
 				printf '    bash "%s/kaizen-extract-done.sh" %s <transcript>\n' "${script_dir}" "${opts}" >&2
 				printf '    探しても見つからない場合は、transcript を指定せず次のコマンドで解消してください:\n' >&2
 				printf '    bash "%s/kaizen-extract-done.sh" %s\n' "${script_dir}" "${opts}" >&2
@@ -1346,7 +1349,7 @@ print_sentinel_recovery() { # $1..: センチネルのパス
 				# 見つからなかったときに解消するコマンドも合わせて出す（「transcript の無いセッションに
 				# 抽出すべき学びは無い」という判断で、transcript を指定せずに解消できる）。
 				printf '    transcript の記録がありません（session 単位化より前のセンチネル、記録に失敗、または /compact 専用の隠しセッションのように transcript を一度も作らないまま終了した可能性）。\n' >&2
-				printf '    Claude Code: ~/.claude/projects/**、Codex: ~/.codex/sessions/** を探し、見つかれば抽出後に渡して実行してください:\n' >&2
+				printf '    %s を探し、見つかれば抽出後に渡して実行してください:\n' "${transcript_places}" >&2
 				printf '    bash "%s/kaizen-extract-done.sh" %s <transcript>\n' "${script_dir}" "${opts}" >&2
 				printf '    探しても見つからない場合は、transcript を指定せず次のコマンドで解消してください:\n' >&2
 				printf '    bash "%s/kaizen-extract-done.sh" %s\n' "${script_dir}" "${opts}" >&2
@@ -1630,7 +1633,8 @@ foreign_scan_cached() { # $1: キャッシュ $2: 今回の入力 $3: 今回使�
 }
 # 記録したパスに無い transcript を、同じファイル名で隣のディレクトリから探す。
 # Claude Code は transcript を `<プロジェクトごとのディレクトリ>/<session id>.jsonl` に置き、worktree へ移ると
-# プロジェクトごとのディレクトリが変わる。ちょうど 1 件見つかったときだけ、そのパスを出す。
+# プロジェクトごとのディレクトリが変わる。agy のファイル名はどの会話でも `transcript_full.jsonl` なので、
+# 探す先は同じ会話の `.system_generated/*/` だけになる。ちょうど 1 件見つかったときだけ、そのパスを出す。
 # 0 件か 2 件以上なら決められないので、1 を返す（そのセンチネルは自動で解消せずに残す）。
 # 見つけたファイルが同じ transcript の続きかは、スキャナが処理位置の指紋で確かめる。
 moved_transcript_of() { # $1: 記録した transcript のパス
@@ -1668,11 +1672,11 @@ resolve_foreign_sentinels() {
 		f_transcript=$(sed -n '2p' "${sentinel}" 2>/dev/null || true)
 		f_agent=$(sed -n '3p' "${sentinel}" 2>/dev/null || true)
 		f_session=$(sed -n '4p' "${sentinel}" 2>/dev/null || true)
-		# スキャナが識別できるのは Claude Code / Codex だけである（Copilot は transcript を持たない）。
-		case "${f_agent}" in claude-code | codex) ;; *) continue ;; esac
+		# スキャナが識別できるのは Claude Code / Codex / agy だけである（Copilot は transcript を持たない）。
+		case "${f_agent}" in claude-code | codex | agy) ;; *) continue ;; esac
 		sentinel_value_is_safe "${f_transcript}" || continue
 		# worktree を移ったセッションの transcript は、記録したパスから別のディレクトリへ移る。
-		# 見つからなければ、隣のディレクトリから同じファイル名（session id）のものを探す。
+		# 見つからなければ、隣のディレクトリから同じファイル名のものを探す（moved_transcript_of）。
 		if [ ! -e "${f_transcript}" ]; then
 			f_transcript=$(moved_transcript_of "${f_transcript}") || continue
 			sentinel_value_is_safe "${f_transcript}" || continue
@@ -1687,6 +1691,7 @@ resolve_foreign_sentinels() {
 		case "${f_agent}" in
 		claude-code) [ -z "${suffix}" ] || continue ;;
 		codex) [ "${suffix}" = "-codex" ] || continue ;;
+		agy) [ "${suffix}" = "-agy" ] || continue ;;
 		esac
 		set +e
 		# checkpoint も全作業ツリーから探す（センチネルと同じ範囲）。
@@ -1737,6 +1742,7 @@ resolve_foreign_sentinels() {
 			case "${line}" in
 			"kaizen-candidate-scan: agent=claude-code") agent=claude-code ;;
 			"kaizen-candidate-scan: agent=codex") agent=codex ;;
+			"kaizen-candidate-scan: agent=agy") agent=agy ;;
 			"kaizen-candidate-scan: scanned-bytes="*) bytes=${line#*=} ;;
 			"kaizen-candidate-scan: scanned-lines="*) lines=${line#*=} ;;
 			esac
@@ -1839,6 +1845,7 @@ if [ "${own_pending}" -eq 1 ] && [ -n "${transcript}" ] && [ -r "${script_dir}/k
 		case "${scan_line}" in
 		"kaizen-candidate-scan: agent=claude-code") scan_agent=claude-code ;;
 		"kaizen-candidate-scan: agent=codex") scan_agent=codex ;;
+		"kaizen-candidate-scan: agent=agy") scan_agent=agy ;;
 		"kaizen-candidate-scan: scanned-bytes="*) scanned_bytes=${scan_line#*=} ;;
 		"kaizen-candidate-scan: scanned-lines="*) scanned_lines=${scan_line#*=} ;;
 		esac
@@ -1846,6 +1853,7 @@ if [ "${own_pending}" -eq 1 ] && [ -n "${transcript}" ] && [ -r "${script_dir}/k
 	case "${scan_agent}" in
 	claude-code) sentinel_suffix="" ;;
 	codex) sentinel_suffix="-codex" ;;
+	agy) sentinel_suffix="-agy" ;;
 	*) sentinel_suffix="" ;;
 	esac
 

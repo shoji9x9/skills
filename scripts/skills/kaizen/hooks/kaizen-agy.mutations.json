@@ -1,0 +1,68 @@
+{
+  "$comment": [
+    "kaizen-agy.test.ts（Antigravity CLI の kaizen の Hook。Issue #1248）の検出能力を示す変異の一覧。",
+    "散文コメントで持つと腐るため、データとして持ち scripts/mutation/check-mutation-proof.ts が再実行する。",
+    "テスト名を変えたら expect_failing も直す（実在しない名前は基準 run で検出して exit 2）。"
+  ],
+  "test_file": "scripts/skills/kaizen/hooks/kaizen-agy.test.ts",
+  "mutations": [
+    {
+      "id": "AGY-STOP-AGENT-OFF",
+      "why": "-agy の登録から呼ばれても、センチネルの 3 行目に agy を書かない（コミット前のチェックが agy の会話として解消できない）",
+      "file": "skills/kaizen/scripts/kaizen-stop-mark.sh",
+      "find": "-agy) agent=agy ;;\n",
+      "replace": "",
+      "expect_failing": [
+        "同梱の変換の処理で包んだ Hook（Claude Code の変数を引き継いだ agy） Stop は、agy の作業ツリーに conversationId の -agy のセンチネルを立てる"
+      ],
+      "occurrences": 1
+    },
+    {
+      "id": "AGY-GATE-SUFFIX-OFF",
+      "why": "agy の transcript を候補ゼロと確かめても、-agy のセンチネルを消さない（候補の無い会話の commit を止め続ける）",
+      "file": "skills/kaizen/scripts/kaizen-precommit-gate.sh",
+      "find": "\tagy) sentinel_suffix=\"-agy\" ;;\n",
+      "replace": "",
+      "expect_failing": [
+        "コミット前のチェックを -agy で呼んだとき 自分の会話の transcript に候補が無ければ、-agy のセンチネルを消し、checkpoint に agy を記録して通す",
+        "同梱の変換の処理で包んだ Hook（Claude Code の変数を引き継いだ agy） PreToolUse の git commit: 候補が無ければ何も返さずに通し、センチネルを消す"
+      ],
+      "occurrences": 1
+    },
+    {
+      "id": "AGY-FOREIGN-AGENT-OFF",
+      "why": "他の会話の agy のセンチネルを、自動の解消の対象にしない",
+      "file": "skills/kaizen/scripts/kaizen-precommit-gate.sh",
+      "find": "case \"${f_agent}\" in claude-code | codex | agy) ;;",
+      "replace": "case \"${f_agent}\" in claude-code | codex) ;;",
+      "expect_failing": [
+        "コミット前のチェックを -agy で呼んだとき 他の会話: 名前が -agy で 3 行目が agy なら、候補ゼロを確かめて消す",
+        "コミット前のチェックを -agy で呼んだとき 他の会話: 同じ会話の .system_generated の別のディレクトリに 1 件あれば、それを走査して解消する"
+      ],
+      "occurrences": 1
+    },
+    {
+      "id": "AGY-FOREIGN-SUFFIX-UNCHECKED",
+      "why": "他の会話のセンチネルの名前のサフィックスと 3 行目の agy が食い違っても、解消する（別のエージェントのセンチネルを消す）",
+      "file": "skills/kaizen/scripts/kaizen-precommit-gate.sh",
+      "find": "\t\tagy) [ \"${suffix}\" = \"-agy\" ] || continue ;;\n",
+      "replace": "",
+      "expect_failing": [
+        "コミット前のチェックを -agy で呼んだとき 他の会話: 名前にサフィックスが無く 3 行目が agy なら、触らずに知らせる",
+        "コミット前のチェックを -agy で呼んだとき 他の会話: 名前が -codex で 3 行目が agy なら、触らずに知らせる"
+      ],
+      "occurrences": 1
+    },
+    {
+      "id": "AGY-RECOVERY-PLACE-OFF",
+      "why": "他の会話のセンチネルの transcript が見つからないときの案内に、agy の transcript の置き場所を出さない（agy の会話を探す手がかりが無い）",
+      "file": "skills/kaizen/scripts/kaizen-precommit-gate.sh",
+      "find": "、Antigravity CLI: ~/.gemini/antigravity-cli/brain/<conversationId>/.system_generated/logs/transcript_full.jsonl'",
+      "replace": "'",
+      "expect_failing": [
+        "コミット前のチェックを -agy で呼んだとき 他の会話: 記録した transcript が実在しなければ、触らずに agy の置き場所と解消のコマンドを知らせる"
+      ],
+      "occurrences": 1
+    }
+  ]
+}

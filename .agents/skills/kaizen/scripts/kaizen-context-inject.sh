@@ -3,7 +3,7 @@
 #
 # セッション開始時に `.kaizen/` の学びダイジェストを stdout に出力し、
 # エージェントのコンテキストへ「参照データ」として供給する。これにより
-# 各エージェント（Claude Code / Codex / Copilot）が過去の学びを踏まえて
+# 各エージェント（Claude Code / Codex / Copilot / Antigravity CLI）が過去の学びを踏まえて
 # タスクに着手できる（KEDB 照合の起点）。
 #
 # これは「kaizen を実行せよ」という行動のリマインダーではない。過去の学びの中身そのものを
@@ -12,8 +12,9 @@
 # Codex は plain text の stdout を extra developer context として追加する。
 # 出典は https://learn.chatgpt.com/docs/hooks#sessionstart である。
 # Copilot は注入できるかがドキュメントからは分からないので、ベストエフォートで出す。
-# 反映されれば役に立ち、反映されなくても害は無い。失敗してもセッションを止めないように、
-# 常に exit 0 で終える。
+# 反映されれば役に立ち、反映されなくても害は無い。
+# Antigravity CLI（agy）は、agy-hook-adapter.sh で包んで登録し、変換の処理が stdout を injectSteps の systemMessage にして渡す。
+# 失敗してもセッションを止めないように、常に exit 0 で終える。
 #
 # SessionStart フックとして各エージェントに設定する（SKILL.md Step 3 参照）。
 set -euo pipefail

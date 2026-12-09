@@ -46,7 +46,8 @@ agent-usage status
   取得しなかったときは、collect と Hook の出力に「GitHub: 取得していない」と理由が出る
 - 前提スキル: なし
 - MCP: なし
-- 対象のエージェント: Claude Code と Codex（ローカルのログを読む）。GitHub Copilot のログは読まない
+- 対象のエージェント: Claude Code と Codex（ローカルのログを読む）。GitHub Copilot のログは読まない。
+  Antigravity CLI（`agy`）には Hook を登録せず、`agy` のログも読まないので、`agy` で作業した commit には利用実績が記録されない
 
 ## コミットの前の確認
 

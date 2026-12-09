@@ -145,7 +145,7 @@ if [[ -n "${sentinel_suffix}" && ! "${sentinel_suffix}" =~ ^-[a-z0-9-]+$ ]]; the
 	exit 2
 fi
 case "${agent}" in
-"" | claude-code | codex | copilot) ;;
+"" | claude-code | codex | copilot | agy) ;;
 *)
 	echo "kaizen-extract-done: invalid agent: ${agent}" >&2
 	exit 2

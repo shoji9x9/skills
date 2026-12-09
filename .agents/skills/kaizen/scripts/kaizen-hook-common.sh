@@ -413,7 +413,7 @@ kaizen_find_control_file() { # $1: 基準のツリー $2: 制御ファイル名
 }
 
 # 制御ファイルのパス。key が空なら session 単位化より前の agent 単位の名前（後方互換）になる。
-kaizen_sentinel_path() { # $1: agent suffix（空 / -codex / -copilot） $2: session key（空可）
+kaizen_sentinel_path() { # $1: agent suffix（空 / -codex / -copilot / -agy） $2: session key（空可）
 	if [ -n "${2:-}" ]; then
 		printf '.kaizen/.pending-extract%s.%s' "${1:-}" "$2"
 	else
