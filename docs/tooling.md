@@ -329,6 +329,11 @@ Antigravity CLI（`agy`）は、Hook の入力の欄名と止め方が Claude Co
 変換の処理は、入力を変換できないと PreToolUse を deny で止めるので、PreToolUse の matcher は包むスクリプトが見るツール（`run_command` など）に絞る。
 包んだコマンドが 0・2 以外の終了コードで終わったとき（存在しないコマンドの 127 を含む）は、Claude Code と同じく止めずに通す。
 そのため、登録した包むコマンドのパスを書き間違えると、チェックが働かないまま通る。登録した後に、止めるべきコマンドで止まることを `agy -p` で確かめる。
+`agy` の Stop の入力には応答の本文が無い。そこで変換の処理は、`transcriptPath` の `transcript_full.jsonl` を読み、`last_assistant_message` に応答を入れる。
+入れるのは、最後の `USER_INPUT` より後にある、本文のある最後の `PLANNER_RESPONSE` である。
+ただし、`tool_calls` が空でない `PLANNER_RESPONSE` より前の本文は途中報告なので入れない。
+transcript を読めないときと、JSON として読めない行があるときは、応答を入れずに理由を stderr に出すので、チェックは働かないまま通る。
+`.agents/hooks.json` には、この形で応答の言語と使わない語のチェック（説明は後の段落）も登録してある。`agy` の transcript は Claude Code と形が違うので、言語のチェックは途中報告を読まず、最後の本文だけを確かめる。
 
 `agy` は MCP サーバーを `.agents/mcp_config.json` から読む。中身は `.mcp.json` と同じにする（`identical-copies.json` が確かめる）。
 `agy` は MCP のツールを呼ぶたびに許可を確かめ、`agy -p` では確かめられないので、許可の規則が無いと拒否する。
@@ -336,7 +341,7 @@ Antigravity CLI（`agy`）は、Hook の入力の欄名と止め方が Claude Co
 対話の `agy` で chrome-devtools のツールを呼び、確認のカードで対象を `chrome-devtools/*` に書き換えて、project の範囲で許可する。`/permissions` の Project の層に `mcp(chrome-devtools/*)` を足してもよい。
 許可は、リポジトリの外の `~/.gemini/config/projects/<project-id>.json` に保存される。`--project` を付けずに起動した `agy` の project は `default-cli-project` なので、ほかのリポジトリで起動した `agy` にも同じ許可が当たる。
 
-応答を確定する前のチェック（Claude Code の Stop）として、`scripts/hooks/response-language-check.ts` が、そのターンの人への本文が日本語で書かれているかを確かめる。
+応答を確定する前のチェック（Claude Code と Antigravity CLI の Stop）として、`scripts/hooks/response-language-check.ts` が、そのターンの人への本文が日本語で書かれているかを確かめる。
 確かめるのは、最後の本文（`last_assistant_message`）と、transcript にある途中報告（ツールの呼び出しの前に書いた本文と、`thinkingDisplay` が `updates` の thinking）である。
 コードブロック・インラインコード・引用・URL・Markdown のリンク・ハーネスのタグの塊を除いた本文で、ラテン文字が日本語の文字（ひらがな・カタカナ・漢字）の決まった倍数を超え、最小の字数以上あれば英語とみなす。
 最小の字数は、最後の本文・複数行の途中報告・1 行の途中報告の順に大きくする。短い 1 行の前置きは画面に小さく出るだけなので見ない。
@@ -347,13 +352,13 @@ JSON の値だけの応答は、スクリプトが読む出力なので確かめ
 `claude -p` のように人が読まない出力を作る呼び出しでは、環境変数 `RESPONSE_LANGUAGE_CHECK_DISABLE=1` で Hook を無効にできる。
 同じスクリプトを、デスクトップアプリの「次の一手」の箱を出すツール（matcher は `mcp__.*__wrap_up`）の PreToolUse にも登録している。箱の文言が英語なら、画面に出る前にツールの呼び出しを止める。
 `stop_hook_active` が true のときも、この Hook が止めた印が無ければ（別の Hook が書き直させた後なら）確かめる。印は `scripts/hooks/stop-marker.ts` で、次の Hook と共有している。
-node が無い環境では警告だけを出して通す。設定は Claude Code だけで、Codex と Copilot には入れていない。
+node が無い環境では警告だけを出して通す。設定は Claude Code と Antigravity CLI（`agy`）にあり、Codex と Copilot には入れていない。
 
 同じ Stop で、`scripts/hooks/response-word-check.ts` が、最後の応答に使わない語（`.textlint/words.json`）が含まれていないかを確かめる。
 判定は textlint の `ai-words-ja/no-ai-words` の規則と、記号が続く形も拾うダッシュの規則（`local/no-dash-emphasis`）で行い、引用・ハーネスのタグの塊とコードは対象から外す。
 見つかれば、辞書の言い換えを添えて exit 2 で書き直させる。
 語の言い換えを説明するときと、固有名詞や複合語の一部として字義どおりに使うとき（`NAT ゲートウェイ` など）は、インラインコードで書けば止めない。`stop_hook_active` の扱いと印は、上の Hook と同じである。
-textlint の設定を読めないときや規則が無効なときは、書き直させずに exit 1 にする。設定は Claude Code だけである。
+textlint の設定を読めないときや規則が無効なときは、書き直させずに exit 1 にする。設定は Claude Code と `agy` にある。
 
 ツールの失敗と拒否の時点の案内（Claude Code の PostToolUseFailure）として、`scripts/hooks/tool-error-guide.ts` が、エラーの文を一覧 `scripts/hooks/tool-error-guides.json` の行と照らす。
 一致した行の案内と規約の場所を、`additionalContext` で次の応答の前に渡す。
@@ -441,7 +446,7 @@ import しないで実行時に読むファイルを足したときは、`script
 規則 10 の分かりにくさは意味から来るので、語の並びで検出すると誤検知と見逃しが避けられない。そのため lint にしない。
 
 人への応答はファイルではないので、pre-commit と CI の textlint ではチェックできない。
-代わりに、Claude Code の Stop の Hook（`scripts/hooks/response-word-check.ts`）が、応答を確定する前に同じ辞書で使わない語を確かめ、見つかれば書き直させる。
+代わりに、Claude Code と `agy` の Stop の Hook（`scripts/hooks/response-word-check.ts`）が、応答を確定する前に同じ辞書で使わない語を確かめ、見つかれば書き直させる。
 使わない語の一覧 `.textlint/word-list.md` は `AGENTS.md` から `@` で取り込み、Claude Code がセッション開始時に読み込むようにしている。
 Antigravity CLI は `AGENTS.md` の `@` を展開しないので、`.agents/AGENTS.md` と `.agents/GEMINI.md` から `@[label](path)` の形で同じ文書を取り込む。
 `agy` は取り込みを展開した後の大きさで 1 ファイルを 24,000 バイトまで読むので、作業の原則だけを `.agents/GEMINI.md` に分けている。

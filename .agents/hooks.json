@@ -30,5 +30,21 @@
         "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/scripts/hooks/agy-hook-adapter.sh\" PreInvocation"
       }
     ]
+  },
+  "response-language-check": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; if command -v node >/dev/null 2>&1; then bash \"$r/scripts/hooks/agy-hook-adapter.sh\" Stop -- node \"$r/scripts/hooks/response-language-check.ts\"; else echo 'response-language-check: node が無いので応答の言語を確かめていない' >&2; fi"
+      }
+    ]
+  },
+  "response-word-check": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; if command -v node >/dev/null 2>&1; then bash \"$r/scripts/hooks/agy-hook-adapter.sh\" Stop -- node \"$r/scripts/hooks/response-word-check.ts\"; else echo 'response-word-check: node が無いので応答の使わない語を確かめていない' >&2; fi"
+      }
+    ]
   }
 }

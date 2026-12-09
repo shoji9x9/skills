@@ -9,6 +9,7 @@
 // - 最後の本文: `last_assistant_message` を読む。transcript は Stop の時点で最後のメッセージを含まないことがある。
 // - そのターンの途中報告: transcript（`transcript_path`）の、人が入力した最後の発言より後の assistant の本文。
 //   ツールの呼び出しが続いた text ブロックと、`thinkingDisplay` が `updates` の thinking ブロック（画面に途中報告として出る）を見る。
+//   Antigravity CLI（agy）の transcript は形が違い、assistant の行として読めないので、agy では途中報告を確かめない（最後の本文だけを見る）。
 //   1 行の前置きは画面に小さく出るだけなので見ず、複数行か長い段落だけを見る。
 // `stop_hook_active` が true でも、この Hook が止めた印が無ければ（別の Stop の Hook が続けさせた後なら）確かめる。
 // 印が在れば、書き直しても判定が変わらない応答で止め続けないように通す（scripts/hooks/stop-marker.ts）。
