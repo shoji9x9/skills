@@ -28,7 +28,7 @@
 手順が変わるたびに、完了した数と、これから始める手順の名前を書く。
 最後の手順を終えたら、完了した数を全体の数と同じにし、手順の名前を `完了` にする。
 
-### Claude Code・GitHub Copilot CLI での更新
+### Claude Code・GitHub Copilot CLI・Antigravity CLI での更新
 
 同梱の `scripts/progress.mjs` を、このスキルのディレクトリの絶対パスで実行する。
 
@@ -36,7 +36,11 @@
 node <このスキルのディレクトリ>/scripts/progress.mjs set --done <完了した数> --total <全体の数> --label <これから始める手順>
 ```
 
-セッションの ID は、エージェントがシェルに渡す環境変数（Claude Code の `CLAUDE_CODE_SESSION_ID`、Copilot CLI の `COPILOT_AGENT_SESSION_ID`）から取る。
+セッションの ID は、エージェントがシェルに渡す環境変数から取る。
+Claude Code は `CLAUDE_CODE_SESSION_ID`、Copilot CLI は `COPILOT_AGENT_SESSION_ID`、Antigravity CLI は `ANTIGRAVITY_CONVERSATION_ID` を渡す。
+Antigravity CLI は、起動したプロセスの環境変数をシェルのツールに引き継ぐ。そのため、Claude Code から起動した Antigravity CLI では、`CLAUDE_CODE_SESSION_ID` も残る。
+逆に、Antigravity CLI から起動した Claude Code では `ANTIGRAVITY_CONVERSATION_ID` が残り、どちらが今のエージェントかを環境変数では見分けられない。
+`ANTIGRAVITY_CONVERSATION_ID` とほかの ID が両方あるときは、親のセッションの進捗を書き換えないように、`set` は書かずに終了コード 3 で終わる。
 `set` の終了コードごとに、次のように扱う。
 
 | 終了コード | 意味 | 扱い |
@@ -44,7 +48,7 @@ node <このスキルのディレクトリ>/scripts/progress.mjs set --done <完
 | 0 | 書いた | 作業を続ける |
 | 1 | ファイルを書けない | 進捗を出さずに作業を続ける |
 | 2 | 引数の誤り（値の形・未知の名前・重複・`--session` で渡した ID の形） | stderr を読んで引数を直し、1 回だけやり直す。それでも 2 なら、進捗を出さずに作業を続ける |
-| 3 | 環境変数のセッションの ID が無いか、形が違う | 引数を直しても変わらないので、やり直さずに進捗を出さずに作業を続ける |
+| 3 | 環境変数のセッションの ID が無いか、形が違うか、`ANTIGRAVITY_CONVERSATION_ID` とほかの ID が両方ある | 引数を直しても変わらないので、やり直さずに進捗を出さずに作業を続ける |
 
 進捗は補助なので、書けないことを理由に作業を止めない。引数の誤りは直せるので、やり直さずに進捗を止めたままにしない。
 
@@ -89,6 +93,36 @@ stdin の JSON の形と更新の時点は、<https://code.claude.com/docs/en/st
 Copilot CLI が stdin に渡す JSON の形（`session_id` の名前と、それが `COPILOT_AGENT_SESSION_ID` と同じ値か）は、公式の文書でも実測でも確かめていない。
 名前か値が違うと、進捗はエラーにならずに出ない。
 
+### Antigravity CLI の設定
+
+`~/.gemini/antigravity-cli/settings.json` の `statusLine` に、Claude Code と同じ形で指定する。
+stdin の JSON の形と更新の時点は、<https://www.antigravity.google/docs/cli/statusline> にある。
+stdin の `session_id` は `conversation_id` と同じ値で、`set` が読む `ANTIGRAVITY_CONVERSATION_ID` と一致する。
+コマンドが 5 秒を超えると止められ、30 回続けて失敗するとそのセッションでは実行されなくなる（`/statusline enable` で戻す）。
+
+Antigravity CLI のシェルのツールは、ホームの下の場所の一部が見えない環境でコマンドを実行する。
+`/config` の `Sandbox Mode` が `off` の対話モードでも、`agy -p` でも、許可を足さないと `~/.local` の下に入れた `node` が見つからなかった。
+そのため、`node` と進捗のディレクトリ（上の「Claude Code・GitHub Copilot CLI・Antigravity CLI での更新」の場所）が見えず、`set` は失敗する。
+Antigravity CLI で `set` が 127（`node` が見つからない）か 1 で終わったら、進捗を出さずに作業を続け、下の許可を利用者に示す。
+進捗を出すには、`settings.json` の `permissions.allow` に、`node` のディレクトリの読み取りと、進捗のディレクトリへの書き込みを足す。
+パスは絶対パスで書く。`node` のディレクトリは `node` のバージョンを上げると変わるので、上げたら書き直す。
+許可するのは進捗のディレクトリだけなので、まだ無ければ、許可を足すときに作っておく（`set` は無いディレクトリを親から作ろうとする）。
+次の例は、`node` を mise で入れ、進捗のディレクトリをデフォルトの場所に置いたときのものである。
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "read_file(/home/<user>/.local/share/mise/installs/node/<バージョン>)",
+      "write_file(/home/<user>/.local/state/issue-start/progress)"
+    ]
+  }
+}
+```
+
+許可を足すと、シェルのツールで実行するコマンドがその場所を読み書きできるようになる。足す前に利用者に確かめる。
+`agy -p` は statusline を表示しないので、進捗を出す手順を行わない。
+
 ### Codex の設定
 
 `~/.codex/config.toml` の `[tui]` の `status_line` に、`task-progress`（`update_plan` の進捗）と `estimated-thread-cost`（費用）を足す。
@@ -107,6 +141,7 @@ status_line = ["model-with-reasoning", "git-branch", "estimated-thread-cost", "t
    進捗は、そのセッションの進捗のファイルがあり、記録した branch が今の branch と同じときだけ出す。Issue の番号は branch の名前で分かるので出さない
 3. 利用枠: プランの 5 時間と 7 日の枠の使用率と、リセットまでの残り時間。
    Claude Code が `rate_limits` を渡すとき（claude.ai の Pro・Max・Ultra のプランの利用者と、spend limit を設定した gateway を通す利用者）だけ出す。
+   Antigravity CLI の利用枠（`quota`）は形が違うので出さない。
    枠はそれぞれ単独で欠けることがあり、欠けた枠は出さない
 
 ```text
@@ -125,7 +160,8 @@ Opus effort:high | ctx:42% | $1.23 | [████░░░░░░] 40% 実装
 スクリプトは書かれた数を割るだけで、作業の量を自分では測らない。
 
 コンテキストの使用率は `context_window.used_percentage`（Claude Code）を使い、無ければ `context_window.current_context_used_percentage` を使う。
-effort は、Claude Code が渡すときだけ出る。
+effort は、Claude Code（`effort.level`）か Antigravity CLI（`model.effort`）が渡すときだけ出る。
 
-費用は、Claude Code では USD の推定値（`cost.total_cost_usd`）、Copilot CLI では premium requests の数（`cost.total_premium_requests`）を出す。
+費用は、Claude Code と Antigravity CLI では USD の推定値（`cost.total_cost_usd` と `cost.total_usd`）を出す。
+Copilot CLI では premium requests の数（`cost.total_premium_requests`）を出す。
 Claude Code の推定値は、`/clear` で 0 に戻る。
