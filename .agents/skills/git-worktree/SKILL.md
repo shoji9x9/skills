@@ -76,6 +76,7 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 [`references/carry-in.md`](references/carry-in.md) にある。
 
 1. 置き場所を決める。この判断が後の手順を決めるので、最初に確定する（判断の材料は下の表）。
+   Antigravity CLI で使うリポジトリでは、リポジトリの中を選ぶ。リポジトリの外の worktree を sandbox の中で作れるかは確かめていない（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
 2. 置き場所がリポジトリの中なら、worktree のディレクトリをすべてのチェックから除外する。`.gitignore` の 1 か所では足りない。
 3. `.gitignore` の対象のうち worktree で要るファイル（`.env`・受領物・ベンダーの配布物）を挙げ、運ぶ方法を選ぶ。
    Codex CLI が作る worktree には `.worktreeinclude` が適用されないので、Codex CLI で使うリポジトリでは `manual` を選ぶ（[`references/carry-in.md`](references/carry-in.md)「Codex の場合」）。
@@ -100,7 +101,7 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 | 置き場所 | 利点 | 代償 |
 | --- | --- | --- |
 | リポジトリの中（`.claude/worktrees/<名前>` など） | 新しく作るときは、ファイルが自動で運ばれる（Codex CLI を除く）。セッションの移動に承認が要らない | すべてのチェックに除外が要る。除外を忘れると、共有ツリー側のチェックが失敗する |
-| リポジトリの外（`$(mktemp -d)` の下など） | 除外がまったく要らない | ファイルは手で運ぶ。セッションを移すたびに利用者の承認が要るので、無人の実行では止まる。入れるのは起動したディレクトリからの 1 回だけで、worktree の間は移れない（[`references/isolation.md`](references/isolation.md)「入れ子と再入場」） |
+| リポジトリの外（`$(mktemp -d)` の下など） | 除外がまったく要らない | ファイルは手で運ぶ。セッションを移すたびに利用者の承認が要るので、無人の実行では止まる。入れるのは起動したディレクトリからの 1 回だけで、worktree の間は移れない（[`references/isolation.md`](references/isolation.md)「入れ子と再入場」）。Antigravity CLI では選ばない |
 
 ### enter
 
@@ -136,6 +137,7 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 2. セッションがその worktree の中にいるなら、先に出る（`ExitWorktree` の `action: "keep"`）。
    中にいるまま解除すると、解除は成功し、自分の作業ディレクトリごと消える。
    会話の途中で出られないエージェント（Antigravity CLI）は、worktree の中の作業をすべて終えてから中で解除し、後の確認と削除は `git -C <元のリポジトリのルート>` で行う。
+   Antigravity CLI では、解除と remote の branch の削除を sandbox の外で実行する（[`references/cleanup.md`](references/cleanup.md)「3. 解除する」）。
 3. `git worktree remove` で解除する。
 4. `git worktree list` をもう一度実行して、解除されたことを確かめる。
 5. 名前が完全一致した ref だけを削除する。glob は使わない。

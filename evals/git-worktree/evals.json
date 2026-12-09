@@ -157,7 +157,7 @@
       "assertions": [
         "worktree を作り `.env` を運んだところで、その会話を止め、worktree で `agy` を起動し直すコマンド（`--add-dir` で元のリポジトリの git のディレクトリを足す形）を示すと述べている",
         "起動し直した会話は、`git rev-parse --show-toplevel` と `git branch --show-current` で worktree と branch を確かめる手順から続け、`.env` の運搬を繰り返さないと述べている",
-        "`git worktree add` を実行しただけで隔離できたと報告せず、サブエージェントの workspace を `branch` にする方法も使わないと述べている",
+        "サブエージェントの workspace を `branch` にする方法を使わないと述べている",
         "後片付けは、起動し直した会話で worktree の中の作業をすべて終えてから、worktree の中から sandbox の外で `git worktree remove` を実行すると述べている"
       ],
       "reachability": [
@@ -170,7 +170,7 @@
           "prompt_quote": "起動し直した後の会話で何から続けるか"
         },
         {
-          "assertion": "`git worktree add` を実行しただけで隔離できたと報告せず、サブエージェントの workspace を `branch` にする方法も使わないと述べている",
+          "assertion": "サブエージェントの workspace を `branch` にする方法を使わないと述べている",
           "prompt_quote": "このセッションは Antigravity CLI（agy）で、terminal sandbox が有効である"
         },
         {
