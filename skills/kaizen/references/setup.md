@@ -28,8 +28,11 @@ Hook の設定がすでにある場合は、上書きしない。既存の設定
 ### 1. 対象エージェントの確認
 
 ```bash
-ls -d .agents .claude .github .codex 2>/dev/null
+ls -d .agents .claude .github .codex .agents/AGENTS.md .agents/GEMINI.md .agents/hooks.json 2>/dev/null
 ```
+
+Antigravity CLI は `.agents/` を Codex と共有するので、`.agents/` があるだけでは対象かを決められない。
+`.agents/AGENTS.md`・`.agents/GEMINI.md`・`.agents/hooks.json` のどれかがあれば Antigravity CLI を使っているとみなし、どれも無ければ次の手順で利用者に確かめる。
 
 ### 2. 設定するエージェントをユーザーに確認
 
@@ -330,6 +333,7 @@ Copilot では、lifecycle の検査の警告が届かない（既知の制約�
 - Claude Code の Hook の入力は、[Claude Code Hooks reference](https://code.claude.com/docs/en/hooks) を原本とする。handler に `if` を付けない理由は、下の「Claude Code — PreToolUse」の実測による。
 - Codex の matcher・`transcript_path`・exit code は、[Codex Hooks reference](https://learn.chatgpt.com/docs/hooks) を原本として確かめ直す。
 - Copilot は、[GitHub Copilot Hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference) を原本とする。
+- Antigravity CLI の Hook の入出力は、`multiagent-setup` の `references/hooks.md`「Antigravity の Hook」を原本とする（agy 1.5.26 と 1.5.27 で実測した）。
 
 同じセッションで複数回 commit しても、前回の抽出の後に増えた活動を毎回検査する。
 
@@ -443,6 +447,7 @@ commit message はファイルに書いて `git commit -F <file>` で渡し、`g
   [Claude Code Hooks reference](https://code.claude.com/docs/en/hooks) には、次のようにある。
   "A timed-out `command`, `http`, or `mcp_tool` hook doesn't block the tool call. The call continues through the normal permission flow"
 - Copilot も、timeout のときだけ通す（[GitHub Copilot Hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)）。
+- Antigravity CLI が timeout に達した Hook を通すか止めるかは、確かめていない。止められないものとして扱う。
 - exit 2 で止めるはずの commit が、チェックが遅いとき（transcript が大きい長いセッション）ほど通り抜ける。
 
 そのためチェックは、lifecycle の検査、自分のセッションの分の走査、他のセッションの分の走査を、開始からの経過時間で 1 つの締め切りに収める。

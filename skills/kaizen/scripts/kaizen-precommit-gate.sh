@@ -1676,9 +1676,7 @@ resolve_foreign_sentinels() {
 		sentinel_value_is_safe "${f_transcript}" || continue
 		# worktree を移ったセッションの transcript は、記録したパスから別のディレクトリへ移る。
 		# 見つからなければ、隣のディレクトリから同じファイル名（session id）のものを探す。
-		# agy の transcript は会話の ID のディレクトリの下にあり、ファイル名はどの会話でも同じなので、探さない。
 		if [ ! -e "${f_transcript}" ]; then
-			[ "${f_agent}" != agy ] || continue
 			f_transcript=$(moved_transcript_of "${f_transcript}") || continue
 			sentinel_value_is_safe "${f_transcript}" || continue
 		fi

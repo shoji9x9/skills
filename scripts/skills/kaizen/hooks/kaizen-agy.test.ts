@@ -187,6 +187,24 @@ describe.concurrent("コミット前のチェックを -agy で呼んだとき",
     expect(gate.status, gate.stderr).toBe(status);
     expect(existsSync(sentinel)).toBe(remains);
   });
+
+  test("他の会話: 記録した transcript が無ければ、触らずに agy の置き場所と解消のコマンドを知らせる", async () => {
+    const cwd = makeProject();
+    const sentinel = ownSentinel(cwd, join(cwd, "brain", CONVERSATION, "transcript_full.jsonl"));
+    const gate = await runGate("git commit -m x", {
+      cwd,
+      sessionId: "own-conversation",
+      args: ["-agy"],
+    });
+    expect(gate.status, gate.stderr).toBe(1);
+    expect(existsSync(sentinel)).toBe(true);
+    expect(gate.stderr).toContain(
+      "Antigravity CLI: ~/.gemini/antigravity-cli/brain/<conversationId>/.system_generated/logs/transcript_full.jsonl",
+    );
+    expect(gate.stderr).toContain(
+      `--sentinel-suffix "-agy" --agent "agy" --session-id "${CONVERSATION}"`,
+    );
+  });
 });
 
 describe.concurrent("同梱の変換の処理で包んだ Hook（Claude Code の変数を引き継いだ agy）", () => {
