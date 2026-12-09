@@ -119,7 +119,7 @@ KEDB 照合が突き合わせるのは `.kaizen/` の学びだけである。学
 
 照合する対象は、次の文書である。`.kaizen/` は KEDB 照合で見たので、ここでは対象にしない。
 
-- プロジェクトが常に読み込む基底ドキュメント（`AGENTS.md`、無ければ `GEMINI.md`・`.agents/AGENTS.md`・`.agents/GEMINI.md`・`CLAUDE.md`・`.github/copilot-instructions.md` のいずれか）と、そこから取り込むか案内する文書
+- プロジェクトが常に読み込む基底ドキュメント（`AGENTS.md`、無ければ `CLAUDE.md` か `.github/copilot-instructions.md`）と、そこから取り込むか案内する文書。エージェント固有の補足文書（`.agents/AGENTS.md`・`.agents/GEMINI.md`・`GEMINI.md` など）も含む
 - rule の置き場所のうち、プロジェクトが使うもの（`.agents/rules/`・`.claude/rules/`・`.github/instructions/` など）
 - 失敗した作業で使っていたスキルの `SKILL.md` と `references/`
 - 専用のドキュメントの置き場所（`docs/` など）

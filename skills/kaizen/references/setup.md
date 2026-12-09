@@ -42,11 +42,11 @@ Antigravity CLI は `.agents/` を Codex と共有するので、`.agents/` が�
 
 プロジェクトの基底ドキュメントに、下の「エージェントの自己設定編集について」の節がまだ無ければ追記する（すでにあれば何もしない）。
 
-- 基底ドキュメントは、常に読み込まれる指示のドキュメントである。マルチエージェントの構成では `AGENTS.md` で、それが無ければ実際に使っている `GEMINI.md` / `.agents/AGENTS.md` / `.agents/GEMINI.md` / `CLAUDE.md` / `.github/copilot-instructions.md` である。
-  定義と判断は、`multiagent-setup` の `references/component-selection.md`「基底ドキュメントとは」で定義する。
+- 基底ドキュメントは、常に読み込まれる指示のドキュメントである。マルチエージェントの構成と Antigravity のみの構成では `AGENTS.md` で、それが無ければ実際に使っている `CLAUDE.md` / `.github/copilot-instructions.md` である。
+  定義と判断は、`multiagent-setup` の `references/component-selection.md`「基底ドキュメントとは」で定義する（Antigravity は `.agents/AGENTS.md` と `.agents/GEMINI.md` も読む）。
 - この内容は特定のエージェントに固有ではなく、すべてのエージェントに関わる一般原則なので、スキルの中ではなく基底ドキュメントに置く。
 - kaizen は配布するスキルなので、この追記をインストールの手順に含めて、インストール先のプロジェクトにも伝える。
-  `AGENTS.md` を持たないプロジェクト（`CLAUDE.md` だけ、`.github/copilot-instructions.md` だけ、Antigravity 向けの `.agents/AGENTS.md` や `.agents/GEMINI.md` だけ）でも、その基底ドキュメントに追記すれば伝わる。
+  `AGENTS.md` を持たないプロジェクト（`CLAUDE.md` だけ、`.github/copilot-instructions.md` だけ）でも、その基底ドキュメントに追記すれば伝わる。
 
 基底ドキュメントに追記する内容は、次のとおりである。
 
@@ -102,7 +102,11 @@ Antigravity CLI は `.agents/` を Codex と共有するので、`.agents/` が�
 ```bash
 for d in .agents/skills/kaizen/scripts .claude/skills/kaizen/scripts \
          .github/skills/kaizen/scripts \
-         "$HOME/.claude/skills/kaizen/scripts" "$HOME/.codex/skills/kaizen/scripts"; do
+         "$HOME/.claude/skills/kaizen/scripts" "$HOME/.codex/skills/kaizen/scripts" \
+         "$HOME/.gemini/config/skills/kaizen/scripts" \
+         "$HOME/.gemini/antigravity-cli/skills/kaizen/scripts" \
+         "$HOME/.gemini/skills/kaizen/scripts" \
+         "$HOME/.gemini/antigravity/skills/kaizen/scripts"; do
   [ -d "$d" ] && (cd "$d" && pwd) && break
 done
 ```

@@ -39,7 +39,7 @@ current-environment-bootstrap [--target <name>] [--resume] [--autonomous]
 
 - ツール: `git`、Node.js（設定ファイル `replace-strategy.jsonc` を、同梱の `scripts/skill-config/skill-config.mjs` で読む。依存パッケージは要らない）。DB クライアント・言語のランタイム・コンテナの実行環境は、プロジェクト側の前提である（受け取った資産が求めるもの）。
 - 前提スキル: `replace-strategy`（`setup` の対話のセットアップまで済み、`current.origin: received-assets` が記録されていること）。
-- 前提スキルがインストールされていない場合は、`gh skill install shoji9x9/skills replace-strategy` で入れてから実行する（Antigravity では `--agent antigravity` を付ける）。
+- 前提スキルがインストールされていない場合は、`gh skill install shoji9x9/skills replace-strategy` で入れてから実行する。Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
   このスキルは設定のスキーマの原本を `replace-strategy` の `references/project-config.md` に持つので、単独では動かない（同時に入っている前提である）。
 - MCP: 要らない。起動と画面への到達の確認は、ブラウザでも `curl` に当たるものでもよい。実測であることだけが条件である。
 - 対応する範囲の一覧は、`replace-strategy` の `references/scope.md` で定義する。このスキルは実行時の行動を持ち、一覧を転記しない。

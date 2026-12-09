@@ -38,7 +38,7 @@ parity-component build   [--component <slug>] [--target <name>] [--autonomous]
 - 前提スキル: `replace-strategy`（`setup` が完了していること）、`golden-dataset`（フェーズ A が完了していること）、`parity-suite`。
   `parity-suite` は、同梱の差分ツールと、撮影条件を定義した原本を読むために使う。対象の slug で `parity-suite` を実行しておく必要は無い。
   `build` では、`issue-start`（ブランチの作成と受け入れ条件の突き合わせを任せる先。`--branch-only` と `--acceptance` で呼ぶ）と、`parity-replace`（敵対的レビューの手順の原本）も使う。
-- 前提スキルがインストールされていなければ、`gh skill install shoji9x9/skills <name>` で入れてから実行する（Antigravity では `--agent antigravity` を付ける）。
+- 前提スキルがインストールされていなければ、`gh skill install shoji9x9/skills <name>` で入れてから実行する。Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
   設定スキーマ・差分ツール・撮影条件の原本は `replace-strategy` と `parity-suite` にあるので、このスキルだけでは動かない。
 - MCP: 要らない。現行アプリとカタログは Playwright 自身が操作する。
 - Playwright（TypeScript）を前提にする。`parity-suite` の撮影条件の規約・差分ツール・特性採取ツールをそのまま当てるためで、別のランナーでは同じ条件を再現できない。Playwright を使えないプロジェクトでは停止する。
@@ -266,7 +266,8 @@ parity-component build   [--component <slug>] [--target <name>] [--autonomous]
 5. 見た目の系統差を源流で縮める。`references.ui_library` が整備されていない（キーが無い・値が空・パスを解決できない）なら、ここで停止して整備を促す。推測でライブラリを決めない。
    整備されていれば、トークンの対応表で、古い design token を新側のテーマに寄せる。
    テーマで消せない構造の差の扱い（`component_diffs` に宣言するか、`gaps.md` に書くか）は、`parity-replace` の `references/theming.md` で定義する。
-6. 敵対的レビューをする。commit の前に、ローカルの commit していない差分をレビューする。実装役とレビュー役を分け、別のサブエージェント（Claude Code の Agent ツール、Antigravity CLI の `invoke_subagent` と `.agents/agents/<name>.md` など）へ判断の基準（差分・現行のコード・採取物・規約・レジストリ）だけを渡す。
+6. 敵対的レビューをする。commit の前に、ローカルの commit していない差分をレビューする。実装役とレビュー役を分け、別のサブエージェント（Claude Code の Agent ツール、Antigravity CLI の `invoke_subagent` など）へ判断の基準（差分・現行のコード・採取物・規約・レジストリ）だけを渡す。
+   Antigravity CLI でカスタムサブエージェントを使う場合は `.agents/agents/<name>.md` に定義する。
    手順の原本は、`parity-replace` の `references/adversarial-review.md` である。サブエージェントを起動できないことを、レビューを省く理由にしない。差分だけを人のレビュアーへ渡す方法に切り替える。
 7. カタログを採って照合する。カタログを現行と同じ条件で採り、`new/<target>/catalog/<instance>/<state>/` に置く。
    特性の照合は要素 1 つの幅や高さの差を出さないので、先に PNG の寸法を `node <skill>/scripts/shot-size-compare.mjs` で突き合わせる。
@@ -313,7 +314,8 @@ parity-component build   [--component <slug>] [--target <name>] [--autonomous]
    - 満たせない条件は自分で外さず、判断待ちに積み（上の「厳守の制約」）、その行を `pending-decision` にする。
    - 番号を機能の行と共有していて、機能の条件が表に入るときは、`later` に回さず、停止して利用者に確認する。
      行と Issue は 1 対 1 であることが前提である。原本は、`replace-strategy` の `references/features-issues.md`「起票の後に行と受け入れ条件を突き合わせる」である。
-   - `issue-start` がインストールされておらず、任せる先に到達できないときは、合格として扱わずに完了を止め、入れる手順（`gh skill install shoji9x9/skills issue-start`）を示す。Antigravity では `--agent antigravity` を付ける。
+   - `issue-start` がインストールされておらず、任せる先に到達できないときは、合格として扱わずに完了を止め、入れる手順（`gh skill install shoji9x9/skills issue-start`）を示す。
+     Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
    - 結果を Issue にコメントし、チェックを付ける手順は、`issue-start` の `references/acceptance.md` の手順 7 に従う。自律実行では行わず、保留に積む。
 
    完了報告には、次のものを並べる。

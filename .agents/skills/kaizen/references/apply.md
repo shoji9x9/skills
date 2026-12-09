@@ -76,7 +76,7 @@ ls .kaizen/*.md 2>/dev/null
 | `rule` | `.agents/rules/<name>.md`（`paths`/`applyTo` で対象を絞れる場合。`**` しか書けないなら rule にする利点が小さいので、基底ドキュメントか hook を検討する） | rule |
 | `skill` | `.agents/skills/<name>/` | skill |
 | `hook` | `.claude/settings.json` 等 | hooks |
-| `doc` | 基底ドキュメント（`AGENTS.md`、無ければ `GEMINI.md` / `.agents/AGENTS.md` / `.agents/GEMINI.md` / `CLAUDE.md` / `.github/copilot-instructions.md`）。長い知見や専用の知見なら `docs/` 等の専用のドキュメント（置き場所は利用先で異なる） | docs |
+| `doc` | 基底ドキュメント（`AGENTS.md`、無ければ `CLAUDE.md` / `.github/copilot-instructions.md`。原本は `multiagent-setup` の `references/component-selection.md`）。長い知見や専用の知見なら `docs/` 等の専用のドキュメント（置き場所は利用先で異なる） | docs |
 | `upstream` | 根本原因を持つ外部ツールや依存の上流。下の「上流への報告」に従う | — |
 | `other` | ユーザーと相談して決める | — |
 | （type 共通）機構 | リポジトリのツール（lint / pre-commit / スクリプト / CI ジョブ）の改修・新設。`type` が `rule` / `doc` / `other` でも、文章だけで終えると再発する対策はここで扱う（判断は下の「決定性で選ぶ」と「機構を作る前に効果と費用を書く」） | Hook を足すときだけ hooks。lint / スクリプト / CI は、リポジトリのツールを直接直す |

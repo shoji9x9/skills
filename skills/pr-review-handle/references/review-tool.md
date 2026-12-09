@@ -51,7 +51,7 @@
 
 ```bash
 # インストール先に合わせて、該当するパスで実行する（--review-tool は pr-finalize-loop だけ）
-# Antigravity のユーザーレベルの配置先の出典: https://antigravity.google/docs/skills/
+# Antigravity のユーザーレベルの配置先の出典: https://antigravity.google/docs/skills/ と https://cli.github.com/manual/gh_skill_install
 bash .agents/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]
 bash ~/.claude/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]
 bash ~/.gemini/config/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]          # Antigravity 共通

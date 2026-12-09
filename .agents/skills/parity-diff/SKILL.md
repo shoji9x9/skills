@@ -53,7 +53,7 @@ parity-diff --component-change <change.json> [--target <name>] [--autonomous]
 
 - ツール: `git`、Node.js。画素の検出は、記録済みの画素差分ツールの出力（差分画像）を読むので `pngjs` が要る（[`references/detect.md`](references/detect.md)）
 - 前提スキル（依存の順）: `replace-strategy`（`setup` が完了）→ `golden-dataset`（フェーズ A・B）→ 対象の slug の `parity-suite`（完了）→ `parity-replace`（選択した target で新側が green）
-- 前提スキルが未インストールの場合: `gh skill install shoji9x9/skills <name>` で入れてから実行する（Antigravity では `--agent antigravity` を付ける）。
+- 前提スキルが未インストールの場合: `gh skill install shoji9x9/skills <name>` で入れてから実行する。Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
   このスキルは設定のスキーマと成果物の様式を、`replace-strategy` と `parity-suite` の `references/`・`assets/` で定義しているので、単体では動かない（同時に入っていることが前提である）。
 - `issue-create`: 選択した target の `on_diff` のドキュメントが Issue の起票を指示する場合だけ要る（要対応の差分の起票を任せる）
 - Playwright の `channel` と `headless` は、プロジェクトの設定に従い、現側と同じ値にする。このスキルは変えない。

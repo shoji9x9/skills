@@ -77,7 +77,7 @@ SKILL.md と同じディレクトリの `references/` にある、対応する�
 - `~/.gemini/config/skills/multiagent-setup/references/<file>.md`（Antigravity 共通）
 - `~/.gemini/antigravity-cli/skills/multiagent-setup/references/<file>.md`（Antigravity CLI）
 - `~/.gemini/skills/multiagent-setup/references/<file>.md`（Antigravity CLI）
-- `~/.gemini/antigravity/skills/multiagent-setup/references/<file>.md`（Antigravity IDE 互換、`gh skill install --agent antigravity --scope user` の配置先）
+- `~/.gemini/antigravity/skills/multiagent-setup/references/<file>.md`（Antigravity IDE 互換、`gh skill install --agent antigravity --scope user` の配置先。出典: <https://cli.github.com/manual/gh_skill_install>）
 
 ### Step 4: 後処理
 

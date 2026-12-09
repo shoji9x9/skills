@@ -147,7 +147,7 @@ replace-strategy evidence --feature <slug> (--endpoint <口> --evidence <根拠>
 1. 依存の確認
    - 前提スキル（`issue-create` / `browser-test`）がインストールされているかと、chrome-devtools MCP が有効かを確かめる。
    - 入っていない・無効なら、導入の手順（`gh skill install shoji9x9/skills <name>`、MCP の設定）を示す。
-     Antigravity CLI では、`gh skill install` に `--agent antigravity` を付け、MCP は `.agents/mcp_config.json` に設定する。
+     Antigravity CLI では、`gh skill install` に `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付け、MCP は `.agents/mcp_config.json` に設定する。
    - MCP が無いままでは測定できないので、手順を示したうえで止まる。
 2. 現行環境の由来の確認
    - 測定の対象になる現行のテスト環境が次のどちらかを確かめ、`current.origin` に記録する（意味の原本は [`references/project-config.md`](references/project-config.md) の「現行環境の由来」）。
@@ -155,7 +155,7 @@ replace-strategy evidence --feature <slug> (--endpoint <口> --evidence <根拠>
    - `managed`（既存の管理済みのテスト環境）: 自社で管理している、動く環境がある。手順 4 は行わない。
    - `received-assets`（受領資産から自社で再構築する）: 先方から受け取った資産だけがあり、比較の基準になる環境をこれから建てる。
      - 受領資産の置き場所を `current.received_assets`（1 つ以上のパス）に記録し、ここで `current-environment-bootstrap` がインストールされているかを確かめる。
-     - 入っていなければ `gh skill install shoji9x9/skills current-environment-bootstrap`（Antigravity では `--agent antigravity` を付ける）を示して止まる。再構築を代わりに行わない。
+     - 入っていなければ `gh skill install shoji9x9/skills current-environment-bootstrap` を示して止まる。Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。再構築を代わりに行わない。
 3. 対話セットアップ
    - 次のことを対話で確かめて、設定ファイルに保存する。技術スタックはスキル本体に書かず、設定で受け取る。
    - シークレットの扱いは、[`references/project-config.md`](references/project-config.md) の「シークレットの扱い」に従う。接続を最初に確かめ、つながらなければ早い段階で失敗にする。

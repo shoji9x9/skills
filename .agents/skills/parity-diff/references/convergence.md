@@ -147,7 +147,7 @@
     表の検査に加えて、`conformance.ok: true`・`tool_version` の一致・表の指紋の一致（照合の後に表を書き換えていない）を求める。
     終了コードは、0 が条件を満たす（判定しない場合を含む）、1 が未測定か不整合が残る（収束させずに `parity-suite` へ戻す）である。
     2 は、型の誤り、`declared: false` なのに `reason` が空、操作の痕跡がある機能の `declared: false`、手順の改訂 4 以降の画面を動かす機能の `declared: false` のいずれかである（後方互換として扱わず、現側の成果物を直す）。
-    スクリプトが見つからないときは、判定を飛ばさずに停止し、`gh skill install shoji9x9/skills parity-suite`（Antigravity では `--agent antigravity` を付ける）を促す。
+    スクリプトが見つからないときは、判定を飛ばさずに停止し、`gh skill install shoji9x9/skills parity-suite` を促す。Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
     `declared: false` と、`reaction_coverage` をキーごと持たない古い成果物は判定に入れない（後方互換）。
     ただし、理由を `diff-metadata.json` の `reaction_coverage`（`judged: false`）と、`diff.md` の未検証の領域に残す。
     判定に入れない `declared: false` は、画面を持たない `api-resource` / `batch` と、改訂 4 より前の画面を動かす機能だけである。
@@ -198,7 +198,7 @@
 
     終了コードは、0 が条件を満たす、1 が突き合わせていないものか不整合が残る（収束させずに `parity-replace` へ戻す）、2 が型の誤り（網羅表が読めない）である。
     突き合わせ表が無いことは「まだ突き合わせていない」として exit 1 で失敗にする（型の誤りとして扱って判定を飛ばさない）。
-    スクリプトが見つからないときは、判定を飛ばさずに停止し、`gh skill install shoji9x9/skills parity-suite`（Antigravity では `--agent antigravity` を付ける）を促す。
+    スクリプトが見つからないときは、判定を飛ばさずに停止し、`gh skill install shoji9x9/skills parity-suite` を促す。Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
   - 撮る範囲に、宣言されていない抜けが残っていない（`parity-suite` の `references/baseline.md`「撮る範囲の決め方」で定義する）。
     差分ツールは撮った 2 枚しか比べないので、撮影領域の外・内部のスクロール領域の中・領域の外に出た論理名は、差分ゼロとして通る。
     数え直しは、インストール済みの `parity-suite`（このスキルと同じインストール先の `parity-suite/scripts/`）の `capture-scope-check.mjs` を呼んで行う（チェックの規則を 2 つのスキルに複製しない）。
@@ -211,7 +211,7 @@
     1 なら収束させずに `parity-suite` へ戻し、範囲を広げるか対象外を宣言させる。
     `capture_conditions.capture_scope` をキーごと持たない現側の成果物は、後方互換として扱わない。この節ができる前の採取は範囲を測っていないからである。
     `popup_inventory` と同じく、範囲の実測を足して（必要なら撮り直して）から収束判定に入る。
-    スクリプトが見つからないときは、判定を飛ばさずに停止し、`gh skill install shoji9x9/skills parity-suite`（Antigravity では `--agent antigravity` を付ける）を促す。
+    スクリプトが見つからないときは、判定を飛ばさずに停止し、`gh skill install shoji9x9/skills parity-suite` を促す。Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
     視覚の採取物を持たない機能（`api-resource` / `batch`）は `capture_conditions` を持たないので、判定に入れない。
 
     同じチェックが、次のものも数える。
@@ -292,7 +292,7 @@
     `replace-strategy status` の「green 済み・差分検出は未実施」を、機械で読める形にしたものに当たる。
     `artifact_health` / `unmeasured` / `suite.state_mutating` をキーごと持たない古い成果物では、その節を判定しない（後方互換）。
     ただし、判定しなかった事実と理由を `diff-metadata.json` の `artifact_health`（`judged: false`）と、`diff.md` の未検証の領域に残す。
-    スクリプトが見つからないときは、判定を飛ばさずに停止し、`gh skill install shoji9x9/skills parity-suite`（Antigravity では `--agent antigravity` を付ける）を促す。
+    スクリプトが見つからないときは、判定を飛ばさずに停止し、`gh skill install shoji9x9/skills parity-suite` を促す。Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
   - 追記専用の成果物が縮んでいない（一覧は `replace-strategy` の `assets/append-only-manifest.json` で定義する）。
     決定を積み上げる成果物は、既存の内容を消さずに追記すると定めてある。
     対象は、設定ファイル、`features.md` / `components.md` / `assets.md` / `dependencies.md` / `weaknesses.md`、インスタンス例外の台帳とその根拠、`gaps.md`、データセットのバージョンの記録である。

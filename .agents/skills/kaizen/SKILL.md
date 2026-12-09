@@ -91,7 +91,7 @@ name: kaizen
 - `~/.gemini/config/skills/kaizen/references/<file>.md`（Antigravity 共通）
 - `~/.gemini/antigravity-cli/skills/kaizen/references/<file>.md`（Antigravity CLI）
 - `~/.gemini/skills/kaizen/references/<file>.md`（Antigravity CLI）
-- `~/.gemini/antigravity/skills/kaizen/references/<file>.md`（Antigravity IDE 互換、`gh skill install --agent antigravity --scope user` の配置先）
+- `~/.gemini/antigravity/skills/kaizen/references/<file>.md`（Antigravity IDE 互換、`gh skill install --agent antigravity --scope user` の配置先。出典: <https://cli.github.com/manual/gh_skill_install>）
 
 ### Step 3: セットアップ（インストール後・初回のみ）
 

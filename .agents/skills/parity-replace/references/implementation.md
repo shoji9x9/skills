@@ -43,7 +43,8 @@
 - 整備されていない（キーが無い・値が空・パスを解決できない）ときも止まらない。ただし、方言差を推測で埋めない。
   原本の点検項目を、現行の DB と新しい DB のそれぞれの一次ドキュメントで確かめる（記憶や「たぶん同じ」で埋めない）。
   原本を読めない場合（姉妹スキル `replace-strategy` が導入されていないなど。`references.db_semantics` が整備されていないこととは別の理由）は、点検を省略しない。
-  `gh skill install shoji9x9/skills replace-strategy`（Antigravity では `--agent antigravity` を付ける）での導入を促して止まる（`SKILL.md`「前提」の、インストールされていないときの扱いと同じ）
+  `gh skill install shoji9x9/skills replace-strategy` での導入を促して止まる（`SKILL.md`「前提」の、インストールされていないときの扱いと同じ）。
+  Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
 - 点検の単位は、このフェーズで書くクエリとデータアクセスである。機能全体の DB の仕様を先に調べ切るのではなく、書く直前に該当する項目だけを当てる（フェーズの順を変えない）
 - 結果は、`porting.md` の「DB 方言差の点検結果」へ記録する。該当が無くても「該当なし」と書く。空欄にすると、差が無いのか、誰も見ていないのかを区別できない
 - 差を実装で吸収しないと決めたら、それは意図的差異である。自分だけで「許容」と判断せず、`intentional_diffs.pending` へ非破壊で追記し、ユーザーの確認へ回す
