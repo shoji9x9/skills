@@ -5,7 +5,7 @@
 #   bash <このファイル> <PreToolUse|PostToolUse|SessionStart|Stop> -- <包むコマンド> [引数...]
 #   bash <このファイル> PreInvocation
 #
-# agy と Claude Code の Hook は、入力と止め方が違う（実測は Issue #1243 のコメントの項目 1・4・7）。
+# agy と Claude Code の Hook は、入力と止め方が違う（agy 1.5.26 で実測した）。
 # スクリプトごとに agy の分岐を足さず、この 1 か所で両方を変換する。
 #
 # 入力は、agy の形から Claude Code の形へ、次のように変換する。
@@ -14,7 +14,7 @@
 #     run_command は tool_name を Bash にし、toolCall.args.CommandLine を tool_input.command にも入れる
 #   - PostToolUse では、失敗したツールの呼び出しだけを、Claude Code の PostToolUseFailure の形にして渡す（tool_name と tool_input は PreToolUse と同じ）。
 #     agy の error が空でなければそれを、空なら result の文が「Command exited with code <0 以外>.」で始まるときに result の文を error に入れる。
-#     agy 1.5.26 の run_command は、コマンドが 0 以外で終わっても error を空にし、終了コードを result の文にだけ書いた（Issue #1243 のコメントの項目 7）。
+#     agy 1.5.26 の run_command は、コマンドが 0 以外で終わっても error を空にし、終了コードを result の文にだけ書いた。
 #     result は公式のドキュメントに無い欄なので、形が変わると失敗を見分けられず、包んだ Hook を呼ばないまま通す。失敗でなければ包んだ Hook を呼ばない
 #   - SessionStart では、source を startup にする
 #   - Stop では、continuationActive が true か executionNum が 1 以上なら、stop_hook_active を true にする（書き直しを求め続けないための印）。
@@ -47,7 +47,7 @@
 #   - SessionStart の injectSteps の systemMessage は、エージェントに届いた
 #   - PreInvocation の injectSteps の systemMessage は、直前に失敗した run_command の後のモデルの呼び出しで、エージェントに届いた
 #   - Stop の continue は、reason に従ってもう 1 回応答させた。続けた後の Stop で stop_hook_active が true になり、包んだ Hook が通して終わった
-#   - transcript_full.jsonl の最後の PLANNER_RESPONSE を渡した response-word-check.ts が、使わない語を含む応答を書き直させた（Issue #1248）
+#   - transcript_full.jsonl の最後の PLANNER_RESPONSE を、使わない語を確かめる Stop の Hook に渡すと、使わない語を含む応答を書き直させた
 #
 # JSON は jq で読み、無ければ python3 で読む（配布スキルの kaizen・git-worktree の Hook と同じ順）。
 # 配布スキルに同じ内容をコピーして使えるように、このファイルだけで動くように書き、Bash 3.2 にある機能だけを使う。
@@ -260,7 +260,7 @@ err_file="${work_dir}/err"
 printf '%s' "${payload}" >"${in_file}" || fail "一時ファイルに書けない"
 
 # --- Stop の最後の応答 -------------------------------------------------------------
-# agy の Stop の入力には、Claude Code の last_assistant_message に当たる欄が無い（Issue #1243 のコメントの項目 4）。
+# agy の Stop の入力には、Claude Code の last_assistant_message に当たる欄が無い（agy 1.5.26 で実測した）。
 # transcriptPath が指す transcript_full.jsonl の、最後の USER_INPUT より後の PLANNER_RESPONSE のうち、
 # content が空白だけでない文字列の最後のものを入れる。ツールの呼び出しだけの PLANNER_RESPONSE は、content が null である。
 # tool_calls が空でない PLANNER_RESPONSE の content は、ツールを呼ぶ前の途中報告である。

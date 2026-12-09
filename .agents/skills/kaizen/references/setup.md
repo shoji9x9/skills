@@ -10,13 +10,14 @@ Hook からエージェント自身を呼び出して LLM を動かすことは�
   センチネルは session 単位で、中身に解消のための識別情報（transcript のパス・エージェント・session id）を持つ。
 - コミット前の PreToolUse のチェック（実行の役）: このプロジェクトに対する `git commit` を捕まえ（コマンド行から外部のリポジトリに対するものと分かる場合は対象外）、まず lifecycle の整合を検査する。
   - 未抽出のセンチネルがあり、Hook から transcript のパスを取得できる場合は、checkpoint より後だけを走査する。候補が 0 件だと確かめられたらそのまま通し、候補がある・形式が分からない・timeout のときは `kaizen --current` を促す。
-  - commit を止める動作は、すべてのエージェント（Claude Code / Codex / Copilot）で機能する。transcript を渡さない Copilot では、候補 0 件のときに通す動作だけを使わず、安全側（`kaizen --current` を促して止める）として扱う。
+  - commit を止める動作は、すべてのエージェント（Claude Code / Codex / Copilot / Antigravity CLI）で機能する。transcript を渡さない Copilot では、候補 0 件のときに通す動作だけを使わず、安全側（`kaizen --current` を促して止める）として扱う。
 - セッション開始時の Hook（参照を注入する役）: `.kaizen/` の未適用（`status: pending`）の学びの要約を stdout に出し、エージェントのコンテキストに参照データとして渡す。
   これで、過去の学びを踏まえて作業を始められる（KEDB 照合の起点）。
   注入する件数の上限は、設定の `inject_max_entries` で決められる（`references/housekeeping.md`「注入する件数の上限」）。
   - Claude Code は、SessionStart の stdout をコンテキストに注入する。
   - Codex は、plain text の stdout を extra developer context として追加する（[Codex Hooks — SessionStart](https://learn.chatgpt.com/docs/hooks#sessionstart)）。
   - Copilot は、注入されるかがドキュメントからは分からない。注入されれば役に立ち、されなくても害は無い、という扱いにする。
+  - Antigravity CLI（`agy`）は、同梱の変換の処理が stdout を `injectSteps` の `systemMessage` にして渡す。`agy` 1.5.27 の `agy -p` で、未適用の学びがエージェントに届くことを確かめた。
 
 > echo による行動のリマインダーや、`AGENTS.md` への文章での指示は、エージェントの行動を確実には変えられず、守られない確率が高い。そのため主な起動の手段にはしない。詳細は末尾の「使わない方式」を参照する。
 
@@ -63,13 +64,14 @@ ls -d .agents .claude .github .codex 2>/dev/null
 | Codex | `.codex/config.toml` / hooks | 現状は可（ただし credentials/auth/profile 等の上書きは制限） |
 | GitHub Copilot | `.github/agents/`（指示） | 不可（ハードブロック） |
 | GitHub Copilot | `.github/hooks/`（フック） | 可（手動承認ガードの設定を推奨） |
+| Antigravity CLI | `.agents/hooks.json` | 確かめていない。止められるものとして扱い、適用する内容を一時ファイルに書いて人に適用してもらう |
 ```
 
 ### 4. 各エージェントに 3 つの Hook を設定する
 
 > 設定ファイルを編集するときの注意: この手順は、`.claude/settings.json` などのエージェントの設定ファイルを編集する。Step 3 のとおり、自己改変ガードで止められることも止められないこともあるので、できるかどうかを前提にせず、実際の結果で分ける。
 >
-> - 止められたら、適用する JSON を一時ファイルに書き出し、ユーザーに `! cp <tmp> .claude/settings.json` での適用を頼む。Codex（`.codex/hooks.json`）と Copilot（`.github/hooks/...`）は直接編集できる。
+> - 止められたら、適用する JSON を一時ファイルに書き出し、ユーザーに `! cp <tmp> .claude/settings.json` での適用を頼む。Codex（`.codex/hooks.json`）と Copilot（`.github/hooks/...`）は直接編集できる。Antigravity CLI（`.agents/hooks.json`）も、止められたら同じく一時ファイルに書いて適用を頼む。
 > - 止められずに書けた場合は、そのまま適用してよい（この手順が足すのは、PreToolUse のチェックなど検査を増やす変更である）。ただし、既存の設定を保ったまま hook のキーを増やせたときに限る。
 >   `permissions` を緩める変更や、既存の hook（他のスキルのチェック等）の削除・置き換えが含まれるなら、止められなくても人に確認する（Step 3 の「権限・検査を緩める設定変更は、止められるかどうかに関わらず人に確認する」）。
 >   書いた後は差分を見て、検査を増やす変更だけになっていることを確かめる。
@@ -111,9 +113,10 @@ done
 
 - 4-1〜4-3 の JSON は、エージェントごとに同じ 1 つの設定ファイルに対するキーの一部を示している。
   設定ファイルは、Claude Code が `.claude/settings.json`、Codex が `.codex/hooks.json`、Copilot が `.github/hooks/kaizen-session.json` である。
+  Antigravity CLI は `.agents/hooks.json` である。
   各ブロックをそのままファイルに書き込んで置き換えると、先に設定した hook のキーが上書きされ、1 つしか残らない。
 - 既存の設定（他のスキルの hook を含む）を保ったまま、3 つの hook のキーを同じファイルの中にマージする。
-  3 つのエージェントとも、`hooks` オブジェクトの下にイベントのキーを並べる。
+  Claude Code・Codex・Copilot は、`hooks` オブジェクトの下にイベントのキーを並べる。Antigravity CLI の形は、下の Antigravity CLI の項目にある。
   Claude Code と Codex は同じ構造（イベント→（任意の `matcher`＋）`hooks` 配列→`type: command`）である。`matcher` は任意で、省くとすべてに一致する。Copilot は、加えてトップレベルに `version` を持つ。
 - Codex の `matcher` は正規表現で、PreToolUse は `Bash` に限る。SessionStart は `startup` / `resume` / `clear` / `compact` のすべてでマーカーを管理する必要があるので、省いてすべてに一致させる。`Stop` も matcher が無視されるので省く。
 - Codex は、設定ファイルをマージしただけでは Hook を実行しない。3 つの定義をマージした後、4-4 の信頼の手順まで済ませる。
@@ -131,6 +134,17 @@ done
   どちらも無い環境では見分けられないので、3 つのスクリプトはこれまでどおり動く。`kaizen-precommit-gate.sh` は、Copilot の commit を拒否することがある。Copilot を使うなら、`jq` か `python3` を入れる。
   Copilot のセッションの記録とチェックは、`.github/hooks/kaizen-session.json` の登録（`-copilot` 付き）だけが行う。
   そのため、Copilot を使うプロジェクトでは、`.claude/settings.json` があっても Copilot の Hook を省かない。
+- Antigravity CLI（`agy`）は、`.agents/hooks.json` の Hook だけを実行し、`.claude/settings.json` の Hook は実行しない。
+  `.agents/hooks.json` は `hooks` オブジェクトを持たず、最上位に自分で付けた Hook の名前（`kaizen` など）を置き、その下にイベントを並べる。
+  形の定義は、`multiagent-setup` の `references/hooks.md`「Antigravity の Hook」にある。
+- `agy` の Hook は、入力の欄名と止め方が Claude Code と違う。そこで、3 つのスクリプトを同梱の変換の処理 `<KAIZEN_SCRIPTS_DIR>/agy-hook-adapter.sh` で包んで登録する。
+  変換の処理は、入力を Claude Code の形にしてスクリプトに渡し、スクリプトの出力を `agy` の形にする。
+  `agy` がツールの呼び出しを止めるのは、stdout の `{"decision":"deny"}` だけである。変換の処理は、チェックの exit 2 をこの形にする。
+- 変換の処理は、`jq` か `python3` で入力を読む。どちらも無いと入力を変換できないので、PreToolUse の matcher に当たる `run_command` をすべて止める。
+  `agy` を使うなら、`jq` か `python3` を入れる。
+- `kaizen-stop-mark.sh` と `kaizen-precommit-gate.sh` には、第 1 引数に `-agy` を必ず渡す。スクリプトは、エージェントをこの引数と transcript の形で見分け、環境変数では見分けない。
+  Claude Code から `agy` を起動すると、`agy` の Hook も `CLAUDECODE=1` などの環境変数を引き継ぐので、環境変数では Claude Code と区別できないからである。
+  `-agy` を省くと、`agy` のセッションのセンチネルを Claude Code のものとして記録する。
 
 #### 4-1. タスク終了時の Hook（センチネルの記録だけ）
 
@@ -175,6 +189,27 @@ done
 
 詳細な形式は [Codex Hooks ドキュメント](https://learn.chatgpt.com/docs/hooks) を参照する。
 
+##### Antigravity CLI — Stop (`.agents/hooks.json`)
+
+第 1 引数の `-agy` は必須である（上の Antigravity CLI の項目）。
+
+```json
+{
+  "kaizen": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bash <KAIZEN_SCRIPTS_DIR>/agy-hook-adapter.sh Stop -- bash <KAIZEN_SCRIPTS_DIR>/kaizen-stop-mark.sh -agy"
+      }
+    ]
+  }
+}
+```
+
+- 変換の処理は、入力の `conversationId` を session id に、`transcriptPath` を transcript のパスにして渡す。センチネルは `.kaizen/.pending-extract-agy.<conversationId>` になる。
+- transcript は `~/.gemini/antigravity-cli/brain/<conversationId>/.system_generated/logs/transcript_full.jsonl` にあり、ファイル名はどの会話でも同じである。
+- `agy` 1.5.27 の `agy -p` を Claude Code から起動したときも、センチネルは `-agy` の名前で、`conversationId` を key にして立った。
+
 ##### GitHub Copilot — sessionEnd (`.github/hooks/kaizen-session.json`)
 
 ```json
@@ -198,7 +233,7 @@ done
 #### 4-2. コミット前の PreToolUse のチェック（自動で実行する主な手段）
 
 `git commit` を捕まえ、lifecycle の不整合か、処理していない学びの候補があれば止めて、エージェントに `kaizen --current` の実行を促す。
-Claude Code / Codex / Copilot のどれも、ツールの実行前に起動して止められる Hook（PreToolUse / preToolUse）を持つので、すべてのエージェントで機能する。
+Claude Code / Codex / Copilot / Antigravity CLI のどれも、ツールの実行前に起動して止められる Hook（PreToolUse / preToolUse）を持つので、すべてのエージェントで機能する。
 
 判定は、スキルに同梱した `kaizen-precommit-gate.sh` が行う。
 
@@ -221,7 +256,7 @@ Claude Code / Codex / Copilot のどれも、ツールの実行前に起動し�
   - 型名を 1 つずつ許可する形にすると、エージェントが内部のレコードを 1 種類増やすたびに、候補が 0 件のセッションでも判定できないと判定されてしまい、止まったままになる。
 - 止める理由に載せる候補の根拠は、カテゴリ（`user correction` / `tool error` / `repeated edit`）と transcript の行番号だけで、transcript の本文は出さない。
   止められたエージェントは自分のセッションの transcript を読めるので、位置さえ分かれば内容は自分で取得できる。stderr は端末のスクロールバックやログに残るので、秘密の値をそこに出さない。
-- 候補が 0 件のときは、transcript のレコードの形式から Claude Code / Codex を見分け、そのエージェントで、かつ自分のセッションの `.pending-extract<suffix>.<session key>` だけを消す。
+- 候補が 0 件のときは、transcript のレコードの形式から Claude Code / Codex / Antigravity CLI を見分け、そのエージェントで、かつ自分のセッションの `.pending-extract<suffix>.<session key>` だけを消す。
 
 ##### 止めるのは自分のセッションのセンチネルだけ
 
@@ -491,6 +526,33 @@ heredoc の本文を読み飛ばす処理をスクリプトに足せば誤検知
 }
 ```
 
+##### Antigravity CLI — PreToolUse (`.agents/hooks.json`)
+
+```json
+{
+  "kaizen": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash <KAIZEN_SCRIPTS_DIR>/agy-hook-adapter.sh PreToolUse -- bash <KAIZEN_SCRIPTS_DIR>/kaizen-precommit-gate.sh -agy"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+> - matcher は `run_command` に絞る。変換の処理は、入力を変換できないと matcher に当たる呼び出しを止めるので、広げるとコマンド以外のツールも止める。
+> - 第 1 引数の `-agy` は必須である（上の Antigravity CLI の項目）。
+> - `agy` は Hook の終了コードを見ないので、チェックの警告（exit 1 と stderr）は `agy` のエージェントに届かない。止める（exit 2）動作は、変換の処理が deny にするので機能する。
+>   警告を見るには、Copilot と同じく `kaizen-status-check.sh` を lefthook や CI からも実行する。
+> - 変換の処理が `transcriptPath` を `transcript_path` に入れるので、候補が 0 件のときに通す動作も使える。
+> - 包むコマンドのパスを書き間違えると、変換の処理は止めずに通すので、チェックが働かないまま commit できる。登録した後に、未抽出のセンチネルがある状態の `git commit` が止まることを `agy -p` で確かめる。
+
 ##### GitHub Copilot — preToolUse (`.github/hooks/kaizen-session.json`)
 
 ```json
@@ -543,6 +605,7 @@ heredoc の本文を読み飛ばす処理をスクリプトに足せば誤検知
 > - Claude Code の `SessionStart` は、stdout をコンテキストに注入する。
 > - Codex は、plain text の stdout を extra developer context として追加する（[Codex Hooks — SessionStart](https://learn.chatgpt.com/docs/hooks#sessionstart)）。
 > - Copilot のセッション開始のフックは、stdout をコンテキストに注入できるかがドキュメントからは分からない。注入されれば役に立ち、されなくても害は無い、という扱いにする。
+> - Antigravity CLI は、変換の処理が stdout を `injectSteps` の `systemMessage` にして渡す。`agy` 1.5.27 の `agy -p` で、エージェントに届くことを確かめた。
 
 ##### Claude Code — SessionStart (`.claude/settings.json`)
 
@@ -584,6 +647,23 @@ heredoc の本文を読み飛ばす処理をスクリプトに足せば誤検知
 ```
 
 詳細な形式は [Codex Hooks ドキュメント](https://learn.chatgpt.com/docs/hooks) を参照する。
+
+##### Antigravity CLI — SessionStart (`.agents/hooks.json`)
+
+変換の処理は、入力の `source` を `startup` にして渡す。そのため、セッションの開始のたびに、自分のセッションの抽出完了マーカーを消す。
+
+```json
+{
+  "kaizen": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bash <KAIZEN_SCRIPTS_DIR>/agy-hook-adapter.sh SessionStart -- bash <KAIZEN_SCRIPTS_DIR>/kaizen-context-inject.sh"
+      }
+    ]
+  }
+}
+```
 
 ##### GitHub Copilot — sessionStart (`.github/hooks/kaizen-session.json`)
 
@@ -885,5 +965,5 @@ codex の資格情報は、`kaizen.jsonc` の `schedule_codex_auth` で選ぶ。
 - スキルの YAML の frontmatter の `hooks`（`SKILL.md`）: kaizen に必要な「常に有効で、すべてのエージェントで動く」を満たせないので、主な起動の手段にはしない。
   - frontmatter の hooks は、そのスキルが有効な間だけ機能し、常に有効にはできない（[Claude Code skills ドキュメント](https://code.claude.com/docs/ja/skills) 参照）。
     kaizen を起動していない通常のセッションのコミットをチェックできず、セッションの開始時の学びの注入も保証されない。
-  - Claude Code だけの機能で、Codex / Copilot には無い。このスキルは 3 つのエージェントで共通に機能させる必要がある。
-  - そのため、スキルのライフサイクルに依存しない `.claude/settings.json` / `.codex/hooks.json` / `.github/hooks/` への設定を使う。
+  - Claude Code だけの機能で、Codex / Copilot には無い。このスキルはすべてのエージェントで共通に機能させる必要がある。
+  - そのため、スキルのライフサイクルに依存しない `.claude/settings.json` / `.codex/hooks.json` / `.github/hooks/` / `.agents/hooks.json` への設定を使う。

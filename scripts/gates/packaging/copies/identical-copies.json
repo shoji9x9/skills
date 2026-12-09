@@ -482,6 +482,10 @@
         "evals/spec-parity/fixtures/verify-rewritten-noise/setup.sh"
       ],
       "reason": "spec-parity の eval 8・9・10・11 の fixture で、新側のリポジトリを作り、記録の commit をその HEAD にそろえる手順。1 つだけを直すと、4 つの eval が違う前提の新側で実行される"
+    },
+    {
+      "files": ["scripts/hooks/agy-hook-adapter.sh", "skills/kaizen/scripts/agy-hook-adapter.sh"],
+      "reason": "Antigravity CLI（agy）の Hook の入出力を Claude Code の形に変換する処理（Issue #1248）。このリポジトリの Hook と、配布スキル kaizen の Hook が、それぞれ包んで登録する。配布スキルはリポジトリの scripts/ を読めないので同梱する。片方だけを直すと、kaizen の Hook だけが古い形で agy の入力を読み、Stop の最後の応答や PreToolUse の止め方が食い違う"
     }
   ]
 }

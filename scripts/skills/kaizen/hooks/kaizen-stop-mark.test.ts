@@ -176,6 +176,39 @@ describe("transcript が無い claude-code / codex の Stop はセンチネル�
       rmSync(cwd, { recursive: true, force: true });
     }
   });
+
+  // agy の入力は agy-hook-adapter.sh が Claude Code の形（session_id に conversationId）に変換して渡す。
+  test("agy: 読める transcript があれば -agy のセンチネルを会話の ID で立て、無ければ立てない", () => {
+    const cwd = makeProject();
+    try {
+      const transcript = join(cwd, "transcript_full.jsonl");
+      writeFileSync(transcript, "{}\n");
+      const conversationId = "0b5e1c2d-agy-conv";
+      const withTranscript = runStopMark(cwd, {
+        suffix: "-agy",
+        transcriptPath: transcript,
+        sessionId: conversationId,
+      });
+      expect(withTranscript.status).toBe(0);
+      expect(sentinelFiles(cwd)).toEqual([`.pending-extract-agy.${conversationId}`]);
+      const lines = readFileSync(
+        join(cwd, ".kaizen", `.pending-extract-agy.${conversationId}`),
+        "utf8",
+      ).split("\n");
+      expect(lines.slice(1, 4)).toEqual([transcript, "agy", conversationId]);
+      rmSync(join(cwd, ".kaizen", `.pending-extract-agy.${conversationId}`));
+
+      const missing = runStopMark(cwd, {
+        suffix: "-agy",
+        transcriptPath: join(cwd, "missing.jsonl"),
+        sessionId: "a2",
+      });
+      expect(missing.status).toBe(0);
+      expect(sentinelFiles(cwd)).toEqual([]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("共通ライブラリが読めず機能を減らして動くときは transcript の有無で判定しない", () => {

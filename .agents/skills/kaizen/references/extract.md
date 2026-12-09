@@ -17,6 +17,7 @@
 | Claude Code | `~/.claude/projects/<hash>/*.jsonl` | JSONL |
 | Codex | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | JSONL |
 | Copilot | `~/.copilot/session-state/` | JSONL / SQLite |
+| Antigravity CLI | `~/.gemini/antigravity-cli/brain/<conversationId>/.system_generated/logs/transcript_full.jsonl` | JSONL |
 
 セッションログは次の手順で探す。
 
@@ -29,6 +30,9 @@ ls -lt ~/.codex/sessions/$(date +%Y/%m/%d)/ 2>/dev/null | head -10
 
 # Copilot: セッション状態を確認する
 ls ~/.copilot/session-state/ 2>/dev/null | head -10
+
+# Antigravity CLI: 会話ごとのディレクトリを探す（ファイル名はどの会話でも transcript_full.jsonl）
+ls -lt ~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript_full.jsonl 2>/dev/null | head -10
 ```
 
 ## 抽出パターン
@@ -156,6 +160,8 @@ rule の置き場所はシンボリックリンクのことがある（`.github/
 
 「失敗した時点で読み込まれる場所」は、基底ドキュメントとその取り込み、`paths`/`applyTo` が失敗した作業のファイルに当たる rule、使っていたスキルの `SKILL.md`、その手順が読むよう指示していた `references/` である。
 `paths` が当たらない rule、手順が読むよう指示していない文書、基底ドキュメントから案内されていない文書は、読み込まれない場所に当たる。
+Antigravity CLI は `paths`/`applyTo` を読まない。`trigger: always_on` の rule と、`description` の末尾の「対象:」が作業のファイルに当たる `trigger: model_decision` の rule が、読み込まれる場所に当たる。
+`trigger` を持たない rule は、Antigravity CLI では読み込まれない場所に当たる。
 言い切る形でない書き方は、「〜するとよい」「なるべく」「必要なら」のような弱い書き方と、規則が長い段落の中や例外の文の後に置かれて読み飛ばしやすい書き方である。
 
 `明確` で守られなかった理由を掘るときは、規約を読んでいたのに従わなかったのか（急いでいた・例外に見えた）を、このセッションの観測から決める。
@@ -219,6 +225,9 @@ pending の学びは、「既存の規約との照合」と同じ語で `.kaizen
 > そのため、提案先を `.agents/rules/` にするのは、特定のパスの下の作業で閉じる規律（例: `paths: skills/**`、`.github/workflows/**`）に限る。
 > 対象を絞れず、すべてのファイル（`**`）でしか有効にできない一般的な規律は、rule にしても利点が小さく、常には読み込まれない。
 > その場合は、基底ドキュメント（`AGENTS.md` 等。常に参照される）か、確実に有効になる hook / lint を提案先にする。判定の詳細は `apply.md`「記述先の選び方」にある。
+>
+> Antigravity CLI は `paths`/`applyTo` を読まず、`trigger: model_decision` の rule を、`description` の末尾の「対象: `<glob>`」が作業に関係するときに開く。
+> そのため、rule を提案するときは、`multiagent-setup` の `references/rules.md`「Antigravity に rule を読ませる」の形で frontmatter まで書く（`trigger: model_decision` と、`paths` と同じ対象を末尾に書いた `description`）。
 
 ## 抽出手順
 
@@ -233,6 +242,7 @@ pending の学びは、「既存の規約との照合」と同じ語で `.kaizen
 
    - チェックに止められた場合は、チェックが示した transcript のパスと session id が自分のものである。
    - 直接 `kaizen --current` を指示された場合は、いま追記されている最新のセッションログを起点にする（「セッションログの場所」の `ls -lt` で mtime が最新のもの＝実行中の自分の transcript）。
+     最新のログは、自分のエージェントのログの場所の中で探す。Claude Code から `agy` を起動すると、`agy` の会話の間も Claude Code のログが伸びるので、場所をまたいで mtime を比べると他のエージェントのログを選ぶ。
      その絶対パスと 2 行目が一致する `.kaizen/.pending-extract*` を探し、一致したファイルの 4 行目を自分の session id として使う。
      ファイル名の `.pending-extract` に続く部分のうち、最初の `.` より後ろを `<session key>` として使う（`.kaizen/.extract-checkpoint.<session key>` と同じ key）。
      その `.` より前（`.pending-extract` の直後から次の `.` まで）が、手順 8 の `--sentinel-suffix` である。Claude Code では空文字になる。
@@ -299,7 +309,7 @@ pending の学びは、「既存の規約との照合」と同じ語で `.kaizen
 
    `bash <スキル>/scripts/kaizen-extract-done.sh --sentinel-suffix "<suffix>" --agent "<agent>" --session-id "<session id>" [transcript_path]`
 
-   - `<スキル>` はインストール先である。suffix は Claude Code が空文字、Codex が `-codex`、Copilot が `-copilot` で、チェックが表示したコマンドをそのまま使う。
+   - `<スキル>` はインストール先である。suffix は Claude Code が空文字、Codex が `-codex`、Copilot が `-copilot`、Antigravity CLI が `-agy` で、チェックが表示したコマンドをそのまま使う。
    - transcript_path を省かない。省くと処理位置を記録できず、代わりに書かれる抽出完了マーカー `.kaizen/.extract-done.<session key>` がセッション全体を抽出済みにするので、以降の commit がチェックを通り抜ける。
      これは止まったままになるのを避けるための安全策であって、通常の使い方ではない。このとき既存の checkpoint も消えるので、次のセッションはその transcript をすべて走査する。
    - このスクリプトは忘却も行う（`status: forgotten` への書き換え）。忘却した件数は stderr に出る。
@@ -329,7 +339,7 @@ pending の学びは、「既存の規約との照合」と同じ語で `.kaizen
 
 このモードは、「恒久的な対策は自動で適用せず、後のセッションがレビューできる pending の候補だけを残す」ための狭い例外である。
 
-current の transcript を特定し、候補の走査ツール（candidate scanner）で検証できることが前提である。Claude Code と Codex は transcript のパスを解決して使う。
+current の transcript を特定し、候補の走査ツール（candidate scanner）で検証できることが前提である。Claude Code・Codex・Antigravity CLI は transcript のパスを解決して使う。
 Copilot は、今の Hook が transcript のパスを渡さず、走査ツールも形式を見分けられないので、このモードで候補 0 件を検証できない。候補が無いと推測せず、BLOCKED にする。
 
 1. `extract --current --record-pending` の組み合わせそのものだけを受け付ける。候補は最大 1 件

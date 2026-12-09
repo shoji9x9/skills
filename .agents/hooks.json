@@ -46,5 +46,30 @@
         "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; if command -v node >/dev/null 2>&1; then bash \"$r/scripts/hooks/agy-hook-adapter.sh\" Stop -- node \"$r/scripts/hooks/response-word-check.ts\"; else echo 'response-word-check: node が無いので応答の使わない語を確かめていない' >&2; fi"
       }
     ]
+  },
+  "kaizen": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/.agents/skills/kaizen/scripts/agy-hook-adapter.sh\" SessionStart -- bash \"$r/.agents/skills/kaizen/scripts/kaizen-context-inject.sh\""
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/.agents/skills/kaizen/scripts/agy-hook-adapter.sh\" PreToolUse -- bash \"$r/.agents/skills/kaizen/scripts/kaizen-precommit-gate.sh\" -agy"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/.agents/skills/kaizen/scripts/agy-hook-adapter.sh\" Stop -- bash \"$r/.agents/skills/kaizen/scripts/kaizen-stop-mark.sh\" -agy"
+      }
+    ]
   }
 }

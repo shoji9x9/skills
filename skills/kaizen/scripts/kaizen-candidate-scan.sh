@@ -52,6 +52,8 @@ checkpoint_lines=""
 # Claude Code では、worktree へ移った後に同じセッションの transcript が別のディレクトリへ移るので、
 # パスではなく transcript のファイル名（session id）で照合する。パスは次の記録で今の値に書き直される。
 # key を持たない古い名前の処理位置は、セッションを見分けられないので、パスの一致だけを認める。
+# agy の transcript のファイル名は、どの会話でも transcript_full.jsonl なので、ファイル名の照合では会話を見分けられない。
+# 処理位置の名前の key は会話の ID（conversationId）から作るので、会話ごとの処理位置は名前で分かれている。
 checkpoint_matches() { # $1: 処理位置の 1 行目
 	[ "$1" = "${transcript}" ] && return 0
 	# session key は `.` を含まない。`.extract-checkpoint.<key>.foreign-scan` のような別の制御ファイルは除く。
@@ -89,7 +91,7 @@ if [ -r "${checkpoint}" ]; then
 			# 3 行目は checkpoint を進めた時点で識別済みのエージェント（任意）。
 			# 空 slice ではレコードから判定できないため、この確定値だけが手掛かりになる。
 			case "$(sed -n '3p' "${checkpoint}")" in
-			claude-code | codex) checkpoint_agent=$(sed -n '3p' "${checkpoint}") ;;
+			claude-code | codex | agy) checkpoint_agent=$(sed -n '3p' "${checkpoint}") ;;
 			esac
 			# 4 行目は処理済み行数（任意）。根拠の絶対行番号の起点で、あれば
 			# 処理済み部分を読み直さずに済む。無い旧 checkpoint は下で数え直す。
@@ -190,6 +192,12 @@ if ! jq -Rr '
 			 elif type == "object" and .type == "text" then (.text // "")
 			 else empty end) | join(" "))
 		else "" end;
+	# agy の USER_INPUT は、利用者の発話を <USER_REQUEST> で囲み、時刻や設定の変更（<ADDITIONAL_METADATA> など）を後に足す。
+	# 囲みがあれば囲みの中だけを発話として読み、無ければ本文の全体を読む。閉じる印が無ければ末尾までを読む。
+	def agy_user_request:
+		if test("<USER_REQUEST>") then
+			[match("<USER_REQUEST>([\\s\\S]*?)(</USER_REQUEST>|\\z)"; "g") | .captures[0].string // ""] | join(" ")
+		else . end;
 	(try fromjson catch null) as $j |
 	("N\t" + (input_line_number | tostring)),
 	# レコードの判定で jq が実行時のエラーを出したら、判定できないとして扱う（"X"）。
@@ -197,6 +205,37 @@ if ! jq -Rr '
 	# 包まないと、型が想定と違うレコード（オブジェクトでない JSON・text がオブジェクトの要素など）の本文を
 	# 読まないまま、検証済みゼロ（exit 1）を返す。
 	(try (if $j == null then (if test("^\\s*$") then "B" else "X" end)
+	# Antigravity CLI（agy）の transcript_full.jsonl のレコード。どのレコードも step_index と、文字列の source と type を持つ。
+	# エージェントは環境変数ではなく、この構造で見分ける（"G"）。Claude Code から起動した agy の Hook は CLAUDECODE などを引き継ぐ。
+	# 形は、実際の transcript（agy 1.5.26）で次のとおり確かめた。
+	#   USER_INPUT は利用者の指示。PLANNER_RESPONSE はモデルの応答で、tool_calls の要素は name と args を持つ。
+	#   GENERIC はツールの結果で、失敗は status が ERROR で error に理由がある形と、
+	#   run_command が 0 以外で終わって status が DONE のまま content に「Command exited with code <n>.」の行がある形の 2 通りだった。
+	#   終了コードの行は「Command output:」の行より前にある。その後はコマンドの出力なので、同じ文の行があっても終了コードとして読まない。
+	#   SYSTEM_MESSAGE は Hook やシステムが注入した本文、ERROR_MESSAGE は API の再試行の記録で、どちらも候補の判定に使わない。
+	# ファイルを編集するツールは、実際の transcript に現れた edit_file と write_file（どちらも args.Path に編集先）を数える。
+	elif ($j | has("step_index")) and ($j.source | type) == "string" and ($j.type | type) == "string" then
+		"G",
+		(if $j.type == "USER_INPUT" then
+			"R",
+			(if $j.content == null then empty
+			 elif ($j.content | type) != "string" then "X"
+			 else ($j.content | agy_user_request | clean | select(length > 0) | "U\t" + .) end)
+		elif $j.type == "PLANNER_RESPONSE" then
+			"A",
+			(($j.tool_calls // []) | if type == "array" then .[] else empty end |
+			 select(type == "object" and (.name == "edit_file" or .name == "write_file")) |
+			 (.args | if type == "object" then .Path else null end) | select(type == "string" and length > 0) | "F\t" + .)
+		elif $j.type == "GENERIC" then
+			(if ($j.status == "ERROR" or
+			     (($j.error | type) == "string" and ($j.error | length) > 0) or
+			     (($j.content | type) == "string" and ($j.content | split("\nCommand output:")[0] | test("(^|\n)Command exited with code [1-9][0-9]*\\.")))) then
+				"E\t" + ((if (($j.error | type) == "string" and ($j.error | length) > 0) then $j.error else ($j.content // "tool call failed") end) | content_text | clean)
+			 else "R" end)
+		elif ($j.type == "SYSTEM_MESSAGE" or $j.type == "ERROR_MESSAGE") then "R"
+		# 知らない type は、会話やツールの結果を運ぶ欄を持てば判定できないとして扱い、持たなければ読み飛ばす。
+		elif ($j.content != null or $j.error != null or $j.tool_calls != null) then "X"
+		else "R" end)
 	elif $j.type == "assistant" then
 		"C", "A",
 		(($j.message.content // []) | if type == "array" then .[] else empty end |
@@ -354,6 +393,7 @@ invalid_line=0
 blank=0
 saw_claude=0
 saw_codex=0
+saw_agy=0
 saw_assistant=0
 candidate_count=0
 record_line=0
@@ -377,6 +417,7 @@ while IFS= read -r record; do
 	B) blank=$((blank + 1)) ;;
 	C) saw_claude=1 ;;
 	D) saw_codex=1 ;;
+	G) saw_agy=1 ;;
 	R) recognized=$((recognized + 1)) ;;
 	A)
 		recognized=$((recognized + 1))
@@ -442,12 +483,14 @@ if [ "${recognized}" -eq 0 ] && [ "${blank}" -gt 0 ]; then
 	no_new_records "${scanned_bytes}" "${scanned_lines}"
 fi
 if [ "${recognized}" -eq 0 ]; then
-	echo "kaizen-candidate-scan: no supported Claude Code or Codex records were found" >&2
+	echo "kaizen-candidate-scan: no supported Claude Code, Codex or Antigravity CLI records were found" >&2
 	exit 2
 fi
-if [ "${saw_claude}" -eq 1 ] && [ "${saw_codex}" -eq 1 ]; then
-	echo "kaizen-candidate-scan: transcript mixes Claude Code and Codex records" >&2
+if [ $((saw_claude + saw_codex + saw_agy)) -ge 2 ]; then
+	echo "kaizen-candidate-scan: transcript mixes records of more than one agent (Claude Code, Codex, Antigravity CLI)" >&2
 	exit 2
+elif [ "${saw_agy}" -eq 1 ]; then
+	agent=agy
 elif [ "${saw_codex}" -eq 1 ]; then
 	agent=codex
 elif [ "${saw_claude}" -eq 1 ]; then

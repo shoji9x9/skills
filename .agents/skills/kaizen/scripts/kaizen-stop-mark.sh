@@ -5,7 +5,7 @@
 # 残し、「未抽出の活動がある」ことを記録する。コミット前のチェック（kaizen-precommit-gate.sh）が
 # これを検出して `git commit` をブロックし、エージェントに kaizen --current を促す。
 #
-# 第 1 引数 $1: センチネルのサフィックス（例: -codex / -copilot）。省略時は空（Claude Code 用）。
+# 第 1 引数 $1: センチネルのサフィックス（例: -codex / -copilot / -agy）。省略時は空（Claude Code 用）。
 # stdin: Hook の JSON（`session_id` / `transcript_path` / `cwd`。無くても動く）。
 #
 # センチネルは **session 単位**にする。agent 単位のままだと、同じプロジェクトで同じ agent の
@@ -15,7 +15,7 @@
 # センチネルの中身は「1 行に 1 つの値」で、それを解消するための情報を次の順に持たせる。
 #   1 行目は UTC タイムスタンプ。以前から唯一の内容だったので、後方互換のため位置を変えない。
 #   2 行目は transcript のパス。取れなければ空にする（Copilot は payload に持たない）。
-#   3 行目はエージェント名（claude-code / codex / copilot）。
+#   3 行目はエージェント名（claude-code / codex / copilot / agy）。
 #   4 行目は session id の原文。key ではなく、人が読むためと、案内のコマンドに載せるために使う。
 # これが無いと、フラグを立てた本人が戻らないまま別セッションがブロックされたときに、
 # どの transcript を抽出すれば解消するのかを機械的に解決できない。
@@ -31,7 +31,7 @@ set -euo pipefail
 
 suffix="${1:-}"
 
-# サフィックスは Hook 設定由来の固定値（-codex / -copilot）だが、スクリプト単体の安全性として
+# サフィックスは Hook 設定由来の固定値（-codex / -copilot / -agy）だが、スクリプト単体の安全性として
 # 許可パターン以外（`/` や `..` を含む値など）は空にフォールバックし、.kaizen/ の外へ書かせない。
 if [[ -n "${suffix}" && ! "${suffix}" =~ ^-[a-z0-9-]+$ ]]; then
 	suffix=""
@@ -41,6 +41,9 @@ case "${suffix}" in
 "") agent=claude-code ;;
 -codex) agent=codex ;;
 -copilot) agent=copilot ;;
+# Antigravity CLI（agy）は、agy-hook-adapter.sh で包んだ `-agy` 付きの登録から呼ばれる。
+# エージェントはこの引数だけで決め、環境変数では決めない。Claude Code から起動した agy の Hook は、CLAUDECODE などを引き継ぐ。
+-agy) agent=agy ;;
 *) agent="" ;;
 esac
 
@@ -108,6 +111,7 @@ if declare -f kaizen_hook_fields >/dev/null 2>&1; then
 fi
 
 # Claude Code / Codex は Hook payload に transcript_path を必ず持つ（`string | null`）。
+# agy は transcriptPath を持ち、agy-hook-adapter.sh がそれを transcript_path に入れて渡す。
 # `/compact` 専用の隠しセッションのように、transcript を一度も作らないまま Stop が実行されることがある。
 # そのままセンチネルを立てると、コミット前のチェックの案内どおりに解消できず、ずっとブロックし続ける
 # （記録された transcript が実在しないので、案内の「探して抽出する」手順を終えられない）。
@@ -121,7 +125,7 @@ fi
 # これまでどおりセンチネルを立てる（機能を減らして動くときは、機能が減るだけで誤った結果を出さない、という方針を変えない）。
 # Copilot は Hook payload に transcript を持たないのが正常なので対象外にする（これまでどおり立てる）。
 case "${agent}" in
-claude-code | codex)
+claude-code | codex | agy)
 	if [ "${hook_fields_resolved}" -eq 1 ]; then
 		[ -n "${transcript}" ] && [ -e "${transcript}" ] || exit 0
 	fi

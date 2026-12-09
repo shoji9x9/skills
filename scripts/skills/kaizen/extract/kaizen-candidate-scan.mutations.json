@@ -82,6 +82,177 @@
         "処理位置の transcript の指紋の照合 指紋の CRC が違う（別の内容のファイル）",
         "処理位置の transcript の指紋の照合 指紋のバイト数がファイルより長い"
       ]
+    },
+    {
+      "id": "KCS-AGY-NOT-DETECTED",
+      "why": "agy のレコードを見ても agy と判定しない（エージェントを決められず、候補の無い会話でも判定できないとして止める）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "\t\t\"G\",\n",
+      "replace": "\t\tempty,\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript 候補の無い会話は、agent=agy の検証済みゼロにする",
+        "Antigravity CLI の transcript ツールの結果: run_command が 0 以外で終わった（status は DONE のまま） なら exit 0",
+        "Antigravity CLI の transcript ツールの結果: status が ERROR なら exit 0",
+        "Antigravity CLI の transcript ツールの結果: status が ERROR で error が無い なら exit 0",
+        "Antigravity CLI の transcript ツールの結果: status が DONE で error が空でない なら exit 0",
+        "Antigravity CLI の transcript ツールの結果: 終了コードが 0 なら exit 1",
+        "Antigravity CLI の transcript ツールの結果: 終了コードの文が行の途中にある（コマンドの出力の一部） なら exit 1",
+        "Antigravity CLI の transcript ツールの結果: 終了コードの文が行の途中にある（Command output: の無いツールの結果） なら exit 1",
+        "Antigravity CLI の transcript ツールの結果: 終了コードの文がコマンドの出力の行頭にある なら exit 1",
+        "Antigravity CLI の transcript ツールの結果: error が空の文字列 なら exit 1",
+        "Antigravity CLI の transcript 利用者の指示: 修正語が <USER_REQUEST> の中にある なら exit 0",
+        "Antigravity CLI の transcript 利用者の指示: 修正語が <ADDITIONAL_METADATA> の中だけにある なら exit 1",
+        "Antigravity CLI の transcript 利用者の指示: 囲みの無い本文に修正語がある なら exit 0",
+        "Antigravity CLI の transcript 利用者の指示: <USER_REQUEST> を閉じる印が無く、修正語がその後にある なら exit 0",
+        "Antigravity CLI の transcript 利用者の指示: SYSTEM_MESSAGE だけに修正語がある なら exit 1",
+        "Antigravity CLI の transcript 編集: 同じ Path を 3 回編集 なら exit 0",
+        "Antigravity CLI の transcript 編集: 同じ Path を 2 回編集 なら exit 1",
+        "Antigravity CLI の transcript 編集: write_file で同じ Path を 3 回書く なら exit 0",
+        "Antigravity CLI の transcript 編集: edit_file と write_file で同じ Path を合わせて 3 回 なら exit 0",
+        "Antigravity CLI の transcript 編集: read_file で同じ Path を 3 回読む なら exit 1",
+        "Antigravity CLI の transcript 知らない type が本文を持たない なら exit 1",
+        "Antigravity CLI の transcript Claude Code のレコードと混在すれば exit 2",
+        "Antigravity CLI の transcript Codex のレコードと混在すれば exit 2"
+      ]
+    },
+    {
+      "id": "KCS-AGY-EXIT-CODE-OFF",
+      "why": "run_command が 0 以外で終わった結果（status は DONE のまま）を、ツールの失敗として扱わない",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "(($j.content | type) == \"string\" and ($j.content | split(\"\\nCommand output:\")[0] | test(\"(^|\\n)Command exited with code [1-9][0-9]*\\\\.\")))",
+      "replace": "false",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript ツールの結果: run_command が 0 以外で終わった（status は DONE のまま） なら exit 0"
+      ]
+    },
+    {
+      "id": "KCS-AGY-EXIT-CODE-ANYWHERE",
+      "why": "終了コードの文を行頭に限らず探す（コマンドの出力に同じ文があれば、成功したコマンドを失敗として扱う）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "test(\"(^|\\n)Command exited",
+      "replace": "test(\"Command exited",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript ツールの結果: 終了コードの文が行の途中にある（Command output: の無いツールの結果） なら exit 1"
+      ]
+    },
+    {
+      "id": "KCS-AGY-EXIT-CODE-IN-OUTPUT",
+      "why": "終了コードの文を「Command output:」より後のコマンドの出力からも探す（出力の行頭に同じ文があれば、成功したコマンドを失敗として扱う）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "split(\"\\nCommand output:\")[0] | test(",
+      "replace": "test(",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript ツールの結果: 終了コードの文がコマンドの出力の行頭にある なら exit 1"
+      ]
+    },
+    {
+      "id": "KCS-AGY-STATUS-ERROR-OFF",
+      "why": "status が ERROR のツールの結果を、error が無ければ失敗として扱わない",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "(if ($j.status == \"ERROR\" or",
+      "replace": "(if (false or",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript ツールの結果: status が ERROR で error が無い なら exit 0"
+      ]
+    },
+    {
+      "id": "KCS-AGY-ERROR-FIELD-OFF",
+      "why": "error に理由があっても、status が ERROR でなければ失敗として扱わない",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "\t\t\t     (($j.error | type) == \"string\" and ($j.error | length) > 0) or\n",
+      "replace": "\t\t\t     false or\n",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript ツールの結果: status が DONE で error が空でない なら exit 0"
+      ]
+    },
+    {
+      "id": "KCS-AGY-WHOLE-USER-INPUT",
+      "why": "<USER_REQUEST> の外（<ADDITIONAL_METADATA> など）の文も発話として読み、修正語を拾う",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "if test(\"<USER_REQUEST>\") then",
+      "replace": "if false then",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript 利用者の指示: 修正語が <ADDITIONAL_METADATA> の中だけにある なら exit 1"
+      ]
+    },
+    {
+      "id": "KCS-AGY-UNCLOSED-REQUEST",
+      "why": "閉じる印の無い <USER_REQUEST> の中を読まない（指示の修正を取りこぼす）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "(</USER_REQUEST>|\\\\z)",
+      "replace": "</USER_REQUEST>",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript 利用者の指示: <USER_REQUEST> を閉じる印が無く、修正語がその後にある なら exit 0"
+      ]
+    },
+    {
+      "id": "KCS-AGY-EDIT-OFF",
+      "why": "agy の edit_file と write_file を編集として数えない（同じファイルの繰り返しの編集を取りこぼす）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "select(type == \"object\" and (.name == \"edit_file\" or .name == \"write_file\"))",
+      "replace": "select(false)",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript 編集: 同じ Path を 3 回編集 なら exit 0",
+        "Antigravity CLI の transcript 編集: write_file で同じ Path を 3 回書く なら exit 0",
+        "Antigravity CLI の transcript 編集: edit_file と write_file で同じ Path を合わせて 3 回 なら exit 0"
+      ]
+    },
+    {
+      "id": "KCS-AGY-WRITE-OFF",
+      "why": "agy の write_file を編集として数えない（ファイル全体を書き直す繰り返しを取りこぼす）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "or .name == \"write_file\"",
+      "replace": "or false",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript 編集: write_file で同じ Path を 3 回書く なら exit 0",
+        "Antigravity CLI の transcript 編集: edit_file と write_file で同じ Path を合わせて 3 回 なら exit 0"
+      ]
+    },
+    {
+      "id": "KCS-AGY-UNKNOWN-SKIPPED",
+      "why": "本文を持つ知らない type を読み飛ばす（読まないまま検証済みゼロにする）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "\t\telif ($j.content != null or $j.error != null or $j.tool_calls != null) then \"X\"\n",
+      "replace": "",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript 知らない type が本文を持つ なら exit 2",
+        "Antigravity CLI の transcript 知らない type が error を持つ なら exit 2"
+      ]
+    },
+    {
+      "id": "KCS-MIXED-AGENTS-OFF",
+      "why": "2 つのエージェントのレコードが混在しても、1 つのエージェントの transcript として扱う",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "if [ $((saw_claude + saw_codex + saw_agy)) -ge 2 ]; then",
+      "replace": "if false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript Claude Code のレコードと混在すれば exit 2",
+        "Antigravity CLI の transcript Codex のレコードと混在すれば exit 2",
+        "エージェントの判定 Claude Code と Codex のレコードが混在すれば exit 2"
+      ]
+    },
+    {
+      "id": "KCS-AGY-CHECKPOINT-AGENT",
+      "why": "checkpoint の 3 行目の agy を、エージェントとして受け付けない",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "claude-code | codex | agy) checkpoint_agent",
+      "replace": "claude-code | codex) checkpoint_agent",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript 新しいレコードが無く、checkpoint の 3 行目が agy なら検証済みゼロ"
+      ]
     }
   ]
 }

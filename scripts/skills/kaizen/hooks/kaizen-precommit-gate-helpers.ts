@@ -30,6 +30,8 @@ export type RunOptions = {
   sessionId?: string;
   scripts?: string;
   env?: Record<string, string>;
+  // チェックに渡す引数（エージェントのサフィックス。例: -agy）。
+  args?: readonly string[];
   // 子プロセスの timeout。testTimeout より短いテストから呼ぶときは、テストの timeout より短い値を渡す。
   timeout?: number;
 };
@@ -55,6 +57,7 @@ export async function runGate(
     sessionId,
     scripts = scriptsDir,
     env = {},
+    args = [],
     timeout = CHILD_TIMEOUT_MS,
   }: RunOptions = {},
 ) {
@@ -63,7 +66,7 @@ export async function runGate(
     ...(transcriptPath ? { transcript_path: transcriptPath } : {}),
     ...(sessionId ? { session_id: sessionId } : {}),
   });
-  return await spawnAsync("bash", [join(scripts, "kaizen-precommit-gate.sh")], {
+  return await spawnAsync("bash", [join(scripts, "kaizen-precommit-gate.sh"), ...args], {
     timeout,
     cwd,
     input,

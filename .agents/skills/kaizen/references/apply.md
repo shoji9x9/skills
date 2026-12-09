@@ -142,6 +142,8 @@ ls .kaizen/*.md 2>/dev/null
 ##### パスで対象を絞れるかで選ぶ
 
 特定のパスの下で作業するときだけ要るルールは、`paths` / `applyTo` を絞った rule にする。そのファイルを編集するときに、確実に読み込まれる（例: スキルを作るときだけ有効にしたいなら `paths: skills/**`）。
+Antigravity CLI は `paths` / `applyTo` を読まないので、rule は `multiagent-setup` の `references/rules.md`「Antigravity に rule を読ませる」の形で書く。
+`trigger: model_decision` を持たせ、`description` の末尾に「対象: <`paths` と同じ glob>」を書く。Antigravity CLI は、この `description` が作業に関係するときに rule を開く。
 すべてのファイル（`**`）を対象にするしかないものは、rule にする利点が小さいので、doc か hook を検討する。
 
 ##### 配布スキルに関わる知見はスキルに同梱する
@@ -295,7 +297,7 @@ bash <スキル>/scripts/kaizen-status-check.sh
 
 - `status: applied` / `status: rejected` / `status: forgotten` の履歴が残り、改善の経緯を追える
 - チームの中で学びを共有し、レビューできる
-- `.kaizen/` の中のすべてのファイル（status を問わず、`archive/` の下も含む）を、どのエージェントも参照できる（Claude Code / Codex / Copilot の間で学びを共有する）
+- `.kaizen/` の中のすべてのファイル（status を問わず、`archive/` の下も含む）を、どのエージェントも参照できる（Claude Code / Codex / Copilot / Antigravity CLI の間で学びを共有する）
 
 例外として、Hook が作る一時的な制御ファイルはコミットの対象から外す。センチネル `.kaizen/.pending-extract*`、抽出完了マーカー `.kaizen/.extract-done*`、transcript の処理位置 `.kaizen/.extract-checkpoint*` で、どれも session 単位である。
 これらは `.gitignore` に入れて除外する（設定の手順は `references/setup.md` を参照）。

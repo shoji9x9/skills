@@ -111,6 +111,11 @@ GitHub は `linguist-generated` の付いたファイルを、PR の差分で最
   スクリプトは、`git commit` を含まない入力を Node.js を起動せずに数 ms で通す（[Codex Hooks](https://learn.chatgpt.com/docs/hooks)）
 - Codex は、定義を足しただけでは Hook を実行しない。Codex CLI で `/hooks` を開いて定義を確かめ、信頼するまでをセットアップの完了条件にする。定義を変えたら、信頼し直す
 
+### Antigravity CLI
+
+Antigravity CLI（`agy`）には、この Hook を登録しない。`agy` は `.agents/hooks.json` の Hook だけを実行し、`.claude/settings.json` の Hook は実行しない。
+このスキルは `agy` のログも読まないので、`agy` で作業した commit には利用実績が記録されず、判断の無いブランチでも確認を求めない。
+
 ### Hook の振る舞い
 
 | 状況 | 振る舞い |
