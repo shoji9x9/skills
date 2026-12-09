@@ -338,7 +338,7 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
    - 突き合わせない行（この画面が使わない資産を含む）は、自分で外さず、利用者の承認（`disposition: accepted` と `approved_by`・`approved_at`）を得る
    - `実体をコピーする` の行が 0 件なら exit 0 になる（記録は `{"entries": []}` でも要る）。台帳そのものが無い、方針の表を読めない、のどちらかなら exit 2 になる（手順 3 で台帳を作ってから通す）。
      手順と判定の規則の原本は `replace-strategy` の `references/static-assets.md`「完了判定での突き合わせ」
-   - `replace-strategy` がインストールされておらず届かないときは、合格として扱わずに完了を止め、導入の手順（`gh skill install shoji9x9/skills replace-strategy`）を示す
+   - `replace-strategy` がインストールされておらず届かないときは、合格として扱わずに完了を止め、導入の手順（`gh skill install shoji9x9/skills replace-strategy`）を示す。Antigravity では `--agent antigravity` を付ける
    - `porting.md`「移行元の宣言を反映しないと決めた箇所」が空欄のまま、完了を名乗らない（該当が無ければ「該当なし」と書く。
      空欄だと、反映しなくてよいと決めたのか、誰も測っていないのかを区別できない。記録の条件は [`references/theming.md`](references/theming.md)）
 
@@ -392,7 +392,7 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
        こちらは「判定できない」ではなく「1 つも宣言されていない」が事実なので、後方互換の対象にすると、推定の API が残ったまま通ってしまう
      - 合格の証拠にはならないので、判定できなかった事実と対象の slug を `porting.md` へ必ず記録する。あわせて、列を `replace-strategy` の側で足すよう促す
        （「合格として扱わない」の意味は、`replace-strategy` の `references/evidence.md`「抜けを数える」を参照する）
-   - スクリプトに届かない（`replace-strategy` がインストールされていない）ときは、合格として扱わずに完了を止め、導入の手順（`gh skill install shoji9x9/skills replace-strategy`）を示す。
+   - スクリプトに届かない（`replace-strategy` がインストールされていない）ときは、合格として扱わずに完了を止め、導入の手順（`gh skill install shoji9x9/skills replace-strategy`）を示す。Antigravity では `--agent antigravity` を付ける。
      委譲先があるかを確かめずに緩めると、書き戻しも宣言もされていない状態が、警告なしに通る
 
    **機能の Issue の受け入れ条件の突き合わせ（全モード）**
@@ -413,7 +413,7 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
    - `later` を使ってよいのは、`parity-diff` の収束を述べる条件だけである（`--allow-later parity-diff` を渡し、`owner` に `parity-diff` と書く）。
      このスキルの完了は収束の前の工程なので、その条件は満たせない。それ以外の条件を後の工程へ回すと、どの工程も数えないまま Issue が閉じる。
      `later` が残る表は `closable: false` なので、PR の本文で Issue を閉じない
-   - `issue-start` がインストールされておらず委譲先に届かないときは、合格として扱わずに完了を止め、導入の手順（`gh skill install shoji9x9/skills issue-start`）を示す
+   - `issue-start` がインストールされておらず委譲先に届かないときは、合格として扱わずに完了を止め、導入の手順（`gh skill install shoji9x9/skills issue-start`、Antigravity では `--agent antigravity` を付ける）を示す
 
    **完了の報告**
 

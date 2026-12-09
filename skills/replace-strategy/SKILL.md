@@ -44,7 +44,7 @@ replace-strategy evidence --feature <slug> (--endpoint <口> --evidence <根拠>
   - `browser-test`（現行アプリのブラウザ操作の作法）
   - `current-environment-bootstrap`（現行環境の由来が「受領資産からの再構築」のときだけ要る。任せる先で、下の「setup モード」の手順 2・4 で使う）
 - MCP: chrome-devtools MCP（セマンティクスの測定に必須）。
-  Antigravity CLI（`agy`）では、プロジェクトの `.agents/mcp_config.json`（グローバル設定は `~/.gemini/config/mcp_config.json`）の `mcpServers` に設定する（出典: <https://antigravity.google/docs/mcp/>）
+  Antigravity CLI（`agy`）では、プロジェクトの `.agents/mcp_config.json`（グローバル設定は `~/.gemini/config/mcp_config.json`）の `mcpServers` に `chrome-devtools` を設定する（出典: <https://antigravity.google/docs/mcp/>）。
 - 固定する技術スタック（スキル群で共通。ここに挙げたもの以外は固定しない）:
   - パリティスイート: Playwright（TypeScript）。ただし、`style_policy: free` のとき、スイートは e2e（`spec-parity`）で書く。画面のある機能に加えて、横断 API とバッチも e2e で書く。
     スイートは新側をブラウザと HTTP の外側から確かめるので、新側の言語に依存しない

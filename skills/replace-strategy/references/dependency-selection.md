@@ -198,7 +198,7 @@
 
 このファイルが足すのは、確認していない（キーが無い）ときの確認の手順だけである。
 
-- README・CONTRIBUTING・基底ドキュメント（`AGENTS.md` / `.agents/AGENTS.md` / `CLAUDE.md` / `.github/copilot-instructions.md` など）・`.agents/rules/`・CI の設定に、方針が無いかを先に探す。
+- README・CONTRIBUTING・基底ドキュメント・`.agents/rules/`・CI の設定に、方針が無いかを先に探す。基底ドキュメントは `AGENTS.md`・`GEMINI.md`・`.agents/AGENTS.md`・`.agents/GEMINI.md`・`CLAUDE.md`・`.github/copilot-instructions.md` などである。
 - 見つからなければ、方針が要るかどうかそのものをユーザーに確認し、確認した結果を設定の `references.dependency_policy` に記録する。
   記録するのは、方針のドキュメントのパスか、方針を持たないと確認したなら `none` である。記録するのは確認したスキルである（`setup` を待たない）。
 - スキルの側のデフォルトの拒否リスト・しきい値・待機日数を持ち込まない。

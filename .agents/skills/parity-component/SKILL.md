@@ -312,7 +312,7 @@ parity-component build   [--component <slug>] [--target <name>] [--autonomous]
    - 満たせない条件は自分で外さず、判断待ちに積み（上の「厳守の制約」）、その行を `pending-decision` にする。
    - 番号を機能の行と共有していて、機能の条件が表に入るときは、`later` に回さず、停止して利用者に確認する。
      行と Issue は 1 対 1 であることが前提である。原本は、`replace-strategy` の `references/features-issues.md`「起票の後に行と受け入れ条件を突き合わせる」である。
-   - `issue-start` がインストールされておらず、任せる先に到達できないときは、合格として扱わずに完了を止め、入れる手順（`gh skill install shoji9x9/skills issue-start`）を示す。
+   - `issue-start` がインストールされておらず、任せる先に到達できないときは、合格として扱わずに完了を止め、入れる手順（`gh skill install shoji9x9/skills issue-start`）を示す。Antigravity では `--agent antigravity` を付ける。
    - 結果を Issue にコメントし、チェックを付ける手順は、`issue-start` の `references/acceptance.md` の手順 7 に従う。自律実行では行わず、保留に積む。
 
    完了報告には、次のものを並べる。

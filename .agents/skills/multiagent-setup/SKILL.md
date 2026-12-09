@@ -69,15 +69,15 @@ SKILL.md と同じディレクトリの `references/` にある、対応する�
 
 書いた文書の見出しと本文（`SKILL.md` の `description` を除く）は、書き終えたら `writing-style` スキルの手順で読み直す（スキルが無ければ省く）。
 
-コンポーネントのファイルは、SKILL.md と同じディレクトリの `references/` の下にある。インストール先に応じて、次の場所を順に試す（Antigravity のユーザーレベルの配置先は <https://antigravity.google/docs/skills/> と `gh skill install --agent antigravity --scope user` の実測に基づく）。
+コンポーネントのファイルは、SKILL.md と同じディレクトリの `references/` の下にある。インストール先に応じて、次の場所を順に試す（Antigravity のユーザーレベルの配置先の出典は <https://antigravity.google/docs/skills/> と <https://antigravity.google/docs/customization-discovery/>）。
 
 - `~/.claude/skills/multiagent-setup/references/<file>.md`
 - `.claude/skills/multiagent-setup/references/<file>.md`
 - `.agents/skills/multiagent-setup/references/<file>.md`
-- `~/.gemini/config/skills/multiagent-setup/references/<file>.md`
-- `~/.gemini/antigravity-cli/skills/multiagent-setup/references/<file>.md`
-- `~/.gemini/skills/multiagent-setup/references/<file>.md`
-- `~/.gemini/antigravity/skills/multiagent-setup/references/<file>.md`
+- `~/.gemini/config/skills/multiagent-setup/references/<file>.md`（Antigravity 共通）
+- `~/.gemini/antigravity-cli/skills/multiagent-setup/references/<file>.md`（Antigravity CLI）
+- `~/.gemini/skills/multiagent-setup/references/<file>.md`（Antigravity CLI）
+- `~/.gemini/antigravity/skills/multiagent-setup/references/<file>.md`（Antigravity IDE 互換、`gh skill install --agent antigravity --scope user` の配置先）
 
 ### Step 4: 後処理
 

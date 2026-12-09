@@ -23,7 +23,7 @@
 2. リポジトリの探索: 設定が無ければ、次から推定する。推定した内容（URL・起動コマンド・認証）は、ユーザーに確かめてから使う。
    - `package.json` の scripts（`dev`・`start`）
    - dev サーバーの設定（`vite.config`・`next.config` などの port）
-   - `README.md`・`AGENTS.md`・`.agents/AGENTS.md`・`.agents/rules/`・`CLAUDE.md`・`CONTRIBUTING.md` にある起動の手順と環境の一覧
+   - `README.md`・`AGENTS.md`・`GEMINI.md`・`.agents/AGENTS.md`・`.agents/GEMINI.md`・`.agents/rules/`・`CLAUDE.md`・`CONTRIBUTING.md` にある起動の手順と環境の一覧
 3. 解決できなければユーザーに確かめる: 環境の URL、起動の方法、認証の有無、環境ごとの禁止操作（`forbidden_actions`）を確かめる。
    確かめた後、「`.config/skills/shoji9x9/browser-test.jsonc` の `environments` に記録すれば、次回からその設定を参照する」ことを伝える。
    了承を得たら、下の「記録する」に従って書く。

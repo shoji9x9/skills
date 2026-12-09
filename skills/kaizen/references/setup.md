@@ -42,11 +42,11 @@ Antigravity CLI は `.agents/` を Codex と共有するので、`.agents/` が�
 
 プロジェクトの基底ドキュメントに、下の「エージェントの自己設定編集について」の節がまだ無ければ追記する（すでにあれば何もしない）。
 
-- 基底ドキュメントは、常に読み込まれる指示のドキュメントである。マルチエージェントの構成では `AGENTS.md` で、それが無ければ実際に使っている `CLAUDE.md` / `.github/copilot-instructions.md` である。
+- 基底ドキュメントは、常に読み込まれる指示のドキュメントである。マルチエージェントの構成では `AGENTS.md` で、それが無ければ実際に使っている `GEMINI.md` / `.agents/AGENTS.md` / `.agents/GEMINI.md` / `CLAUDE.md` / `.github/copilot-instructions.md` である。
   定義と判断は、`multiagent-setup` の `references/component-selection.md`「基底ドキュメントとは」で定義する。
 - この内容は特定のエージェントに固有ではなく、すべてのエージェントに関わる一般原則なので、スキルの中ではなく基底ドキュメントに置く。
 - kaizen は配布するスキルなので、この追記をインストールの手順に含めて、インストール先のプロジェクトにも伝える。
-  `AGENTS.md` を持たないプロジェクト（`CLAUDE.md` だけ、`.github/copilot-instructions.md` だけ）でも、その基底ドキュメントに追記すれば伝わる。
+  `AGENTS.md` を持たないプロジェクト（`CLAUDE.md` だけ、`.github/copilot-instructions.md` だけ、Antigravity 向けの `.agents/AGENTS.md` や `.agents/GEMINI.md` だけ）でも、その基底ドキュメントに追記すれば伝わる。
 
 基底ドキュメントに追記する内容は、次のとおりである。
 
@@ -785,7 +785,9 @@ GitHub 以外のリモート（GitLab など）を持つリポジトリは、こ
 前提として、kaizen スキル本体がリポジトリにコミットされている必要がある。
 
 - ワークフローは、checkout した作業ツリーの中だけを探し（`.claude/` / `.agents/` / `.github/` の下の各 `skills/kaizen/scripts/`）、見つからなければ意図して `exit 1` する。
-- `~/.claude/skills/kaizen` や `~/.gemini/config/skills/kaizen`・`~/.gemini/antigravity-cli/skills/kaizen` のようなユーザーのスコープにだけ入れている場合、ランナーにはそれが無い。先にリポジトリのスコープにインストールしてコミットする（そうしないと、毎週の run が失敗し続ける）。
+- `~/.claude/skills/kaizen` や `SKILL.md` に挙げた Antigravity のユーザーレベルの配置先にだけ入れている場合、ランナーにはそれが無い。
+  対象は `~/.gemini/config/skills/kaizen`・`~/.gemini/antigravity-cli/skills/kaizen`・`~/.gemini/skills/kaizen`・`~/.gemini/antigravity/skills/kaizen` である。
+  先にリポジトリのスコープにインストールしてコミットする（そうしないと、毎週の run が失敗し続ける）。
 
 同梱のテンプレート `assets/kaizen-schedule.yml` を、リポジトリの `.github/workflows/` にコピーする。
 
