@@ -71,5 +71,24 @@
         "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/.agents/skills/kaizen/scripts/agy-hook-adapter.sh\" Stop -- bash \"$r/.agents/skills/kaizen/scripts/kaizen-stop-mark.sh\" -agy"
       }
     ]
+  },
+  "git-worktree": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/.agents/skills/git-worktree/scripts/agy-hook-adapter.sh\" PreToolUse -- bash \"$r/.agents/skills/git-worktree/scripts/git-worktree-branch-guard.sh\""
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/.agents/skills/git-worktree/scripts/agy-hook-adapter.sh\" PreInvocation"
+      }
+    ]
   }
 }

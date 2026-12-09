@@ -19,6 +19,8 @@
 #     Copilot の preToolUse 出力は permission 決定専用で additionalContext を持たない
 #     （<https://docs.github.com/en/copilot/reference/hooks-reference>）ため、通知は
 #     `permissionDecisionReason` に載せて `ask` で人へ回す。
+#   - Antigravity CLI: Claude Code と同じ出力。同梱の agy-hook-adapter.sh が入力を Claude Code の形に変え、
+#     additionalContext を次のモデルの呼び出しの前（PreInvocation）にエージェントへ渡す。
 #
 # **常に exit 0 で終える。** Copilot の preToolUse は 0 以外の終了を deny として扱うため、
 # 通知のためのフックが、解析に失敗して tool の呼び出しを止めてはならない。

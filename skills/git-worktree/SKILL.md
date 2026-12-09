@@ -34,7 +34,8 @@ git-worktree cleanup [<worktree パス>]
   加えて、エージェント側にセッションを移す機能（Claude Code の `EnterWorktree` など）が要る
 - 前提スキル: なし
 - シェル: bash。Windows では WSL や Git Bash などを使う
-- 任意: `jq` か `python3`。同梱の Hook（`scripts/git-worktree-branch-guard.sh`）が入力を構造として読むのに使い、どちらも無ければ通知しない
+- 任意: `jq` か `python3`。同梱の Hook（`scripts/git-worktree-branch-guard.sh`）が入力を構造として読むのに使い、どちらも無ければ通知しない。
+  Antigravity CLI に登録するときは必須である。Hook を包む変換の処理（`scripts/agy-hook-adapter.sh`）は、どちらも無いと `run_command` をすべて止める
 - 任意: `gh`。cleanup で、squash merge などで取り込まれた branch の PR が merge 済みかを確かめるのに使う。リモートが無いリポジトリでは使わない（[`references/cleanup.md`](references/cleanup.md)）
 - Node.js: 設定ファイル（`location`・`carry_in`）を読み書きするときだけ要る（同梱の `scripts/skill-config/skill-config.mjs`）
 

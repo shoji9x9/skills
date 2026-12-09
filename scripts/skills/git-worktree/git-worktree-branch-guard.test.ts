@@ -208,6 +208,62 @@ test("Copilot の camelCase payload には ask で通知する", () => {
   expect(parsed.hookSpecificOutput).toBeUndefined();
 });
 
+// Antigravity CLI（agy）は、同梱の変換の処理（agy-hook-adapter.sh）で包んで呼ぶ。
+// agy の PreToolUse には止めずに文を渡す欄が無いので、変換の処理は additionalContext を会話ごとのファイルに残し、
+// 次のモデルの呼び出しの前（PreInvocation）に injectSteps で渡す。
+// 入力の形は agy 1.5.26 で記録したもの（toolCall.name が run_command、コマンドは toolCall.args.CommandLine）に合わせる。
+describe("Antigravity CLI から変換の処理で包んで呼んだとき", () => {
+  const adapter = join(repoRoot, "skills/git-worktree/scripts/agy-hook-adapter.sh");
+  const common = {
+    conversationId: "conv-1",
+    rootConversationId: "conv-1",
+    cwd: "/work/cwd",
+    workspacePaths: ["/work/cwd"],
+    transcriptPath:
+      "/home/u/.gemini/antigravity-cli/brain/conv-1/.system_generated/logs/transcript_full.jsonl",
+  };
+  function runAdapter(args: string[], input: unknown, tmp: string) {
+    const result = spawnSync("bash", [adapter, ...args], {
+      timeout: CHILD_TIMEOUT_MS,
+      input: JSON.stringify(input),
+      encoding: "utf8",
+      env: { ...process.env, TMPDIR: tmp },
+    });
+    return { status: result.status, stdout: (result.stdout ?? "").trim() };
+  }
+  // PreToolUse の後に PreInvocation を呼び、それぞれの出力を返す。
+  function runWrapped(command: string) {
+    const tmp = makeTempDir("wt-agy-");
+    const pre = runAdapter(
+      ["PreToolUse", "--", "bash", script],
+      {
+        ...common,
+        hookEventName: "PreToolUse",
+        toolCall: { id: "call-1", name: "run_command", args: { CommandLine: command } },
+        stepIdx: 3,
+      },
+      tmp,
+    );
+    const next = runAdapter(["PreInvocation"], { ...common, hookEventName: "PreInvocation" }, tmp);
+    return { pre, next };
+  }
+
+  test("branch を作る git worktree add は止めずに通し、次の PreInvocation で通知の文を渡す", () => {
+    const { pre, next } = runWrapped("git worktree add -b feature/1-x ../x");
+    expect(pre).toEqual({ status: 0, stdout: "" });
+    const parsed = parseJsonAs<{ injectSteps?: { systemMessage?: { systemMessage?: string } }[] }>(
+      next.stdout,
+    );
+    expect(parsed.injectSteps?.[0]?.systemMessage?.systemMessage).toContain("gh issue develop");
+  });
+
+  test("branch を作らない git worktree add には、PreToolUse でも PreInvocation でも何も返さない", () => {
+    const { pre, next } = runWrapped("git worktree add ../x feature/1-x");
+    expect(pre).toEqual({ status: 0, stdout: "" });
+    expect(next).toEqual({ status: 0, stdout: "" });
+  });
+});
+
 // Copilot CLI は `.claude/settings.json` の Hook も実行する（Issue #858）。`.claude/settings.json` の登録として呼ばれたら
 // 何もせずに exit 0 で終え、Copilot の通知は `.github/hooks/` の登録に任せる。
 // 入力の形は Copilot CLI 1.0.105 で記録したものに合わせる。PascalCase の登録だけが hook_event_name を持ち、timestamp は文字列になる。

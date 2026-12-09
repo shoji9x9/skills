@@ -348,10 +348,6 @@ describe.each(parsers)("JSON を $name で読む", ({ path }) => {
         "未知の permissionDecision",
         { out: '{"hookSpecificOutput":{"permissionDecision":"defer"}}' },
       ],
-      [
-        "additionalContext だけの JSON",
-        { out: '{"hookSpecificOutput":{"additionalContext":"note"}}' },
-      ],
       ["JSON でない stdout", { out: "plain text" }],
       [
         "終了コード 1 で permissionDecision の deny",
@@ -698,6 +694,51 @@ describe.each(parsers)("PostToolUse の案内を PreInvocation で渡す（$name
     const uid = String(process.getuid?.() ?? "");
     symlinkSync(makeTempDir("agy-adapter-other-"), join(tmp, `agy-hook-adapter-${uid}`));
     const r = run("PostToolUse", postToolUse(), { path, tmp, fake: { out: guideOut("案内") } });
+    expect(r.stderr).toContain("案内を残すファイルを作れない");
+  });
+});
+
+// agy の PreToolUse には止めずに文を渡す欄が無く、ask は確認を求めずに実行した（agy 1.5.27 で実測した）。
+// そのため、additionalContext だけの出力は止めずに通し、PostToolUse と同じく次の PreInvocation で渡す。
+describe.each(parsers)("PreToolUse の案内を PreInvocation で渡す（$name）", ({ path }) => {
+  const noteOut = (text: string, over: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: text, ...over },
+    });
+
+  test("additionalContext だけの出力は、何も返さずに通し、次の PreInvocation で渡す", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const r = run("PreToolUse", shell("x"), { path, tmp, fake: { out: noteOut("通知 A") } });
+    expect(r.stdout).toBe("");
+    expect(r.status).toBe(0);
+    expect(json(run("PreInvocation", preInvocation(), { path, tmp }).stdout)).toEqual({
+      injectSteps: [{ systemMessage: { systemMessage: "通知 A" } }],
+    });
+  });
+
+  test("permissionDecision があれば decision だけを返し、案内は残さない", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const out = noteOut("通知", { permissionDecision: "deny", permissionDecisionReason: "why" });
+    const r = run("PreToolUse", shell("x"), { path, tmp, fake: { out } });
+    expect(json(r.stdout)).toEqual({ decision: "deny", reason: "why" });
+    expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).toBe("");
+  });
+
+  test.each([
+    ["空白だけの案内", { out: noteOut("  ") }],
+    ["0 以外で終わる", { rc: 1, out: noteOut("通知") }],
+  ])("包んだ Hook が%sなら、何も残さない", (_name, fake) => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    expect(run("PreToolUse", shell("x"), { path, tmp, fake }).stdout).toBe("");
+    expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).toBe("");
+  });
+
+  test("案内を残せなくても止めず、理由を出す", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const input = JSON.stringify({ ...json(shell("x")), conversationId: "../x" });
+    const r = run("PreToolUse", input, { path, tmp, fake: { out: noteOut("通知") } });
+    expect(r.stdout).toBe("");
+    expect(r.status).toBe(0);
     expect(r.stderr).toContain("案内を残すファイルを作れない");
   });
 });

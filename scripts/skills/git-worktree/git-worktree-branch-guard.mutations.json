@@ -44,6 +44,17 @@
       "expect_failing": [
         "Copilot が .claude/settings.json の登録として呼んだとき jq が無く python3 だけでも、camelCase の登録なら通知する"
       ]
+    },
+    {
+      "id": "WT-AGY-PRETOOLUSE-STASH-OFF",
+      "why": "同梱の変換の処理が、PreToolUse の additionalContext を残さない（agy のエージェントに通知が届かない）",
+      "file": "skills/git-worktree/scripts/agy-hook-adapter.sh",
+      "find": "\t\t\telif $ev == \"PreToolUse\" and $rc == 0 and (s($hso.additionalContext) | test(\"\\\\S\")) then\n\t\t\t\t{stash: $hso.additionalContext}\n",
+      "replace": "",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI から変換の処理で包んで呼んだとき branch を作る git worktree add は止めずに通し、次の PreInvocation で通知の文を渡す"
+      ]
     }
   ]
 }

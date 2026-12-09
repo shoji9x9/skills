@@ -25,7 +25,7 @@ commit-ish も `--detach` も無い `git worktree add <パス>` も捕捉する�
 
 **捕捉できる範囲は、エージェントによって違う。** Claude Code の PreToolUse の matcher は、Bash 以外の
 組み込みツールにも一致するので、`EnterWorktree` を捕捉できる（<https://code.claude.com/docs/en/hooks>）。
-Codex と GitHub Copilot には `EnterWorktree` が無く、捕捉できるのは `git worktree add` だけである。
+Codex・GitHub Copilot・Antigravity CLI には `EnterWorktree` が無く、捕捉できるのは `git worktree add` だけである。
 
 ## 通知の出し方（エージェント別）
 
@@ -34,9 +34,14 @@ Codex と GitHub Copilot には `EnterWorktree` が無く、捕捉できるの�
 | Claude Code | exit 0 ＋ `hookSpecificOutput.additionalContext` | <https://code.claude.com/docs/en/hooks> |
 | Codex | exit 0 ＋ `hookSpecificOutput.additionalContext` | <https://learn.chatgpt.com/docs/hooks> |
 | GitHub Copilot | exit 0 ＋ `permissionDecision: "ask"` ＋ `permissionDecisionReason` | <https://docs.github.com/en/copilot/reference/hooks-reference> |
+| Antigravity CLI | Claude Code と同じ出力を、同梱の `scripts/agy-hook-adapter.sh` が次のモデルの呼び出しの前（`PreInvocation`）に `injectSteps` で渡す | <https://antigravity.google/docs/hooks> |
 
 Copilot の `preToolUse` の出力は、許可の判定だけに使うもので、`additionalContext` を持たない。
 そのため通知は `ask` の理由に載せて、人に見せる。
+Antigravity CLI の PreToolUse も `decision` だけを受け付け、止めずにエージェントへ文を渡す欄を持たない。
+`ask` は使わない。`agy` は、対話でも `agy -p` でも、`ask` を受けて確認を求めずにコマンドを実行した。`agy -p` では、理由の文もエージェントに届かなかった（agy 1.5.27 で確かめた）。
+そこで変換の処理は、`additionalContext` を会話ごとのファイルに残し、コマンドを実行した後の次のモデルの呼び出しの前（`PreInvocation`）に渡す。
+エージェントは、`git worktree add` を実行した後に通知を読む。commit する前なら、Issue との紐付けを作り直せる（`references/isolation.md`「作らせてしまった後の回復」）。
 
 **スクリプトは常に exit 0 で終える。** Copilot は 0 以外の終了（timeout を除く）を deny として扱い、ツールの呼び出しを止める。
 通知が目的の hook が、ツールの呼び出しを止めてはいけない。
@@ -154,6 +159,43 @@ Codex は、設定をマージしただけでは hook を実行しない。定�
 ```
 
 Copilot の `matcher` は `toolName` に対する正規表現で、`^(?:...)$` の形で全体に一致させる。
+
+#### Antigravity CLI — PreToolUse と PreInvocation (`.agents/hooks.json`)
+
+`agy` が実行する Hook は、`.agents/hooks.json` に登録したものだけである。
+入出力の形が Claude Code と違うので、同梱の変換の処理（`scripts/agy-hook-adapter.sh`）で包んで登録する。
+設定の形（最上位のキーは登録の名前）は、`multiagent-setup` の `references/hooks.md`「Antigravity の Hook」で定義する。
+
+```json
+{
+  "git-worktree": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash <GUARD_DIR>/agy-hook-adapter.sh PreToolUse -- bash <GUARD_DIR>/git-worktree-branch-guard.sh"
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "bash <GUARD_DIR>/agy-hook-adapter.sh PreInvocation"
+      }
+    ]
+  }
+}
+```
+
+`<GUARD_DIR>` は、手順 1 で特定した `scripts/` のディレクトリである。
+
+- `PreInvocation` の登録は必須である。無いと、変換の処理が残した通知をエージェントに渡せない。
+  ほかの Hook のために同じ変換の処理の `PreInvocation` を登録していれば、どちらか一方が渡す（残したファイルを取り出した方だけが渡し、二重には渡さない）。
+- matcher は `run_command` に絞る。変換の処理は、`jq` も `python3` も無いときや入力を読めないときに、matcher に当たる呼び出しを止める。
+  そのため、Antigravity CLI では `jq` か `python3` が前提になる。どちらも無いと、`run_command` がすべて止まる。
 
 ### 3. 設定が有効になったことを実測する
 
