@@ -5,6 +5,11 @@
   // セッション開始時に、pending の学びを何件まで注入するか（priority の高い順に注入する）。
   // 省いた件数に high が出たら、上限を上げずに、high の学びを適用するか priority を見直す。
   "inject_max_entries": 30,
+  // 適用されないまま再発もしていない pending の学びを、何日で忘却するか（デフォルトは 30 日）。
+  // 忘却するのは priority が forget_max_priority（デフォルトは medium）以下の学びで、判断待ちの学びは残す。
+  // 注入の上限（inject_max_entries）で省かれる学びを減らすため、短くして古い学びを早く外す。
+  // 値を変えたら、scripts/weekly/cost-metrics/check-cost-metrics.json の kaizen.stale_days も同じ値にする。
+  "forget_after_days": 14,
   // ツールの失敗か拒否の時点で規約を案内する Hook（scripts/hooks/tool-error-guide.ts）が読む一覧と、その書き方を書いた文書。
   // Hook はこの設定を読まず、一覧のパスを固定で持つ。一覧を移すときは、この値と Hook の GUIDES_PATH を同じ変更で直す。
   // kaizen の apply は、ツールの失敗の時点で再発した学びを、文章ではなくこの一覧の行で閉じる。
