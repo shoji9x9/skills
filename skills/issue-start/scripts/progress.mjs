@@ -31,9 +31,7 @@ const USAGE = [
 // Claude Code の CLAUDE_CODE_SESSION_ID は、Bash ツールの子プロセスの環境変数で実在を確かめた。
 const SESSION_ENV = ["CLAUDE_CODE_SESSION_ID", "COPILOT_AGENT_SESSION_ID"];
 // Antigravity CLI（agy）の ANTIGRAVITY_CONVERSATION_ID は、run_command の子プロセスの環境変数で実在を確かめた。
-// agy は、起動したプロセスの環境変数を run_command に引き継ぐ。Claude Code から起動した agy では、CLAUDE_CODE_SESSION_ID も残る。
-// 逆に、agy から起動した Claude Code では ANTIGRAVITY_CONVERSATION_ID が残る。どちらが今のエージェントかを環境変数では見分けられない。
-// そのため、ANTIGRAVITY_CONVERSATION_ID とほかの ID が両方あるときは、親のセッションのファイルを書き換えないように、どちらも使わない。
+// ほかのエージェントの ID と両方あるときは、どちらも使わない（理由は references/progress.md「Claude Code・GitHub Copilot CLI・Antigravity CLI での更新」）。
 const AGY_SESSION_ENV = "ANTIGRAVITY_CONVERSATION_ID";
 // ファイル名に使うので、パスの区切りや `..` を含む値を受け付けない。
 const SESSION_FORM = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
@@ -271,8 +269,8 @@ export function formatProgress({ done, total, label }) {
  */
 export function formatCost(cost) {
   if (!isRecord(cost)) return undefined;
-  const { total_cost_usd: claudeUsd, total_usd: agyUsd, total_premium_requests: requests } = cost;
-  const usd = claudeUsd ?? agyUsd;
+  const usd = cost["total_cost_usd"] ?? cost["total_usd"];
+  const requests = cost["total_premium_requests"];
   if (typeof usd === "number" && Number.isFinite(usd)) return `$${usd.toFixed(2)}`;
   if (typeof requests === "number" && Number.isFinite(requests)) return `${requests} premium`;
   return undefined;
