@@ -50,7 +50,8 @@ branch を削除する場合は、それがデフォルトの branch でも保�
 
 会話の途中で worktree から出られないエージェント（Antigravity CLI）は、worktree の中で行う作業をすべて終えてから、worktree の中から解除する。
 その後の `git worktree list` と branch の削除は、`git -C <元のリポジトリのルート>` で元のリポジトリを指して行う。
-Antigravity CLI では、解除と remote の branch の削除を、最初から sandbox の外で実行する（[isolation.md](isolation.md)「セッションを移す（Antigravity CLI の場合）」）。sandbox の中の解除は `Device or resource busy` で失敗し、git の登録だけが消えてディレクトリが残る。
+Antigravity CLI では、解除と、ネットワークか認証の情報を使うコマンド（remote の branch の削除・「5. ref を削除する」の `gh pr view` など）を、最初から sandbox の外で実行する（[isolation.md](isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
+sandbox の中の解除は `Device or resource busy` で失敗し、git の登録だけが消えてディレクトリが残る。
 
 ```bash
 git worktree remove "<worktree パス>"

@@ -117,8 +117,9 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 3. worktree を用意する。branch を作らせない形で呼ぶ（[`references/isolation.md`](references/isolation.md)）。
 4. セッションをその worktree へ移す。移るまでは隔離されていない。
    移し方はエージェントごとに違う（Claude Code は `EnterWorktree` の `path`、Codex CLI は `codex -C <パス>` か `/cd <パス>`。[`references/isolation.md`](references/isolation.md)）。
-   会話の途中で移れないエージェント（Antigravity CLI）では、worktree を作った会話は、手順 6 でファイルを運んでから止まり、worktree で起動し直すコマンドを利用者に示す。
-   起動し直した会話は手順 5 から続け、手順 6 の運搬は済んでいるので飛ばす（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
+   会話の途中で移れないエージェント（Antigravity CLI）では、`git rev-parse --show-toplevel` でどちらの会話かを見分ける。
+   メインチェックアウトで動く会話は、worktree を作ったか既存の worktree を見つけたかに関わらず、手順 6 で運ぶファイルを確かめてから止まり、worktree で起動し直すコマンドを利用者に示す。
+   渡された branch の worktree で動く会話は、起動し直した会話として手順 5 から続け、手順 6 の運搬は済んでいるので飛ばす（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
 5. 移ったことを、`git rev-parse --show-toplevel` と `git branch --show-current` が期待どおりの値を返すことで確かめる。
 6. 運ぶ必要があるファイルを、[`references/carry-in.md`](references/carry-in.md) に従って揃える。
    エージェントがファイルを自動で運ぶのは新しく作るときだけなので、既存の worktree に入った場合は手で運ぶ。
@@ -138,7 +139,7 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 2. セッションがその worktree の中にいるなら、先に出る（`ExitWorktree` の `action: "keep"`）。
    中にいるまま解除すると、解除は成功し、自分の作業ディレクトリごと消える。
    会話の途中で出られないエージェント（Antigravity CLI）は、worktree の中の作業をすべて終えてから中で解除し、後の確認と削除は `git -C <元のリポジトリのルート>` で行う。
-   Antigravity CLI では、解除と remote の branch の削除を sandbox の外で実行する（[`references/cleanup.md`](references/cleanup.md)「3. 解除する」）。
+   Antigravity CLI では、解除と、ネットワークか認証の情報を使うコマンド（remote の branch の削除・`gh pr view` など）を sandbox の外で実行する（[`references/cleanup.md`](references/cleanup.md)「3. 解除する」）。
 3. `git worktree remove` で解除する。
 4. `git worktree list` をもう一度実行して、解除されたことを確かめる。
 5. 名前が完全一致した ref だけを削除する。glob は使わない。
