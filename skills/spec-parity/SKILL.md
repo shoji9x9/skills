@@ -49,7 +49,7 @@ spec-parity verify [--feature <slug>] [--target <name>] [--autonomous]
 - ツール: `git`、Node.js。判定のスクリプトと、新側のバージョンを取る `scripts/source-version.mjs` は依存パッケージを使わない。
 - 前提スキル（依存の順）: `replace-strategy`（`setup` が完了）→ `golden-dataset`（`suite` はフェーズ A、`verify` は選んだ target のフェーズ B）。
   `verify` では、さらに `suite` の完了 → `parity-replace`（選んだ target で新側が green）が要る。
-  前提スキルが入っていなければ、`gh skill install shoji9x9/skills <name>` で入れてから実行する。
+  前提スキルが入っていなければ、`gh skill install shoji9x9/skills <name>` で入れてから実行する（Antigravity では `--agent antigravity` を付ける）。
   `replace-strategy` が `references/` で、このスキルが読む設定のスキーマ・自律実行の規約・対応範囲を定義し、`parity-suite` が `references/` で強度の確認の考え方を定義している。そのため、このスキルは 2 つのスキルが入っていないと動かない。
   `verify` は、さらに `parity-diff` の `references/preflight.md` と `scripts/pending-triage-check.mjs`（意図的差異の保留の棚卸し）を使うので、`parity-diff` も入っていないと動かない。
 - `suite` は、`parity-suite` がスイートを作る前に確かめる 2 つの条件を同じように確かめ、どちらかが成り立てば止まる。条件の原本は `parity-suite` の `SKILL.md`「2. 対象決定」と「4. データセットの投入先・バージョン確認」である。

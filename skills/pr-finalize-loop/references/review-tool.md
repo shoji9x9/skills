@@ -50,9 +50,13 @@
 着手したら同梱スクリプトを実行し、値と、それがどの層から来たかを報告してから使う。
 
 ```bash
-# インストール先に合わせて、どちらかのパスで実行する（--review-tool は pr-finalize-loop だけ）
+# インストール先に合わせて、該当するパスで実行する（--review-tool は pr-finalize-loop だけ）
 bash .agents/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]
 bash ~/.claude/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]
+bash ~/.gemini/config/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]
+bash ~/.gemini/antigravity-cli/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]
+bash ~/.gemini/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]
+bash ~/.gemini/antigravity/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]
 ```
 
 出力は `value=<tool>` と `source=<cli|local|user|repo|default>` の 2 行である。

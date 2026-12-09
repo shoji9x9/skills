@@ -770,6 +770,8 @@ kaizen の Hook（タスク終了時のセンチネルの記録・抽出完了�
 gh skill install shoji9x9/skills multiagent-setup --agent <利用するエージェント>
 ```
 
+`--agent` には `claude-code`・`codex`・`github-copilot`・`antigravity` などを指定する（`gh skill install --help` の一覧に従う）。
+
 ### 7. 定期実行（任意・GitHub Actions）
 
 pending の学びは、コミット前のチェックが抽出を促す一方で、適用されるきっかけが無い。
@@ -783,7 +785,7 @@ GitHub 以外のリモート（GitLab など）を持つリポジトリは、こ
 前提として、kaizen スキル本体がリポジトリにコミットされている必要がある。
 
 - ワークフローは、checkout した作業ツリーの中だけを探し（`.claude/` / `.agents/` / `.github/` の下の各 `skills/kaizen/scripts/`）、見つからなければ意図して `exit 1` する。
-- `~/.claude/skills/kaizen` のようなユーザーのスコープにだけ入れている場合、ランナーにはそれが無い。先にリポジトリのスコープにインストールしてコミットする（そうしないと、毎週の run が失敗し続ける）。
+- `~/.claude/skills/kaizen` や `~/.gemini/config/skills/kaizen`・`~/.gemini/antigravity-cli/skills/kaizen` のようなユーザーのスコープにだけ入れている場合、ランナーにはそれが無い。先にリポジトリのスコープにインストールしてコミットする（そうしないと、毎週の run が失敗し続ける）。
 
 同梱のテンプレート `assets/kaizen-schedule.yml` を、リポジトリの `.github/workflows/` にコピーする。
 

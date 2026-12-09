@@ -4,7 +4,7 @@
 そのため、次の順で解決する。デフォルト値はスキルに埋め込まない。
 
 1. 設定ファイル: `.config/skills/shoji9x9/replace-strategy.jsonc` があれば、その設定に従う。
-2. リポジトリの探索: 設定が無ければ、`README.md`・`AGENTS.md`・`CLAUDE.md`・`CONTRIBUTING.md` から、現行アプリの URL・リポジトリ・DB の手がかりを推定する。推定した内容は、ユーザーに確認してから使う。
+2. リポジトリの探索: 設定が無ければ、`README.md`・`AGENTS.md`・`.agents/AGENTS.md`・`.agents/rules/`・`CLAUDE.md`・`CONTRIBUTING.md` から、現行アプリの URL・リポジトリ・DB の手がかりを推定する。推定した内容は、ユーザーに確認してから使う。
 3. ユーザーへの確認: 解決できなければユーザーに確認する。`setup` モードの対話セットアップは、この確認を先に行い、結果を設定ファイルに記録する。
 
 ## 設定ファイル（`.config/skills/shoji9x9/replace-strategy.jsonc`）
@@ -648,7 +648,7 @@ CI を複数の必須の job に分けるなど、1 つにまとめられない�
   `coding_conventions` に複数のリポジトリの規約が要る場合は、規約のドキュメントの側で、リポジトリごとに節を分ける（キーは 1 つのまま）。
 - 整備されていなくても止まらないが、自分の流儀を推測で持ち込まない。次の順で解決する。
   1. `coding_conventions` のドキュメント
-  2. 生成先のリポジトリの基底ドキュメント（`AGENTS.md`・`CLAUDE.md`・`.github/copilot-instructions.md`・`CONTRIBUTING.md`）と、リンター・フォーマッタの設定
+  2. 生成先のリポジトリの基底ドキュメント（`AGENTS.md`・`.agents/AGENTS.md`・`CLAUDE.md`・`.github/copilot-instructions.md`・`CONTRIBUTING.md`）、`.agents/rules/` のルール、リンター・フォーマッタの設定
   3. 生成先のリポジトリの既にあるコード（新側なら、骨格のスキャフォールドが持つ実例）
 - 生成先が作業中のリポジトリと違うときは、2 と 3 を明示的に読みに行く。
   `new.repo` が作業中のリポジトリと違う場合、実行中のエージェントに読み込まれている基底ドキュメントは現行側のもので、新側の規約は自動では反映されない。

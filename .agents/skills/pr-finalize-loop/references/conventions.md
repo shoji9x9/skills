@@ -13,7 +13,7 @@
    exit 1（設定の誤りか、旧い場所の設定が残っている）なら、エラーの内容を利用者に示して止まる。
    設定ファイル（`.config/skills/shoji9x9/common.jsonc` など、[`config-files.md`](config-files.md)「層と置き場所」の 3 つ）がどれも無く、Node.js も無いときは、2 に進む。
    設定ファイルがあって Node.js が無ければ、設定を読めないとして止まる。
-2. よく使われる文書を探す。`AGENTS.md`・`CLAUDE.md`・`.github/copilot-instructions.md`・`CONTRIBUTING.md` を探し、規約が書かれていればそれに従う。
+2. よく使われる文書を探す。`AGENTS.md`・`.agents/AGENTS.md`・`.agents/rules/`・`CLAUDE.md`・`.github/copilot-instructions.md`・`CONTRIBUTING.md` を探し、規約が書かれていればそれに従う。
 3. 決められなければ、どの文書と規約に従うかを利用者に確かめる。
    確かめた後、「`.config/skills/shoji9x9/common.jsonc` の `conventions_doc` に記録すれば、次回からその文書を参照する」と伝える。
    了承を得たら、次の節の方法で記録する。
@@ -25,7 +25,7 @@
 
 ```jsonc
 {
-  // 導入先に実在する規約の文書を指定する（例: AGENTS.md / CLAUDE.md / CONTRIBUTING.md）。
+  // 導入先に実在する規約の文書を指定する（例: AGENTS.md / .agents/AGENTS.md / CLAUDE.md / CONTRIBUTING.md）。
   // 無ければこのキー自体を書かず、探索と利用者への確認に任せる。
   "conventions_doc": "AGENTS.md"
 }

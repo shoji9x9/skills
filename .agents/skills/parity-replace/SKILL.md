@@ -46,7 +46,7 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
   ブランチ作成・commit・push・PR は `issue-start` が行う（このスキルは実装の流れを作り直さない）
 - 前提スキル: `issue-start`（実装の流れと受け入れ条件の突き合わせの委譲先）、`replace-strategy`（`setup` の完了）、`golden-dataset`（フェーズ A の完了）、対象 slug の `parity-suite`（完了）。
   `style_policy: free` の機能では、`parity-suite` の代わりに対象 slug の `spec-parity suite`（完了）が要り、e2e（`e2e` と `@e2e-dev/web`）も要る
-- 前提スキルがインストールされていない場合: `gh skill install shoji9x9/skills <name>` で導入してから実行する。
+- 前提スキルがインストールされていない場合: `gh skill install shoji9x9/skills <name>` で導入してから実行する（Antigravity では `--agent antigravity` を付ける）。
   このスキルは設定スキーマ・成果物の様式の原本を `replace-strategy` と `parity-suite` の `references/`・`assets/` に置いているので、単体では動かない（同時に導入されている前提である）。
   `style_policy: free` の機能では、`spec-parity` の `SKILL.md` と `references/` も読むので、`spec-parity` も同時に導入されている前提である。
   [`references/style-free.md`](references/style-free.md) が挙げる `spec-parity` の文書と節は、前提の判定の最後に実装に入る前にまとめて確かめ、読めなければ止まって `spec-parity` の導入か更新を案内する（[`references/style-free.md`](references/style-free.md)「前提の判定」）
@@ -54,7 +54,7 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
 - 新側アーキテクチャは事前に決まっている前提に立つ。骨格（フレームワーク・レイヤとディレクトリの構成・API の設計方針・ホスティングの構成）の選定はスキル群の対象外である。
   新側リポジトリには骨格がスキャフォールドされている前提で、このスキルは決定記録（`references.architecture`）を読んで従うだけで、決めない
   （原本は `replace-strategy` の `references/project-config.md`「新側アーキテクチャ」）
-- 実行環境の能力: 敵対的レビュー（手順 7）は必須の工程である。実装役とは別のサブエージェント（Agent ツールなど）をレビュー役として起動できる必要がある。
+- 実行環境の能力: 敵対的レビュー（手順 7）は必須の工程である。実装役とは別のサブエージェント（Claude Code の Agent ツール、Antigravity CLI の `invoke_subagent` と `.agents/agents/<name>.md` など）をレビュー役として起動できる必要がある。
   起動できない実行環境や、起動のたびにユーザーの承認が要る実行環境では、着手する前に可否を確かめる（工程 7 で初めて分かる事態を避けるため）。
   起動できない場合は、差分だけを人間のレビュアーへ渡してレビューを受け、記録を `review.md` に残す（レビュー役が人間だったことを書く）。
   この代わりの方法も取れないときでも、レビューは省略しない（手順は [`references/adversarial-review.md`](references/adversarial-review.md)）
