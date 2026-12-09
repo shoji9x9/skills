@@ -259,13 +259,15 @@ token・cookie・認証の header・秘密の環境変数・設定から渡さ�
 会話の途中で worktree に移れないエージェント（Antigravity CLI）では、1 回の起動で 1 件の Issue だけを扱い、Issue ごとに worktree で起動し直す。
 起動し直す方法は `git-worktree` の `references/isolation.md`（Antigravity CLI なら「セッションを移す（Antigravity CLI の場合）」）に従う。
 
-1. 呼び出し元の作業ツリーで起動した会話は、実行の順で最初の Issue の branch と worktree を作り、無視対象のファイルを運んだところで止まる。ほかの Issue には着手しない。
+1. 呼び出し元の作業ツリーで起動した会話は、preflight で BLOCKED・SKIPPED・EXCLUDED にした Issue を飛ばし、実行の順で最初に着手する Issue の branch と worktree を作り、無視対象のファイルを運んだところで止まる。ほかの Issue には着手しない。
 2. 止まるときの最終報告に、manifest のパス、worktree で起動し直すコマンド、その 1 件だけを渡す `issue-batch run` のプロンプトを書く。
+   sandbox は workspace の外を見せないので、起動し直すコマンドには、run root も `--add-dir` で足す（足さないと manifest を読めないかは確かめていない）。
 3. 起動し直した会話は、作った branch と worktree を全体 preflight の 4 で再開する対象として使い、branch cleanup まで進める。
-   worktree の解除は会話の最後の操作にする（`git-worktree` の `references/cleanup.md`「3. 解除する」）。
+   worktree の解除は、worktree の中で行う作業をすべて終えてから行う（`git-worktree` の `references/cleanup.md`「3. 解除する」）。
    最終報告には、残りの Issue を進めるために呼び出し元の作業ツリーで起動し直して渡すプロンプトを書く。
 
-この種類のエージェントでは、下の「merge、close、deployment」の 3 と「worktree に残った記録の引き継ぎ」の、セッションを移せないエージェントの扱いも当てる。
+この種類のエージェントでは、下の「merge、close、deployment」の 3 の、セッションを移せないエージェントの扱いも当てる。
+1 回の起動で扱う Issue はその run の最後の Issue なので、「worktree に残った記録の引き継ぎ」は 5 を当て、記録が残って clean にならない worktree は残して最終報告に書く。
 
 ## issue-start への handoff
 

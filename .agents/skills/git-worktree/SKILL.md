@@ -115,7 +115,8 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 3. worktree を用意する。branch を作らせない形で呼ぶ（[`references/isolation.md`](references/isolation.md)）。
 4. セッションをその worktree へ移す。移るまでは隔離されていない。
    移し方はエージェントごとに違う（Claude Code は `EnterWorktree` の `path`、Codex CLI は `codex -C <パス>` か `/cd <パス>`。[`references/isolation.md`](references/isolation.md)）。
-   会話の途中で移れないエージェント（Antigravity CLI）では、worktree を作った会話はここで止まり、worktree で起動し直すコマンドを利用者に示す。起動し直した会話で手順 5 から続ける（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
+   会話の途中で移れないエージェント（Antigravity CLI）では、worktree を作った会話は、手順 6 でファイルを運んでから止まり、worktree で起動し直すコマンドを利用者に示す。
+   起動し直した会話は手順 5 から続け、手順 6 の運搬は済んでいるので飛ばす（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
 5. 移ったことを、`git rev-parse --show-toplevel` と `git branch --show-current` が期待どおりの値を返すことで確かめる。
 6. 運ぶ必要があるファイルを、[`references/carry-in.md`](references/carry-in.md) に従って揃える。
    エージェントがファイルを自動で運ぶのは新しく作るときだけなので、既存の worktree に入った場合は手で運ぶ。

@@ -209,10 +209,10 @@ Antigravity CLI（`agy`）には、会話の途中で作業ディレクトリを
 以下は、Antigravity CLI 1.5.27 で terminal sandbox を有効にして確かめた。
 
 ```bash
-cd <worktree のパス> && agy --add-dir <元のリポジトリのルート>/.git
+cd <worktree のパス> && agy --add-dir <元のリポジトリの git のディレクトリ>
 ```
 
-`--add-dir` で、元のリポジトリの `.git` を workspace に足す。
+`--add-dir` で、元のリポジトリの git のディレクトリを workspace に足す。元のリポジトリで `git rev-parse --git-common-dir` が返すディレクトリで、ふつうは `<ルート>/.git` である。相対パスで返ったら、元のリポジトリのルートからの絶対パスにして渡す。
 worktree の `.git` は、元のリポジトリの `.git/worktrees/<名前>` を指すファイルである。sandbox は workspace の外を見せないので、足さないと worktree の中の git が `fatal: not a git repository` で失敗する（[google-antigravity/antigravity-cli#1988](https://github.com/google-antigravity/antigravity-cli/issues/1988)）。
 
 起動し直した会話では、次のことを確かめた。
@@ -221,7 +221,7 @@ worktree の `.git` は、元のリポジトリの `.git/worktrees/<名前>` を
 - 元の作業ツリーは、sandbox の中から書き込めなかった（`Read-only file system`）
 
 sandbox の中は、ネットワークにつながらず、`~/.ssh` と `~/.config/gh` も見えない（[Sandbox](https://antigravity.google/docs/sandbox?tab=cli)）。
-そのため、`git fetch`・`git push`・`gh` は、`run_command` の `BypassSandbox` を `true` にして、sandbox の外で実行する。
+そのため、ネットワークか認証の情報を使うコマンド（`git fetch`・`git push`・`git ls-remote`・`gh` と、それらを中で呼ぶスクリプト）は、`run_command` の `BypassSandbox` を `true` にして、sandbox の外で実行する。
 `permissions.allow` に `command(git push)` のようなルールを書くと、確認なしで実行される。ルールを足すだけでは sandbox の中で実行されるので、sandbox の外で実行するよう指示する。
 ルールに当たるコマンドはホストの全権限で動くので、足す前に利用者に確かめる。
 
