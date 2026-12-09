@@ -24,6 +24,7 @@ import { makeSharedTempDir, makeTempDir } from "../lib/testing/test-tmpdir.ts";
 import { CHILD_TIMEOUT_MS } from "../lib/testing/child-timeout.ts";
 import { isRecord } from "../lib/guards.ts";
 import { REPO_ROOT as repoRoot } from "../lib/testing/repo-file.ts";
+import { parseJsonAs } from "../lib/parse-as.ts";
 
 const adapter = join(repoRoot, "scripts/hooks/agy-hook-adapter.sh");
 const guard = join(repoRoot, "scripts/hooks/bash-command-guard.sh");
@@ -794,37 +795,67 @@ describe("bash-command-guard.sh を包む", () => {
   );
 });
 
-describe("response-word-check.ts を包む", () => {
-  const wordCheck = join(repoRoot, "scripts/hooks/response-word-check.ts");
-  const runCheck = (response: string) => {
+// .agents/hooks.json の Stop の登録（Issue #1248）。登録のコマンドのパスを書き間違えると、変換の処理は包んだコマンドの
+// 起動の失敗を止めずに通すので、登録したコマンドをそのまま実行して、書き直しを求めることを確かめる。
+type AgyStopEntry = { command?: string };
+function agyStopCommand(name: string): string {
+  const config = parseJsonAs<Record<string, { Stop?: AgyStopEntry[] } | undefined>>(
+    readFileSync(join(repoRoot, ".agents/hooks.json"), "utf8"),
+  );
+  const found = (config[name]?.Stop ?? []).find((e) => e.command?.includes(`${name}.ts`));
+  if (found?.command === undefined)
+    throw new Error(`.agents/hooks.json に ${name} の Stop の登録が無い`);
+  return found.command;
+}
+
+describe("実リポジトリ: .agents/hooks.json の Stop の登録", () => {
+  const runRegistered = (name: string, response: string) => {
     const file = transcript([line("USER_INPUT", "指示"), line("PLANNER_RESPONSE", response)]);
     const input = JSON.stringify({
       ...common,
+      cwd: repoRoot,
+      workspacePaths: [repoRoot],
       transcriptPath: file,
       hookEventName: "Stop",
       continuationActive: false,
       executionNum: 0,
     });
-    // 書き直しを求めた印を、テストごとの一時ディレクトリに置く。
-    return run("Stop", input, {
-      command: [process.execPath, wordCheck],
-      tmp: makeTempDir("agy-adapter-word-"),
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      // 書き直しを求めた印を、テストごとの一時ディレクトリに置く。
+      TMPDIR: makeTempDir("agy-adapter-stop-"),
+    };
+    delete env.CLAUDE_PROJECT_DIR;
+    return spawnSync("bash", ["-c", agyStopCommand(name)], {
+      timeout: CHILD_TIMEOUT_MS,
+      input,
+      encoding: "utf8",
+      cwd: repoRoot,
+      env,
     });
   };
   // 語を分けて組み立てる。このファイルを読む Stop の Hook が、語そのものに反応しないようにするため。
   const banned = ["経", "路"].join("");
+  const english =
+    "I checked the configuration files and confirmed that the hook converts the transcript before running the checks.";
 
-  test("使わない語を含む最後の応答に、書き直しを求める continue を返す", () => {
-    const r = runCheck(`別の${banned}で確かめた。`);
+  test.each([
+    ["response-word-check", `別の${banned}で確かめた。`, banned],
+    ["response-language-check", english, "I checked"],
+  ])("%s の登録は、書き直しが要る最後の応答に continue を返す", (name, response, quoted) => {
+    const r = runRegistered(name, response);
+    expect(r.status).toBe(0);
     const out = json(r.stdout);
     expect(out.decision).toBe("continue");
-    expect(String(out.reason)).toContain(banned);
-    expect(r.status).toBe(0);
+    expect(String(out.reason)).toContain(quoted);
   });
 
-  test("使わない語を含まない応答には、何も返さない", () => {
-    const r = runCheck("別の方法で確かめた。");
-    expect(r.stdout).toBe("");
-    expect(r.status).toBe(0);
-  });
+  test.each(["response-word-check", "response-language-check"])(
+    "%s の登録は、書き直しの要らない応答には何も返さない",
+    (name) => {
+      const r = runRegistered(name, "別の方法で確かめた。");
+      expect(r.status).toBe(0);
+      expect(r.stdout).toBe("");
+    },
+  );
 });
