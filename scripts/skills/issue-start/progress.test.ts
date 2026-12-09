@@ -140,14 +140,15 @@ test.each([
 });
 
 test.each([
-  ["パスの区切りを含む", "../evil"],
-  ["`.` で始まる", ".hidden"],
+  ["CLAUDE_CODE_SESSION_ID", "パスの区切りを含む", "../evil"],
+  ["CLAUDE_CODE_SESSION_ID", "`.` で始まる", ".hidden"],
+  ["ANTIGRAVITY_CONVERSATION_ID", "パスの区切りを含む", "../evil"],
 ])(
-  "set は、環境変数のセッションの ID が %s ときに、直せない環境の状態として exit 3 で止まる",
-  (_name, id) => {
+  "set は、環境変数 %s のセッションの ID が %s ときに、直せない環境の状態として exit 3 で止まる",
+  (name, _form, id) => {
     const dir = makeTempDir("progress-");
     const r = run(setArgs("1", "5"), {
-      env: { ISSUE_START_PROGRESS_DIR: dir, CLAUDE_CODE_SESSION_ID: id },
+      env: { ISSUE_START_PROGRESS_DIR: dir, [name]: id },
     });
     expect(r.code).toBe(3);
     expect(r.stderr).toContain("環境変数のセッションの ID に、使えない文字がある");
@@ -161,6 +162,7 @@ test("set は、セッションの ID が無ければ、引数の誤りと分け
   const r = run(setArgs("1", "5"), { env: { ISSUE_START_PROGRESS_DIR: dir } });
   expect(r.code).toBe(3);
   expect(r.stderr).toContain("セッションの ID が無い");
+  expect(r.stderr).toContain("ANTIGRAVITY_CONVERSATION_ID");
   expect(r.stderr).not.toMatch(/^usage: /m);
   expect(readdirSync(dir)).toEqual([]);
 });
@@ -319,6 +321,31 @@ test("statusline は、Antigravity CLI の入力では model.effort と cost.tot
   expect(r.stdout).toBe(
     "~/repo (feature/1250-x)\nGemini effort:low | ctx:21% | $0.50 | [████░░░░░░] 40% 実装\n",
   );
+});
+
+// effort と費用は、Claude Code の欄（effort.level・cost.total_cost_usd）を先に使い、無いときだけ Antigravity CLI の欄を使う。
+test.each([
+  {
+    name: "両方あれば Claude Code の欄",
+    input: {
+      model: { effort: "low" },
+      effort: { level: "high" },
+      cost: { total_cost_usd: 1, total_usd: 2 },
+    },
+    expected: "effort:high | $1.00\n",
+  },
+  {
+    name: "model.effort が空なら effort を出さない",
+    input: { model: { effort: "" }, cost: { total_usd: 2 } },
+    expected: "$2.00\n",
+  },
+])("statusline の effort と費用は、$name を出す", ({ input, expected }) => {
+  const dir = makeTempDir("progress-");
+  const r = run(["statusline"], {
+    env: { ISSUE_START_PROGRESS_DIR: dir },
+    stdin: JSON.stringify(input),
+  });
+  expect(r.stdout).toBe(expected);
 });
 
 test("statusline は、記録した branch と今の branch が違えば進捗を出さず、費用の後ろに区切りを残さない", () => {
