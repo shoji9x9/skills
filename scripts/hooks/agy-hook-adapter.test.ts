@@ -716,13 +716,20 @@ describe.each(parsers)("PreToolUse の案内を PreInvocation で渡す（$name�
     });
   });
 
-  test("permissionDecision があれば decision だけを返し、案内は残さない", () => {
-    const tmp = makeTempDir("agy-adapter-tmp-");
-    const out = noteOut("通知", { permissionDecision: "deny", permissionDecisionReason: "why" });
-    const r = run("PreToolUse", shell("x"), { path, tmp, fake: { out } });
-    expect(json(r.stdout)).toEqual({ decision: "deny", reason: "why" });
-    expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).toBe("");
-  });
+  // permissionDecision を返す Hook は、判定を agy に渡すことを優先し、案内は残さない（ヘッダーのコメントの条件）。
+  test.each(["deny", "ask", "allow"])(
+    "permissionDecision の %s があれば decision だけを返し、案内は残さない",
+    (decision) => {
+      const tmp = makeTempDir("agy-adapter-tmp-");
+      const out = noteOut("通知", {
+        permissionDecision: decision,
+        permissionDecisionReason: "why",
+      });
+      const r = run("PreToolUse", shell("x"), { path, tmp, fake: { out } });
+      expect(json(r.stdout)).toEqual({ decision, reason: "why" });
+      expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).toBe("");
+    },
+  );
 
   test.each([
     [

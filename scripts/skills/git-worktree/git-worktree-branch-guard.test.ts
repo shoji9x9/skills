@@ -131,6 +131,13 @@ test.each(NOTIFIED)("通知する: $name", ({ payload }) => {
   expect(parsed.hookSpecificOutput.additionalContext).toContain("gh issue develop");
 });
 
+// Antigravity CLI などでは、エージェントは git worktree add を実行した後に通知を読む。
+test("通知の文は、branch が作られた後に読んだときの回復の手順を案内する", () => {
+  const { stdout } = runGuard(bash("git worktree add -b feature/1-x ../x"));
+  const parsed = parseJsonAs<{ hookSpecificOutput: { additionalContext: string } }>(stdout);
+  expect(parsed.hookSpecificOutput.additionalContext).toContain("作らせてしまった後の回復");
+});
+
 test.each(SILENT)("通知しない: $name", ({ payload }) => {
   const { status, stdout } = runGuard(payload);
   expect(status).toBe(0);
@@ -210,7 +217,7 @@ test("Copilot の camelCase payload には ask で通知する", () => {
 
 // Antigravity CLI（agy）は、同梱の変換の処理（agy-hook-adapter.sh）で包んで呼ぶ。
 // agy の PreToolUse には止めずに文を渡す欄が無いので、変換の処理は additionalContext を会話ごとのファイルに残し、
-// 次のモデルの呼び出しの前（PreInvocation）に injectSteps で渡す。
+// 次にモデルを呼ぶ前（PreInvocation）に injectSteps で渡す。
 // 入力の形は agy 1.5.26 で記録したもの（toolCall.name が run_command、コマンドは toolCall.args.CommandLine）に合わせる。
 describe("Antigravity CLI から変換の処理で包んで呼んだとき", () => {
   const adapter = join(repoRoot, "skills/git-worktree/scripts/agy-hook-adapter.sh");

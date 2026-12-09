@@ -28,7 +28,7 @@
 #     stdout の hookSpecificOutput.permissionDecision（deny・ask・allow）は、同じ値の decision にする。stdout の {"decision":"block"} は deny にする。
 #     permissionDecision も {"decision":"block"} も無く hookSpecificOutput.additionalContext だけがあれば、止めずに、下の PostToolUse と同じく次の PreInvocation で渡す。
 #     agy の PreToolUse には止めずに文を渡す欄が無く、ask は確認を求めずに実行した（agy 1.5.27 の対話と agy -p で実測した）。
-#     エージェントは、ツールを実行した後の次のモデルの呼び出しで文を読む
+#     エージェントは、ツールを実行した後、次にモデルを呼ぶときに文を読む
 #   - SessionStart では、stdout の hookSpecificOutput.additionalContext か JSON でない stdout の文を、injectSteps の systemMessage にする。
 #     形は {"injectSteps":[{"systemMessage":{"systemMessage":...}}]} で、systemMessage を文字列にすると agy は無視する
 #   - Stop では、終了コード 2 と stdout の {"decision":"block"} を、{"decision":"continue","reason":...} にする

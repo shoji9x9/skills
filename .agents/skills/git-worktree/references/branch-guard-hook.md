@@ -34,13 +34,13 @@ Codex・GitHub Copilot・Antigravity CLI には `EnterWorktree` が無く、捕�
 | Claude Code | exit 0 ＋ `hookSpecificOutput.additionalContext` | <https://code.claude.com/docs/en/hooks> |
 | Codex | exit 0 ＋ `hookSpecificOutput.additionalContext` | <https://learn.chatgpt.com/docs/hooks> |
 | GitHub Copilot | exit 0 ＋ `permissionDecision: "ask"` ＋ `permissionDecisionReason` | <https://docs.github.com/en/copilot/reference/hooks-reference> |
-| Antigravity CLI | Claude Code と同じ出力を、同梱の `scripts/agy-hook-adapter.sh` が次のモデルの呼び出しの前（`PreInvocation`）に `injectSteps` で渡す | <https://antigravity.google/docs/hooks> |
+| Antigravity CLI | Claude Code と同じ出力を、同梱の `scripts/agy-hook-adapter.sh` が次にモデルを呼ぶ前（`PreInvocation`）に `injectSteps` で渡す | <https://antigravity.google/docs/hooks> |
 
 Copilot の `preToolUse` の出力は、許可の判定だけに使うもので、`additionalContext` を持たない。
 そのため通知は `ask` の理由に載せて、人に見せる。
 Antigravity CLI の PreToolUse も `decision` だけを受け付け、止めずにエージェントへ文を渡す欄を持たない。
 `ask` は使わない。`agy` は、対話でも `agy -p` でも、`ask` を受けて確認を求めずにコマンドを実行した。`agy -p` では、理由の文もエージェントに届かなかった（agy 1.5.27 で確かめた）。
-そこで変換の処理は、`additionalContext` を会話ごとのファイルに残し、コマンドを実行した後の次のモデルの呼び出しの前（`PreInvocation`）に渡す。
+そこで変換の処理は、`additionalContext` を会話ごとのファイルに残し、コマンドを実行した後、次にモデルを呼ぶ前（`PreInvocation`）に渡す。
 エージェントは、`git worktree add` を実行した後に通知を読む。commit する前なら、Issue との紐付けを作り直せる（`references/isolation.md`「作らせてしまった後の回復」）。
 
 **スクリプトは常に exit 0 で終える。** Copilot は 0 以外の終了（timeout を除く）を deny として扱い、ツールの呼び出しを止める。
@@ -194,7 +194,7 @@ Copilot の `matcher` は `toolName` に対する正規表現で、`^(?:...)$` �
 
 - `PreInvocation` の登録は必須である。無いと、変換の処理が残した通知をエージェントに渡せない。
   ほかの Hook のために同じ変換の処理の `PreInvocation` を登録していれば、どちらか一方が渡す（残したファイルを取り出した方だけが渡し、二重には渡さない）。
-- 変換の処理は、コマンドを実行する前に通知を残す。同じ呼び出しを別の Hook が止めても、次のモデルの呼び出しで通知は届く。
+- 変換の処理は、コマンドを実行する前に通知を残す。同じ呼び出しを別の Hook が止めても、次にモデルを呼ぶときに通知は届く。
 - matcher は `run_command` に絞る。変換の処理は、`jq` も `python3` も無いときや入力を読めないときに、matcher に当たる呼び出しを止める。
   そのため、Antigravity CLI では `jq` か `python3` が前提になる。どちらも無いと、`run_command` がすべて止まる。
 

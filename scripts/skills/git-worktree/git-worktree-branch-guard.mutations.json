@@ -55,6 +55,15 @@
       "expect_failing": [
         "Antigravity CLI から変換の処理で包んで呼んだとき branch を作る git worktree add は止めずに通し、次の PreInvocation で通知の文を渡す"
       ]
+    },
+    {
+      "id": "WT-NOTICE-RECOVERY-OFF",
+      "why": "通知の文から回復の手順の案内を消す（実行の後に通知を読んだエージェントが、紐付けを作り直す手順に気付けない）",
+      "file": "skills/git-worktree/scripts/git-worktree-branch-guard.sh",
+      "find": "この通知を読んだ時点で branch が作られていたら、git-worktree スキルの \\`references/isolation.md\\`「作らせてしまった後の回復」で、紐付けを作り直せる条件と手順を確かめてください。",
+      "replace": "",
+      "occurrences": 1,
+      "expect_failing": ["通知の文は、branch が作られた後に読んだときの回復の手順を案内する"]
     }
   ]
 }

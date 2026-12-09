@@ -20,7 +20,7 @@
 #     （<https://docs.github.com/en/copilot/reference/hooks-reference>）ため、通知は
 #     `permissionDecisionReason` に載せて `ask` で人へ回す。
 #   - Antigravity CLI: Claude Code と同じ出力。同梱の agy-hook-adapter.sh が入力を Claude Code の形に変え、
-#     additionalContext を次のモデルの呼び出しの前（PreInvocation）にエージェントへ渡す。
+#     additionalContext を、次にモデルを呼ぶ前（PreInvocation）にエージェントへ渡す。
 #
 # **常に exit 0 で終える。** Copilot の preToolUse は 0 以外の終了を deny として扱うため、
 # 通知のためのフックが、解析に失敗して tool の呼び出しを止めてはならない。
@@ -443,7 +443,7 @@ esac
 # --- 通知 ---------------------------------------------------------------------
 
 read -r -d '' notice <<NOTICE || true
-git-worktree: ${detected}。worktree の作成手段に branch を作らせると、branch 名がその機構の命名規則になり（EnterWorktree は \`worktree-<名前>\`、\`/\` は \`+\` に置換）、既定の base も \`origin/<デフォルト branch>\` に変わるため、Issue との紐付け（linked branches）が作られません。Issue に着手中なら、先に \`gh issue develop <番号> --name "<branch 名>" --base <ベース>\`（\`--checkout\` は付けない）で branch を作り、その**既存 branch** に worktree を張ってください（EnterWorktree なら \`path\`、CLI なら \`git worktree add <パス> <branch>\`）。Issue に紐づかない worktree（過去のバージョンを読む・使い捨ての検証）ならこのまま進めて構いません。この通知を読んだ時点で branch が作られていても、まだ commit していなければ、git-worktree スキルの \`references/isolation.md\`「作らせてしまった後の回復」の手順で紐付けを作り直せます。
+git-worktree: ${detected}。worktree の作成手段に branch を作らせると、branch 名がその機構の命名規則になり（EnterWorktree は \`worktree-<名前>\`、\`/\` は \`+\` に置換）、既定の base も \`origin/<デフォルト branch>\` に変わるため、Issue との紐付け（linked branches）が作られません。Issue に着手中なら、先に \`gh issue develop <番号> --name "<branch 名>" --base <ベース>\`（\`--checkout\` は付けない）で branch を作り、その**既存 branch** に worktree を張ってください（EnterWorktree なら \`path\`、CLI なら \`git worktree add <パス> <branch>\`）。Issue に紐づかない worktree（過去のバージョンを読む・使い捨ての検証）ならこのまま進めて構いません。この通知を読んだ時点で branch が作られていたら、git-worktree スキルの \`references/isolation.md\`「作らせてしまった後の回復」で、紐付けを作り直せる条件と手順を確かめてください。
 NOTICE
 
 json_escape() { # $1: 文字列
