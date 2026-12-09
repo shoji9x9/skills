@@ -36,7 +36,8 @@
       "find": "case \"${f_agent}\" in claude-code | codex | agy) ;;",
       "replace": "case \"${f_agent}\" in claude-code | codex) ;;",
       "expect_failing": [
-        "コミット前のチェックを -agy で呼んだとき 他の会話: 名前が -agy で 3 行目が agy なら、候補ゼロを確かめて消す"
+        "コミット前のチェックを -agy で呼んだとき 他の会話: 名前が -agy で 3 行目が agy なら、候補ゼロを確かめて消す",
+        "コミット前のチェックを -agy で呼んだとき 他の会話: 同じ会話の .system_generated の別のディレクトリに 1 件あれば、それを走査して解消する"
       ],
       "occurrences": 1
     },
@@ -49,6 +50,17 @@
       "expect_failing": [
         "コミット前のチェックを -agy で呼んだとき 他の会話: 名前にサフィックスが無く 3 行目が agy なら、触らずに知らせる",
         "コミット前のチェックを -agy で呼んだとき 他の会話: 名前が -codex で 3 行目が agy なら、触らずに知らせる"
+      ],
+      "occurrences": 1
+    },
+    {
+      "id": "AGY-RECOVERY-PLACE-OFF",
+      "why": "他の会話のセンチネルの transcript が見つからないときの案内に、agy の transcript の置き場所を出さない（agy の会話を探す手がかりが無い）",
+      "file": "skills/kaizen/scripts/kaizen-precommit-gate.sh",
+      "find": "、Antigravity CLI: ~/.gemini/antigravity-cli/brain/<conversationId>/.system_generated/logs/transcript_full.jsonl'",
+      "replace": "'",
+      "expect_failing": [
+        "コミット前のチェックを -agy で呼んだとき 他の会話: 記録した transcript が実在しなければ、触らずに agy の置き場所と解消のコマンドを知らせる"
       ],
       "occurrences": 1
     }

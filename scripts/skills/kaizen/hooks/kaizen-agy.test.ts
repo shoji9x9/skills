@@ -188,9 +188,12 @@ describe.concurrent("コミット前のチェックを -agy で呼んだとき",
     expect(existsSync(sentinel)).toBe(remains);
   });
 
-  test("他の会話: 記録した transcript が無ければ、触らずに agy の置き場所と解消のコマンドを知らせる", async () => {
+  const recordedPath = (cwd: string) =>
+    join(cwd, "brain", CONVERSATION, ".system_generated", "logs", "transcript_full.jsonl");
+
+  test("他の会話: 記録した transcript が実在しなければ、触らずに agy の置き場所と解消のコマンドを知らせる", async () => {
     const cwd = makeProject();
-    const sentinel = ownSentinel(cwd, join(cwd, "brain", CONVERSATION, "transcript_full.jsonl"));
+    const sentinel = ownSentinel(cwd, recordedPath(cwd));
     const gate = await runGate("git commit -m x", {
       cwd,
       sessionId: "own-conversation",
@@ -204,6 +207,22 @@ describe.concurrent("コミット前のチェックを -agy で呼んだとき",
     expect(gate.stderr).toContain(
       `--sentinel-suffix "-agy" --agent "agy" --session-id "${CONVERSATION}"`,
     );
+  });
+
+  // 記録したパスに無ければ、同じ会話の .system_generated/*/transcript_full.jsonl から探す。
+  test("他の会話: 同じ会話の .system_generated の別のディレクトリに 1 件あれば、それを走査して解消する", async () => {
+    const cwd = makeProject();
+    const sentinel = ownSentinel(cwd, recordedPath(cwd));
+    const moved = join(cwd, "brain", CONVERSATION, ".system_generated", "moved");
+    mkdirSync(moved, { recursive: true });
+    writeFileSync(join(moved, "transcript_full.jsonl"), `${noCandidate.join("\n")}\n`);
+    const gate = await runGate("git commit -m x", {
+      cwd,
+      sessionId: "own-conversation",
+      args: ["-agy"],
+    });
+    expect(gate.status, gate.stderr).toBe(0);
+    expect(existsSync(sentinel)).toBe(false);
   });
 });
 

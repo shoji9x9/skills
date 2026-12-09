@@ -1633,7 +1633,8 @@ foreign_scan_cached() { # $1: キャッシュ $2: 今回の入力 $3: 今回使�
 }
 # 記録したパスに無い transcript を、同じファイル名で隣のディレクトリから探す。
 # Claude Code は transcript を `<プロジェクトごとのディレクトリ>/<session id>.jsonl` に置き、worktree へ移ると
-# プロジェクトごとのディレクトリが変わる。ちょうど 1 件見つかったときだけ、そのパスを出す。
+# プロジェクトごとのディレクトリが変わる。agy のファイル名はどの会話でも `transcript_full.jsonl` なので、
+# 探す先は同じ会話の `.system_generated/*/` だけになる。ちょうど 1 件見つかったときだけ、そのパスを出す。
 # 0 件か 2 件以上なら決められないので、1 を返す（そのセンチネルは自動で解消せずに残す）。
 # 見つけたファイルが同じ transcript の続きかは、スキャナが処理位置の指紋で確かめる。
 moved_transcript_of() { # $1: 記録した transcript のパス
@@ -1675,7 +1676,7 @@ resolve_foreign_sentinels() {
 		case "${f_agent}" in claude-code | codex | agy) ;; *) continue ;; esac
 		sentinel_value_is_safe "${f_transcript}" || continue
 		# worktree を移ったセッションの transcript は、記録したパスから別のディレクトリへ移る。
-		# 見つからなければ、隣のディレクトリから同じファイル名（session id）のものを探す。
+		# 見つからなければ、隣のディレクトリから同じファイル名のものを探す（moved_transcript_of）。
 		if [ ! -e "${f_transcript}" ]; then
 			f_transcript=$(moved_transcript_of "${f_transcript}") || continue
 			sentinel_value_is_safe "${f_transcript}" || continue
