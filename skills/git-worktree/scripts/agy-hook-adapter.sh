@@ -26,7 +26,7 @@
 # 出力は、Claude Code の形から agy の形へ、次のように変換する。
 #   - PreToolUse では、終了コード 2 を、stderr の文を reason にした {"decision":"deny"} にする。
 #     stdout の hookSpecificOutput.permissionDecision（deny・ask・allow）は、同じ値の decision にする。stdout の {"decision":"block"} は deny にする。
-#     permissionDecision が無く hookSpecificOutput.additionalContext だけがあれば、止めずに、下の PostToolUse と同じく次の PreInvocation で渡す。
+#     permissionDecision も {"decision":"block"} も無く hookSpecificOutput.additionalContext だけがあれば、止めずに、下の PostToolUse と同じく次の PreInvocation で渡す。
 #     agy の PreToolUse には止めずに文を渡す欄が無く、ask は確認を求めずに実行した（agy 1.5.27 の対話と agy -p で実測した）。
 #     エージェントは、ツールを実行した後の次のモデルの呼び出しで文を読む
 #   - SessionStart では、stdout の hookSpecificOutput.additionalContext か JSON でない stdout の文を、injectSteps の systemMessage にする。
@@ -350,9 +350,9 @@ convert_output() {
 			elif $ev == "PreToolUse" and $rc == 0 and (s($hso.permissionDecision) | IN("deny", "ask", "allow")) then
 				{decision: $hso.permissionDecision}
 				+ (if s($hso.permissionDecisionReason) != "" then {reason: $hso.permissionDecisionReason} else {} end)
+			elif $block != null then {decision: (if $ev == "PreToolUse" then "deny" else "continue" end), reason: $block}
 			elif $ev == "PreToolUse" and $rc == 0 and (s($hso.additionalContext) | test("\\S")) then
 				{stash: $hso.additionalContext}
-			elif $block != null then {decision: (if $ev == "PreToolUse" then "deny" else "continue" end), reason: $block}
 			else empty end
 		'
 		;;
@@ -398,10 +398,10 @@ elif ev == "PreToolUse" and rc == 0 and s(hso.get("permissionDecision")) in ("de
     result = {"decision": hso["permissionDecision"]}
     if s(hso.get("permissionDecisionReason")) != "":
         result["reason"] = hso["permissionDecisionReason"]
-elif ev == "PreToolUse" and rc == 0 and re.search(r"\S", s(hso.get("additionalContext"))):
-    result = {"stash": hso["additionalContext"]}
 elif block is not None:
     result = {"decision": "deny" if ev == "PreToolUse" else "continue", "reason": block}
+elif ev == "PreToolUse" and rc == 0 and re.search(r"\S", s(hso.get("additionalContext"))):
+    result = {"stash": hso["additionalContext"]}
 if result is not None:
     sys.stdout.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")'
 		;;

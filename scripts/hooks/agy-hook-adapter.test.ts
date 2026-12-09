@@ -725,6 +725,19 @@ describe.each(parsers)("PreToolUse の案内を PreInvocation で渡す（$name�
   });
 
   test.each([
+    [
+      'stdout の {"decision":"block"}',
+      { out: JSON.stringify({ ...json(noteOut("通知")), decision: "block", reason: "why" }) },
+    ],
+    ["終了コード 2", { rc: 2, err: "why", out: noteOut("通知") }],
+  ])("%s と additionalContext があれば deny で止め、案内は残さない", (_name, fake) => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const r = run("PreToolUse", shell("x"), { path, tmp, fake });
+    expect(json(r.stdout)).toEqual({ decision: "deny", reason: "why" });
+    expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).toBe("");
+  });
+
+  test.each([
     ["空白だけの案内", { out: noteOut("  ") }],
     ["0 以外で終わる", { rc: 1, out: noteOut("通知") }],
   ])("包んだ Hook が%sなら、何も残さない", (_name, fake) => {

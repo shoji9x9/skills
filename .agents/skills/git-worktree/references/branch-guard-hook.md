@@ -194,6 +194,7 @@ Copilot の `matcher` は `toolName` に対する正規表現で、`^(?:...)$` �
 
 - `PreInvocation` の登録は必須である。無いと、変換の処理が残した通知をエージェントに渡せない。
   ほかの Hook のために同じ変換の処理の `PreInvocation` を登録していれば、どちらか一方が渡す（残したファイルを取り出した方だけが渡し、二重には渡さない）。
+- 変換の処理は、コマンドを実行する前に通知を残す。同じ呼び出しを別の Hook が止めても、次のモデルの呼び出しで通知は届く。
 - matcher は `run_command` に絞る。変換の処理は、`jq` も `python3` も無いときや入力を読めないときに、matcher に当たる呼び出しを止める。
   そのため、Antigravity CLI では `jq` か `python3` が前提になる。どちらも無いと、`run_command` がすべて止まる。
 
@@ -213,4 +214,5 @@ printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"EnterWorktree","tool_i
 
 スクリプト単体の確認が通ったら、エージェントを通しても 1 度確かめる。設定をマージした位置や matcher の
 書き間違いは、スクリプト単体の実行では見つからない。
-捕捉できない呼び出しも把握しておく。Codex と Copilot では、`EnterWorktree` に当たる呼び出しをそもそも捕捉できない。
+Antigravity CLI では、branch を作る `git worktree add` を実行させ、その後の応答で通知を読んだかを確かめる。`PreInvocation` の登録を忘れても、スクリプト単体の確認は通る。
+捕捉できない呼び出しも把握しておく。Codex・Copilot・Antigravity CLI では、`EnterWorktree` に当たる呼び出しをそもそも捕捉できない。
