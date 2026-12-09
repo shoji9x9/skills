@@ -21,6 +21,7 @@
 #     agy 1.5.26 では、Stop の Hook が continue で続けさせた後も continuationActive は false のままで、executionNum だけが増えた。
 #     executionNum は、同じ会話でもユーザーの新しい指示を受けると 0 に戻った（--conversation で 2 つ目の指示を送って確かめた）。
 #     continuationActive だけを見ると、包んだ Hook が書き直しを求め続け、agy -p が終わらなかった
+#   - Stop では、transcriptPath の transcript_full.jsonl から最後の応答を読み、last_assistant_message に入れる（読み方は下の「Stop の最後の応答」）
 #   - agy は CLAUDE_PROJECT_DIR を渡さないので、workspacePaths のうち cwd を含むもの（無ければ先頭、それも無ければ cwd）を入れる
 # 出力は、Claude Code の形から agy の形へ、次のように変換する。
 #   - PreToolUse では、終了コード 2 を、stderr の文を reason にした {"decision":"deny"} にする。
@@ -46,6 +47,7 @@
 #   - SessionStart の injectSteps の systemMessage は、エージェントに届いた
 #   - PreInvocation の injectSteps の systemMessage は、直前に失敗した run_command の後のモデルの呼び出しで、エージェントに届いた
 #   - Stop の continue は、reason に従ってもう 1 回応答させた。続けた後の Stop で stop_hook_active が true になり、包んだ Hook が通して終わった
+#   - transcript_full.jsonl の最後の PLANNER_RESPONSE を渡した response-word-check.ts が、使わない語を含む応答を書き直させた（Issue #1248）
 #
 # JSON は jq で読み、無ければ python3 で読む（配布スキルの kaizen・git-worktree の Hook と同じ順）。
 # 配布スキルに同じ内容をコピーして使えるように、このファイルだけで動くように書き、Bash 3.2 にある機能だけを使う。
@@ -256,6 +258,59 @@ in_file="${work_dir}/in"
 out_file="${work_dir}/out"
 err_file="${work_dir}/err"
 printf '%s' "${payload}" >"${in_file}" || fail "一時ファイルに書けない"
+
+# --- Stop の最後の応答 -------------------------------------------------------------
+# agy の Stop の入力には、Claude Code の last_assistant_message に当たる欄が無い（Issue #1243 のコメントの項目 4）。
+# transcriptPath が指す transcript_full.jsonl の、最後の USER_INPUT より後の PLANNER_RESPONSE のうち、
+# content が空白だけでない文字列の最後のものを入れる。ツールの呼び出しだけの PLANNER_RESPONSE は、content が null である。
+# tool_calls が空でない PLANNER_RESPONSE の content は、ツールを呼ぶ前の途中報告である。
+# Claude Code の last_assistant_message と同じく途中報告を最後の本文として扱わないように、その行までに読んだ本文を捨てる。
+# 最後の USER_INPUT より後に無ければ、前の指示への応答を確かめ直さないように、欄を入れない。
+# 1 行に 1 つの JSON として読めない行があるときと、読めないファイルでは、欄を入れず、理由を stderr に出す（包んだ Hook は本文が無いとして通す）。
+# UTF-8 として読めないバイトは、jq と同じく置換文字にして読む。
+# $1 の transcript を読み、stdin の JSON に last_assistant_message を足して stdout に出す。足す応答が無ければ、JSON をそのまま出す。
+with_last_response() {
+	case "${parser}" in
+	jq) jq -nRc --slurpfile p /dev/stdin '(reduce (inputs | select(test("\\S")) | fromjson | objects) as $l (null;
+			if $l.type == "USER_INPUT" then null
+			elif $l.type == "PLANNER_RESPONSE" and ($l.tool_calls | type) == "array" and ($l.tool_calls | length) > 0 then null
+			elif $l.type == "PLANNER_RESPONSE" and ($l.content | type) == "string" and ($l.content | test("\\S")) then $l.content
+			else . end)) as $m
+			| $p[0] + (if $m == null then {} else {last_assistant_message: $m} end)' "$1" ;;
+	python3) TRANSCRIPT="$1" python3 -c 'import json, os, re, sys
+d = json.load(sys.stdin)
+last = None
+with open(os.environ["TRANSCRIPT"], encoding="utf-8", errors="replace") as f:
+    for line in f:
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if not isinstance(row, dict):
+            continue
+        content = row.get("content")
+        calls = row.get("tool_calls")
+        if row.get("type") == "USER_INPUT":
+            last = None
+        elif row.get("type") == "PLANNER_RESPONSE" and isinstance(calls, list) and len(calls) > 0:
+            last = None
+        elif row.get("type") == "PLANNER_RESPONSE" and isinstance(content, str) and re.search(r"\S", content):
+            last = content
+if last is not None:
+    d["last_assistant_message"] = last
+sys.stdout.write(json.dumps(d, ensure_ascii=False, separators=(",", ":")))' ;;
+	esac
+}
+if [ "${event}" = "Stop" ]; then
+	transcript=$(string_field "${payload}" transcript_path)
+	if [ ! -f "${transcript}" ] || [ ! -r "${transcript}" ]; then
+		echo "${self}: transcriptPath（${transcript}）を読めないので、最後の応答を渡さない" >&2
+	elif ! with_last_response "${transcript}" <"${in_file}" >"${in_file}.new" 2>/dev/null; then
+		echo "${self}: ${transcript} を JSONL として読めないので、最後の応答を渡さない" >&2
+	else
+		mv "${in_file}.new" "${in_file}" || fail "最後の応答を入力に入れられない"
+	fi
+fi
+
 "$@" <"${in_file}" >"${out_file}" 2>"${err_file}"
 rc=$?
 if [ -s "${err_file}" ]; then

@@ -329,6 +329,10 @@ Antigravity CLI（`agy`）は、Hook の入力の欄名と止め方が Claude Co
 変換の処理は、入力を変換できないと PreToolUse を deny で止めるので、PreToolUse の matcher は包むスクリプトが見るツール（`run_command` など）に絞る。
 包んだコマンドが 0・2 以外の終了コードで終わったとき（存在しないコマンドの 127 を含む）は、Claude Code と同じく止めずに通す。
 そのため、登録した包むコマンドのパスを書き間違えると、チェックが働かないまま通る。登録した後に、止めるべきコマンドで止まることを `agy -p` で確かめる。
+`agy` の Stop の入力には応答の本文が無い。そこで変換の処理は、`transcriptPath` の `transcript_full.jsonl` を読み、`last_assistant_message` に応答を入れる。
+入れるのは、最後の `USER_INPUT` より後にある、本文のある最後の `PLANNER_RESPONSE` である。
+ただし、`tool_calls` が空でない `PLANNER_RESPONSE` より前の本文は途中報告なので入れない。
+`.agents/hooks.json` には、この形で応答の言語と使わない語のチェック（説明は後の段落）も登録してある。`agy` の transcript は Claude Code と形が違うので、言語のチェックは途中報告を読まず、最後の本文だけを確かめる。
 
 `agy` は MCP サーバーを `.agents/mcp_config.json` から読む。中身は `.mcp.json` と同じにする（`identical-copies.json` が確かめる）。
 `agy` は MCP のツールを呼ぶたびに許可を確かめ、`agy -p` では確かめられないので、許可の規則が無いと拒否する。

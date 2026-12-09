@@ -10,6 +10,7 @@
 // | JSON を読むもの      | jq / python3 だけ / どちらも無い                                                     |
 // | agy の入力           | 正しい形 / JSON でない / オブジェクトでない / toolCall・args が無い                  |
 // | ツール               | run_command（Bash にする）/ それ以外（名前と args をそのまま渡す）                   |
+// | Stop の transcript   | 最後の USER_INPUT の後に本文あり / 本文の無い PLANNER_RESPONSE だけ / ツールを呼んだ後に本文が無い / 後に無い / 空 / 読めない行 / UTF-8 でないバイト / ファイルが無い |
 // | プロジェクトのパス   | workspacePaths の先頭 / workspacePaths が無いときの cwd                              |
 // | 包んだ Hook の結果   | 0 で何も出さない / 2 と stderr / 2 で stderr が空 / 1 / 0 と JSON / 0 と JSON でない文 |
 // | 包んだ Hook の JSON  | permissionDecision（deny・ask・allow・未知）/ decision: block / additionalContext     |
@@ -165,6 +166,24 @@ const guideOut = (text: string) =>
   JSON.stringify({
     hookSpecificOutput: { hookEventName: "PostToolUseFailure", additionalContext: text },
   });
+
+// transcript_full.jsonl の 1 行を作る。形は、agy 1.5.26 で実測したもの（Issue #1243 のコメントの項目 3）に合わせる。
+// ツールの呼び出しだけの PLANNER_RESPONSE は content が null である。
+const line = (type: string, content: string | null, over: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    step_index: 0,
+    source: type === "USER_INPUT" ? "USER_EXPLICIT" : "MODEL",
+    type,
+    status: "DONE",
+    created_at: "2026-12-09T00:00:00Z",
+    content,
+    ...over,
+  });
+const transcript = (lines: string[] | string) => {
+  const file = join(makeTempDir("agy-adapter-transcript-"), "transcript_full.jsonl");
+  writeFileSync(file, typeof lines === "string" ? lines : lines.map((l) => `${l}\n`).join(""));
+  return file;
+};
 
 describe.each(parsers)("JSON を $name で読む", ({ path }) => {
   describe("入力の変換", () => {
@@ -433,6 +452,110 @@ describe.each(parsers)("JSON を $name で読む", ({ path }) => {
     });
   });
 
+  describe("Stop の最後の応答", () => {
+    const stopFor = (transcriptPath: string) =>
+      JSON.stringify({
+        ...common,
+        transcriptPath,
+        hookEventName: "Stop",
+        continuationActive: false,
+      });
+    const received = (lines: string[] | string) => {
+      const file = transcript(lines);
+      return run("Stop", stopFor(file), { path });
+    };
+
+    test("最後の USER_INPUT より後の、本文のある最後の PLANNER_RESPONSE を last_assistant_message に入れる", () => {
+      const r = received([
+        line("USER_INPUT", "前の指示"),
+        line("PLANNER_RESPONSE", "前の応答"),
+        line("USER_INPUT", "次の指示"),
+        line("PLANNER_RESPONSE", "途中の応答"),
+        line("PLANNER_RESPONSE", null, { tool_calls: [{ name: "run_command" }] }),
+        line("GENERIC", "ツールの結果"),
+        line("PLANNER_RESPONSE", "最後の応答\n2 行目\n"),
+        line("PLANNER_RESPONSE", null, { tool_calls: [] }),
+        line("PLANNER_RESPONSE", " \n\t"),
+        line("SYSTEM_MESSAGE", "システムの文"),
+      ]);
+      expect(json(r.received ?? "").last_assistant_message).toBe("最後の応答\n2 行目\n");
+      expect(json(r.received ?? "").session_id).toBe("conv-1");
+    });
+
+    test.each([
+      [
+        "最後の USER_INPUT の後に PLANNER_RESPONSE が無い",
+        [line("PLANNER_RESPONSE", "前の応答"), line("USER_INPUT", "指示")],
+      ],
+      [
+        "本文のある PLANNER_RESPONSE が無い",
+        [line("USER_INPUT", "指示"), line("PLANNER_RESPONSE", null)],
+      ],
+      [
+        "ツールを呼んだ PLANNER_RESPONSE より後に本文が無い（前の本文は途中報告）",
+        [
+          line("USER_INPUT", "指示"),
+          line("PLANNER_RESPONSE", "前置きの報告"),
+          line("PLANNER_RESPONSE", "ファイルを確かめる", { tool_calls: [{ name: "run_command" }] }),
+          line("GENERIC", "ツールの結果"),
+          line("PLANNER_RESPONSE", null, { tool_calls: [] }),
+        ],
+      ],
+      ["空のファイル", []],
+    ])("%s なら、last_assistant_message を入れずに包んだ Hook を呼ぶ", (_label, lines) => {
+      const r = received(lines);
+      expect(r.received).toBeDefined();
+      expect(json(r.received ?? "")).not.toHaveProperty("last_assistant_message");
+    });
+
+    test.each([
+      ["JSON でない行", "not json"],
+      [
+        "1 行に 2 つの JSON",
+        `${line("PLANNER_RESPONSE", "応答")} ${line("PLANNER_RESPONSE", "応答")}`,
+      ],
+    ])("%s があれば、last_assistant_message を入れずに理由を出す", (_label, bad) => {
+      const r = received(
+        `${line("USER_INPUT", "指示")}\n${bad}\n${line("PLANNER_RESPONSE", "応答")}\n`,
+      );
+      expect(json(r.received ?? "")).not.toHaveProperty("last_assistant_message");
+      expect(r.stderr).toContain("JSONL として読めない");
+    });
+
+    test("UTF-8 として読めないバイトは置換文字にして、最後の応答を入れる", () => {
+      const file = transcript([]);
+      writeFileSync(
+        file,
+        Buffer.concat([
+          // ツールの結果の文字列の中に、UTF-8 として読めない 1 バイトを置く。
+          Buffer.from(`${line("USER_INPUT", "指示")}\n{"type":"GENERIC","content":"結果 `),
+          Buffer.from([0xff]),
+          Buffer.from(`"}\n${line("PLANNER_RESPONSE", "応答")}\n`),
+        ]),
+      );
+      const r = run("Stop", stopFor(file), { path });
+      expect(json(r.received ?? "").last_assistant_message).toBe("応答");
+    });
+
+    test("transcriptPath のファイルが無ければ、last_assistant_message を入れずに理由を出す", () => {
+      const r = run("Stop", stopFor("/nonexistent/transcript_full.jsonl"), { path });
+      expect(json(r.received ?? "")).not.toHaveProperty("last_assistant_message");
+      expect(r.stderr).toContain("transcriptPath");
+    });
+
+    test("Stop 以外のイベントでは、transcript を読まない", () => {
+      const file = transcript([line("USER_INPUT", "指示"), line("PLANNER_RESPONSE", "応答")]);
+      const input = JSON.stringify({
+        ...common,
+        transcriptPath: file,
+        hookEventName: "SessionStart",
+      });
+      expect(json(run("SessionStart", input, { path }).received ?? "")).not.toHaveProperty(
+        "last_assistant_message",
+      );
+    });
+  });
+
   describe("包んだコマンド", () => {
     // 0・2 以外の終了コードは、Claude Code と同じく止めずに通す。登録のパスを書き間違えたときもこの扱いになる。
     test("存在しないコマンドを包んだ PreToolUse は、止めずに通し、起動の失敗を stderr に出す", () => {
@@ -629,7 +752,7 @@ describe("引数と環境", () => {
       input: shell("ls"),
       encoding: "utf8",
     });
-    expect(json(r.stdout.trim()).decision).toBe("deny");
+    expect(json(r.stdout).decision).toBe("deny");
     expect(r.status).toBe(0);
   });
 });
@@ -655,7 +778,7 @@ describe("bash-command-guard.sh を包む", () => {
       cwd: repoRoot,
     });
     expect(guardAlone.status).toBe(2);
-    expect(json(r.stdout.trim())).toEqual({
+    expect(json(r.stdout)).toEqual({
       decision: "deny",
       reason: guardAlone.stderr.replace(/\n+$/, ""),
     });
@@ -669,4 +792,39 @@ describe("bash-command-guard.sh を包む", () => {
       expect(r.status).toBe(0);
     },
   );
+});
+
+describe("response-word-check.ts を包む", () => {
+  const wordCheck = join(repoRoot, "scripts/hooks/response-word-check.ts");
+  const runCheck = (response: string) => {
+    const file = transcript([line("USER_INPUT", "指示"), line("PLANNER_RESPONSE", response)]);
+    const input = JSON.stringify({
+      ...common,
+      transcriptPath: file,
+      hookEventName: "Stop",
+      continuationActive: false,
+      executionNum: 0,
+    });
+    // 書き直しを求めた印を、テストごとの一時ディレクトリに置く。
+    return run("Stop", input, {
+      command: [process.execPath, wordCheck],
+      tmp: makeTempDir("agy-adapter-word-"),
+    });
+  };
+  // 語を分けて組み立てる。このファイルを読む Stop の Hook が、語そのものに反応しないようにするため。
+  const banned = ["経", "路"].join("");
+
+  test("使わない語を含む最後の応答に、書き直しを求める continue を返す", () => {
+    const r = runCheck(`別の${banned}で確かめた。`);
+    const out = json(r.stdout);
+    expect(out.decision).toBe("continue");
+    expect(String(out.reason)).toContain(banned);
+    expect(r.status).toBe(0);
+  });
+
+  test("使わない語を含まない応答には、何も返さない", () => {
+    const r = runCheck("別の方法で確かめた。");
+    expect(r.stdout).toBe("");
+    expect(r.status).toBe(0);
+  });
 });
