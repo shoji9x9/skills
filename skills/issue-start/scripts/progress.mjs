@@ -5,7 +5,8 @@
 // set: エージェントが手順の変わり目に実行する。セッションの ID は --session か、エージェントがシェルに渡す環境変数から取る。
 // Claude Code は CLAUDE_CODE_SESSION_ID、Copilot CLI は COPILOT_AGENT_SESSION_ID、Antigravity CLI は ANTIGRAVITY_CONVERSATION_ID を渡す。
 // 終了コードは次のとおりである。0 は書いた、1 はファイルを書けない、2 は引数の誤り（値の形・未知の名前・重複・--session の ID の形）。
-// 3 は、環境変数のセッションの ID が無いか形が違う。2 は引数を直せば変わるが、3 は呼び出し方を直しても変わらない環境の状態なので分ける。
+// 3 は、環境変数のセッションの ID が無いか形が違うか、ANTIGRAVITY_CONVERSATION_ID とほかの ID が両方あってどちらかを決められない。
+// 2 は引数を直せば変わるが、3 は呼び出し方を直しても変わらない環境の状態なので分ける。
 //
 // statusline: Claude Code・Copilot CLI・Antigravity CLI の statusLine の command として起動される。場所（user@host・ディレクトリ・branch）、
 // セッション（モデル・effort・コンテキスト・費用と、stdin の JSON の session_id で選んだ進捗）、プランの利用枠（5 時間・7 日）を、
@@ -134,7 +135,7 @@ export function progressFromFlags(strings) {
 /**
  * セッションの ID を、引数か環境変数から決める。
  * 誤りの終了コードは、ID の出どころで決める。--session で渡した ID の形の誤りは引数を直せるので 2、
- * 環境変数の ID が無いか形が違うときは呼び出し方を直しても変わらないので 3 にする。
+ * 環境変数の ID が無いか形が違うときと、ANTIGRAVITY_CONVERSATION_ID とほかの ID が両方あるときは、呼び出し方を直しても変わらないので 3 にする。
  * @param {string | undefined} given
  * @param {Record<string, string | undefined>} env
  * @returns {{ session: string } | { error: string, code: 2 | 3 }}
@@ -149,7 +150,7 @@ export function resolveSession(given, env) {
   const other = SESSION_ENV.map((name) => env[name]).find(Boolean);
   if (agy && other)
     return {
-      error: `${AGY_SESSION_ENV} とほかのエージェントのセッションの ID が両方あり、どちらのセッションかを決められない（--session で渡す）`,
+      error: `${AGY_SESSION_ENV} とほかのエージェントのセッションの ID が両方あり、どちらのセッションかを決められない`,
       code: 3,
     };
   const session = agy || other;
