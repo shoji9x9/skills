@@ -131,6 +131,13 @@ test.each(NOTIFIED)("通知する: $name", ({ payload }) => {
   expect(parsed.hookSpecificOutput.additionalContext).toContain("gh issue develop");
 });
 
+// Antigravity CLI などでは、エージェントは git worktree add を実行した後に通知を読む。
+test("通知の文は、branch が作られた後に読んだときの回復の手順を案内する", () => {
+  const { stdout } = runGuard(bash("git worktree add -b feature/1-x ../x"));
+  const parsed = parseJsonAs<{ hookSpecificOutput: { additionalContext: string } }>(stdout);
+  expect(parsed.hookSpecificOutput.additionalContext).toContain("作らせてしまった後の回復");
+});
+
 test.each(SILENT)("通知しない: $name", ({ payload }) => {
   const { status, stdout } = runGuard(payload);
   expect(status).toBe(0);
@@ -208,6 +215,62 @@ test("Copilot の camelCase payload には ask で通知する", () => {
   expect(parsed.hookSpecificOutput).toBeUndefined();
 });
 
+// Antigravity CLI（agy）は、同梱の変換の処理（agy-hook-adapter.sh）で包んで呼ぶ。
+// agy の PreToolUse には止めずに文を渡す欄が無いので、変換の処理は additionalContext を会話ごとのファイルに残し、
+// 次にモデルを呼ぶ前（PreInvocation）に injectSteps で渡す。
+// 入力の形は agy 1.5.26 で記録したもの（toolCall.name が run_command、コマンドは toolCall.args.CommandLine）に合わせる。
+describe("Antigravity CLI から変換の処理で包んで呼んだとき", () => {
+  const adapter = join(repoRoot, "skills/git-worktree/scripts/agy-hook-adapter.sh");
+  const common = {
+    conversationId: "conv-1",
+    rootConversationId: "conv-1",
+    cwd: "/work/cwd",
+    workspacePaths: ["/work/cwd"],
+    transcriptPath:
+      "/home/u/.gemini/antigravity-cli/brain/conv-1/.system_generated/logs/transcript_full.jsonl",
+  };
+  function runAdapter(args: string[], input: unknown, tmp: string) {
+    const result = spawnSync("bash", [adapter, ...args], {
+      timeout: CHILD_TIMEOUT_MS,
+      input: JSON.stringify(input),
+      encoding: "utf8",
+      env: { ...process.env, TMPDIR: tmp },
+    });
+    return { status: result.status, stdout: (result.stdout ?? "").trim() };
+  }
+  // PreToolUse の後に PreInvocation を呼び、それぞれの出力を返す。
+  function runWrapped(command: string) {
+    const tmp = makeTempDir("wt-agy-");
+    const pre = runAdapter(
+      ["PreToolUse", "--", "bash", script],
+      {
+        ...common,
+        hookEventName: "PreToolUse",
+        toolCall: { id: "call-1", name: "run_command", args: { CommandLine: command } },
+        stepIdx: 3,
+      },
+      tmp,
+    );
+    const next = runAdapter(["PreInvocation"], { ...common, hookEventName: "PreInvocation" }, tmp);
+    return { pre, next };
+  }
+
+  test("branch を作る git worktree add は止めずに通し、次の PreInvocation で通知の文を渡す", () => {
+    const { pre, next } = runWrapped("git worktree add -b feature/1-x ../x");
+    expect(pre).toEqual({ status: 0, stdout: "" });
+    const parsed = parseJsonAs<{ injectSteps?: { systemMessage?: { systemMessage?: string } }[] }>(
+      next.stdout,
+    );
+    expect(parsed.injectSteps?.[0]?.systemMessage?.systemMessage).toContain("gh issue develop");
+  });
+
+  test("branch を作らない git worktree add には、PreToolUse でも PreInvocation でも何も返さない", () => {
+    const { pre, next } = runWrapped("git worktree add ../x feature/1-x");
+    expect(pre).toEqual({ status: 0, stdout: "" });
+    expect(next).toEqual({ status: 0, stdout: "" });
+  });
+});
+
 // Copilot CLI は `.claude/settings.json` の Hook も実行する（Issue #858）。`.claude/settings.json` の登録として呼ばれたら
 // 何もせずに exit 0 で終え、Copilot の通知は `.github/hooks/` の登録に任せる。
 // 入力の形は Copilot CLI 1.0.105 で記録したものに合わせる。PascalCase の登録だけが hook_event_name を持ち、timestamp は文字列になる。
@@ -276,6 +339,64 @@ describe("Copilot が .claude/settings.json の登録として呼んだとき", 
 
   test.skipIf(!hasPython3)("jq が無く python3 だけでも、camelCase の登録なら通知する", () => {
     expect(runAs(camel, "1", pythonOnlyPath).stdout).toContain('"permissionDecision":"ask"');
+  });
+});
+
+// jq も python3 も無い環境では、branch を作るかを判定できない。警告なしに何もしない状態を作らないように、
+// 判定できないことを stderr とエージェントへの文で知らせる。bash 以外のコマンドを置かない PATH で起動する。
+describe("jq も python3 も無いとき", () => {
+  const bashPath = spawnSync("bash", ["-c", "command -v bash"], {
+    timeout: CHILD_TIMEOUT_MS,
+    encoding: "utf8",
+  }).stdout.trim();
+  const emptyPath = makeSharedTempDir("worktree-guard-no-parser-");
+  function runWithoutParser(payload: unknown, copilotCli = "") {
+    const result = spawnSync(bashPath, [script], {
+      timeout: CHILD_TIMEOUT_MS,
+      input: JSON.stringify(payload),
+      encoding: "utf8",
+      env: { ...process.env, PATH: emptyPath, COPILOT_CLI: copilotCli },
+    });
+    return {
+      status: result.status,
+      stdout: (result.stdout ?? "").trim(),
+      stderr: result.stderr ?? "",
+    };
+  }
+
+  test("worktree を含む呼び出しには、判定できないことを stderr と additionalContext で知らせる", () => {
+    const { status, stdout, stderr } = runWithoutParser(
+      bash("git worktree add -b feature/1-x ../x"),
+    );
+    expect(status).toBe(0);
+    expect(stderr).toContain("jq も python3 も無い");
+    const parsed = parseJsonAs<{ hookSpecificOutput: { additionalContext: string } }>(stdout);
+    expect(parsed.hookSpecificOutput.additionalContext).toContain("jq も python3 も無い");
+  });
+
+  // Copilot の登録の形を見分けられないので、.claude/settings.json と .github/hooks/ のどちらの登録でも知らせる。
+  test.each([
+    {
+      name: "camelCase の登録",
+      payload: { toolName: "bash", toolArgs: { command: "git worktree add -b feature/1-x ../x" } },
+    },
+    {
+      name: "PascalCase の登録",
+      payload: {
+        timestamp: "2026-12-09T00:00:00Z",
+        ...bash("git worktree add -b feature/1-x ../x"),
+      },
+    },
+  ])("Copilot（COPILOT_CLI あり）の $name でも、stderr で知らせる", ({ payload }) => {
+    const { status, stdout, stderr } = runWithoutParser(payload, "1");
+    expect(status).toBe(0);
+    expect(stderr).toContain("jq も python3 も無い");
+    expect(stdout).toContain("jq も python3 も無い");
+  });
+
+  test("worktree を含まない呼び出しには、何も出さない", () => {
+    const { status, stdout, stderr } = runWithoutParser(bash("ls"));
+    expect({ status, stdout, stderr }).toEqual({ status: 0, stdout: "", stderr: "" });
   });
 });
 

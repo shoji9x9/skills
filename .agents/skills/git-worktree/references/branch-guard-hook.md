@@ -25,7 +25,7 @@ commit-ish も `--detach` も無い `git worktree add <パス>` も捕捉する�
 
 **捕捉できる範囲は、エージェントによって違う。** Claude Code の PreToolUse の matcher は、Bash 以外の
 組み込みツールにも一致するので、`EnterWorktree` を捕捉できる（<https://code.claude.com/docs/en/hooks>）。
-Codex と GitHub Copilot には `EnterWorktree` が無く、捕捉できるのは `git worktree add` だけである。
+Codex・GitHub Copilot・Antigravity CLI には `EnterWorktree` が無く、捕捉できるのは `git worktree add` だけである。
 
 ## 通知の出し方（エージェント別）
 
@@ -34,9 +34,14 @@ Codex と GitHub Copilot には `EnterWorktree` が無く、捕捉できるの�
 | Claude Code | exit 0 ＋ `hookSpecificOutput.additionalContext` | <https://code.claude.com/docs/en/hooks> |
 | Codex | exit 0 ＋ `hookSpecificOutput.additionalContext` | <https://learn.chatgpt.com/docs/hooks> |
 | GitHub Copilot | exit 0 ＋ `permissionDecision: "ask"` ＋ `permissionDecisionReason` | <https://docs.github.com/en/copilot/reference/hooks-reference> |
+| Antigravity CLI | Claude Code と同じ出力を、同梱の `scripts/agy-hook-adapter.sh` が次にモデルを呼ぶ前（`PreInvocation`）に `injectSteps` で渡す | <https://antigravity.google/docs/hooks> |
 
 Copilot の `preToolUse` の出力は、許可の判定だけに使うもので、`additionalContext` を持たない。
 そのため通知は `ask` の理由に載せて、人に見せる。
+Antigravity CLI の PreToolUse も `decision` だけを受け付け、止めずにエージェントへ文を渡す欄を持たない。
+`ask` は使わない。`agy` は、対話でも `agy -p` でも、`ask` を受けて確認を求めずにコマンドを実行した。`agy -p` では、理由の文もエージェントに届かなかった（agy 1.5.27 で確かめた）。
+そこで変換の処理は、`additionalContext` を会話ごとのファイルに残し、コマンドを実行した後、次にモデルを呼ぶ前（`PreInvocation`）に渡す。
+エージェントは、`git worktree add` を実行した後に通知を読む。Issue との紐付けを作り直せるかは、`references/isolation.md`「作らせてしまった後の回復」の条件で決まる。
 
 **スクリプトは常に exit 0 で終える。** Copilot は 0 以外の終了（timeout を除く）を deny として扱い、ツールの呼び出しを止める。
 通知が目的の hook が、ツールの呼び出しを止めてはいけない。
@@ -49,9 +54,13 @@ Copilot は、`.github/hooks/` に加えて `.claude/settings.json` の Hook も
 Copilot は、PascalCase のイベント名で書いた登録（`.claude/settings.json` の形）にだけ `hook_event_name` を入れる（<https://docs.github.com/en/copilot/reference/hooks-reference>）。
 そのため、`.github/hooks/` の登録は、下の例のとおり camelCase の `preToolUse` で書く。PascalCase で書くと、その登録も何もせずに終わる。
 
-`jq` も `python3` も無い環境では、payload を構造として取り出せないので、何も通知しない。
+`jq` も `python3` も無い環境では、payload を構造として取り出せないので、branch を作る呼び出しかを判定しない。
 ここでコマンドの文字列をそのまま照合する方法に切り替えると、`worktree` を含むだけの無関係な呼び出しに通知を出し続け、
 通知そのものが無視されるようになる。
+代わりに、`worktree` を含む呼び出しには、判定できないことと `jq` か `python3` を入れることを、stderr と `additionalContext` で知らせる。
+警告なしに何もしないと、通知が出ないことを「branch を作る呼び出しが無かった」と区別できないからである。
+payload の形を読めないので、この文は Claude Code と Codex の形で出す。Copilot はこの欄を読まないので、stderr だけが残る。
+Copilot が `.claude/settings.json` と `.github/hooks/` の登録を両方実行する環境では、どちらの登録かを見分けられないので、同じ文が 2 回出る。
 
 ## 手順
 
@@ -155,6 +164,44 @@ Codex は、設定をマージしただけでは hook を実行しない。定�
 
 Copilot の `matcher` は `toolName` に対する正規表現で、`^(?:...)$` の形で全体に一致させる。
 
+#### Antigravity CLI — PreToolUse と PreInvocation (`.agents/hooks.json`)
+
+`agy` が実行する Hook は、`.agents/hooks.json` に登録したものだけである。
+入出力の形が Claude Code と違うので、同梱の変換の処理（`scripts/agy-hook-adapter.sh`）で包んで登録する。
+設定の形（最上位のキーは登録の名前）は、`multiagent-setup` の `references/hooks.md`「Antigravity の Hook」で定義する。
+
+```json
+{
+  "git-worktree": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash <GUARD_DIR>/agy-hook-adapter.sh PreToolUse -- bash <GUARD_DIR>/git-worktree-branch-guard.sh"
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "bash <GUARD_DIR>/agy-hook-adapter.sh PreInvocation"
+      }
+    ]
+  }
+}
+```
+
+`<GUARD_DIR>` は、手順 1 で特定した `scripts/` のディレクトリである。
+
+- `PreInvocation` の登録は必須である。無いと、変換の処理が残した通知をエージェントに渡せない。
+  ほかの Hook のために同じ変換の処理の `PreInvocation` を登録していれば、どちらか一方が渡す（残したファイルを取り出した方だけが渡し、二重には渡さない）。
+- 変換の処理は、コマンドを実行する前に通知を残す。同じ呼び出しを別の Hook が止めても、次にモデルを呼ぶときに通知は届く。
+- matcher は `run_command` に絞る。変換の処理は、`jq` も `python3` も無いときや入力を読めないときに、matcher に当たる呼び出しを止める。
+  そのため、Antigravity CLI では `jq` か `python3` が前提になる。どちらも無いと、`run_command` がすべて止まる。
+
 ### 3. 設定が有効になったことを実測する
 
 「通知が出ない」ことを、設定できた根拠にしない。設定していなくても同じ出力になる。
@@ -171,4 +218,5 @@ printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"EnterWorktree","tool_i
 
 スクリプト単体の確認が通ったら、エージェントを通しても 1 度確かめる。設定をマージした位置や matcher の
 書き間違いは、スクリプト単体の実行では見つからない。
-捕捉できない呼び出しも把握しておく。Codex と Copilot では、`EnterWorktree` に当たる呼び出しをそもそも捕捉できない。
+Antigravity CLI では、branch を作る `git worktree add` を実行させ、その後の応答で通知を読んだかを確かめる。`PreInvocation` の登録を忘れても、スクリプト単体の確認は通る。
+捕捉できない呼び出しも把握しておく。Codex・Copilot・Antigravity CLI では、`EnterWorktree` に当たる呼び出しをそもそも捕捉できない。

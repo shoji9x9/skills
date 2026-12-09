@@ -44,6 +44,39 @@
       "expect_failing": [
         "Copilot が .claude/settings.json の登録として呼んだとき jq が無く python3 だけでも、camelCase の登録なら通知する"
       ]
+    },
+    {
+      "id": "WT-AGY-PRETOOLUSE-STASH-OFF",
+      "why": "同梱の変換の処理が、PreToolUse の additionalContext を残さない（agy のエージェントに通知が届かない）",
+      "file": "skills/git-worktree/scripts/agy-hook-adapter.sh",
+      "find": "\t\t\telif $ev == \"PreToolUse\" and $rc == 0 and (s($hso.additionalContext) | test(\"\\\\S\")) then\n\t\t\t\t{stash: $hso.additionalContext}\n",
+      "replace": "",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI から変換の処理で包んで呼んだとき branch を作る git worktree add は止めずに通し、次の PreInvocation で通知の文を渡す"
+      ]
+    },
+    {
+      "id": "WT-NOTICE-RECOVERY-OFF",
+      "why": "通知の文から回復の手順の案内を消す（実行の後に通知を読んだエージェントが、紐付けを作り直す手順に気付けない）",
+      "file": "skills/git-worktree/scripts/git-worktree-branch-guard.sh",
+      "find": "この通知を読んだ時点で branch が作られていたら、git-worktree スキルの \\`references/isolation.md\\`「作らせてしまった後の回復」で、紐付けを作り直せる条件と手順を確かめてください。",
+      "replace": "",
+      "occurrences": 1,
+      "expect_failing": ["通知の文は、branch が作られた後に読んだときの回復の手順を案内する"]
+    },
+    {
+      "id": "WT-NO-PARSER-SILENT",
+      "why": "jq も python3 も無いことを知らせない（判定できないまま、警告なしに通知しない）",
+      "file": "skills/git-worktree/scripts/git-worktree-branch-guard.sh",
+      "find": "if [ \"${parser_found}\" -eq 0 ]; then",
+      "replace": "if false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "jq も python3 も無いとき worktree を含む呼び出しには、判定できないことを stderr と additionalContext で知らせる",
+        "jq も python3 も無いとき Copilot（COPILOT_CLI あり）の camelCase の登録 でも、stderr で知らせる",
+        "jq も python3 も無いとき Copilot（COPILOT_CLI あり）の PascalCase の登録 でも、stderr で知らせる"
+      ]
     }
   ]
 }

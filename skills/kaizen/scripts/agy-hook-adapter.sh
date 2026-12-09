@@ -25,7 +25,10 @@
 #   - agy は CLAUDE_PROJECT_DIR を渡さないので、workspacePaths のうち cwd を含むもの（無ければ先頭、それも無ければ cwd）を入れる
 # 出力は、Claude Code の形から agy の形へ、次のように変換する。
 #   - PreToolUse では、終了コード 2 を、stderr の文を reason にした {"decision":"deny"} にする。
-#     stdout の hookSpecificOutput.permissionDecision（deny・ask・allow）は、同じ値の decision にする。stdout の {"decision":"block"} は deny にする
+#     stdout の hookSpecificOutput.permissionDecision（deny・ask・allow）は、同じ値の decision にする。stdout の {"decision":"block"} は deny にする。
+#     permissionDecision も {"decision":"block"} も無く hookSpecificOutput.additionalContext だけがあれば、止めずに、下の PostToolUse と同じく次の PreInvocation で渡す。
+#     agy の PreToolUse には止めずに文を渡す欄が無く、ask は確認を求めずに実行した（agy 1.5.27 の対話と agy -p で実測した）。
+#     エージェントは、ツールを実行した後、次にモデルを呼ぶときに文を読む
 #   - SessionStart では、stdout の hookSpecificOutput.additionalContext か JSON でない stdout の文を、injectSteps の systemMessage にする。
 #     形は {"injectSteps":[{"systemMessage":{"systemMessage":...}}]} で、systemMessage を文字列にすると agy は無視する
 #   - Stop では、終了コード 2 と stdout の {"decision":"block"} を、{"decision":"continue","reason":...} にする
@@ -55,12 +58,18 @@ set -uo pipefail
 
 self="agy-hook-adapter"
 event="${1:-}"
-deny_unreadable='{"decision":"deny","reason":"agy-hook-adapter: 入力を Claude Code の形に変換できないので、包んだ Hook を実行せずに止めた。stderr を見てください"}'
-
+# 止めた理由を、エージェントが原因（jq も python3 も無い、など）を読めるように deny の reason に入れる。
+# jq も python3 も無いときにも使うので、JSON の文字列はシェルだけでエスケープする。
 fail() { # $1: 理由。PreToolUse なら止め、それ以外は理由を出すだけにする
 	echo "${self}: $1" >&2
 	if [ "${event}" = "PreToolUse" ]; then
-		printf '%s\n' "${deny_unreadable}"
+		local s="${self}: $1。そのため、ツールの呼び出しを止めた"
+		s=${s//\\/\\\\}
+		s=${s//\"/\\\"}
+		s=${s//$'\n'/\\n}
+		s=${s//$'\r'/\\r}
+		s=${s//$'\t'/\\t}
+		printf '{"decision":"deny","reason":"%s"}\n' "${s}"
 	fi
 	exit 0
 }
@@ -343,11 +352,13 @@ convert_output() {
 				else $out end) as $ctx
 				| if ($ctx | test("\\S")) then {injectSteps: [{systemMessage: {systemMessage: $ctx}}]} else empty end
 			elif $ev == "PostToolUse" then
-				(if $rc == 0 then s($hso.additionalContext) else "" end) | select(test("\\S"))
+				(if $rc == 0 then s($hso.additionalContext) else "" end) | select(test("\\S")) | {stash: .}
 			elif $ev == "PreToolUse" and $rc == 0 and (s($hso.permissionDecision) | IN("deny", "ask", "allow")) then
 				{decision: $hso.permissionDecision}
 				+ (if s($hso.permissionDecisionReason) != "" then {reason: $hso.permissionDecisionReason} else {} end)
 			elif $block != null then {decision: (if $ev == "PreToolUse" then "deny" else "continue" end), reason: $block}
+			elif $ev == "PreToolUse" and $rc == 0 and (s($hso.additionalContext) | test("\\S")) then
+				{stash: $hso.additionalContext}
 			else empty end
 		'
 		;;
@@ -388,13 +399,15 @@ if ev == "SessionStart":
 elif ev == "PostToolUse":
     ctx = s(hso.get("additionalContext")) if rc == 0 else ""
     if re.search(r"\S", ctx):
-        sys.stdout.write(ctx + "\n")
+        result = {"stash": ctx}
 elif ev == "PreToolUse" and rc == 0 and s(hso.get("permissionDecision")) in ("deny", "ask", "allow"):
     result = {"decision": hso["permissionDecision"]}
     if s(hso.get("permissionDecisionReason")) != "":
         result["reason"] = hso["permissionDecisionReason"]
 elif block is not None:
     result = {"decision": "deny" if ev == "PreToolUse" else "continue", "reason": block}
+elif ev == "PreToolUse" and rc == 0 and re.search(r"\S", s(hso.get("additionalContext"))):
+    result = {"stash": hso["additionalContext"]}
 if result is not None:
     sys.stdout.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")'
 		;;
@@ -402,11 +415,13 @@ if result is not None:
 }
 
 response=$(convert_output "$*") || fail "包んだ Hook の出力を変換できない（終了コード ${rc}）"
-if [ "${event}" = "PostToolUse" ]; then
-	if [ -n "${response}" ]; then
-		session=$(string_field "${payload}" session_id)
-		file=$(context_file "${session}") || fail "会話の ID（${session}）で案内を残すファイルを作れないので、案内を渡さない"
-		printf '%s\n' "${response}" >>"${file}" || fail "案内を ${file} に残せない"
+# {"stash":...} は、次の PreInvocation で渡す案内である。残せなくても止めず、理由を出すだけにする（案内は止める理由にならない）。
+if [[ "${response}" == '{"stash":'* ]]; then
+	session=$(string_field "${payload}" session_id)
+	if ! file=$(context_file "${session}"); then
+		echo "${self}: 会話の ID（${session}）で案内を残すファイルを作れないので、案内を渡さない" >&2
+	elif ! printf '%s\n' "$(string_field "${response}" stash)" >>"${file}"; then
+		echo "${self}: 案内を ${file} に残せない" >&2
 	fi
 	exit 0
 fi

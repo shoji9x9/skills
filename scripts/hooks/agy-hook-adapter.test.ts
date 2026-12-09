@@ -348,10 +348,6 @@ describe.each(parsers)("JSON を $name で読む", ({ path }) => {
         "未知の permissionDecision",
         { out: '{"hookSpecificOutput":{"permissionDecision":"defer"}}' },
       ],
-      [
-        "additionalContext だけの JSON",
-        { out: '{"hookSpecificOutput":{"additionalContext":"note"}}' },
-      ],
       ["JSON でない stdout", { out: "plain text" }],
       [
         "終了コード 1 で permissionDecision の deny",
@@ -582,7 +578,9 @@ describe.each(parsers)("JSON を $name で読む", ({ path }) => {
       ["空", ""],
     ])("PreToolUse の入力が%sなら、包んだ Hook を実行せずに deny で止める", (_label, input) => {
       const r = run("PreToolUse", input, { path });
-      expect(json(r.stdout).decision).toBe("deny");
+      const out = json(r.stdout);
+      expect(out.decision).toBe("deny");
+      expect(out.reason).toContain("読めない");
       expect(r.received).toBeUndefined();
       expect(r.status).toBe(0);
     });
@@ -702,10 +700,78 @@ describe.each(parsers)("PostToolUse の案内を PreInvocation で渡す（$name
   });
 });
 
+// agy の PreToolUse には止めずに文を渡す欄が無く、ask は確認を求めずに実行した（agy 1.5.27 で実測した）。
+// そのため、additionalContext だけの出力は止めずに通し、PostToolUse と同じく次の PreInvocation で渡す。
+describe.each(parsers)("PreToolUse の案内を PreInvocation で渡す（$name）", ({ path }) => {
+  const noteOut = (text: string, over: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: text, ...over },
+    });
+
+  test("additionalContext だけの出力は、何も返さずに通し、次の PreInvocation で渡す", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const r = run("PreToolUse", shell("x"), { path, tmp, fake: { out: noteOut("通知 A") } });
+    expect(r.stdout).toBe("");
+    expect(r.status).toBe(0);
+    expect(json(run("PreInvocation", preInvocation(), { path, tmp }).stdout)).toEqual({
+      injectSteps: [{ systemMessage: { systemMessage: "通知 A" } }],
+    });
+  });
+
+  // permissionDecision を返す Hook は、判定を agy に渡すことを優先し、案内は残さない（ヘッダーのコメントの条件）。
+  test.each(["deny", "ask", "allow"])(
+    "permissionDecision の %s があれば decision だけを返し、案内は残さない",
+    (decision) => {
+      const tmp = makeTempDir("agy-adapter-tmp-");
+      const out = noteOut("通知", {
+        permissionDecision: decision,
+        permissionDecisionReason: "why",
+      });
+      const r = run("PreToolUse", shell("x"), { path, tmp, fake: { out } });
+      expect(json(r.stdout)).toEqual({ decision, reason: "why" });
+      expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).toBe("");
+    },
+  );
+
+  test.each([
+    [
+      'stdout の {"decision":"block"}',
+      { out: JSON.stringify({ ...json(noteOut("通知")), decision: "block", reason: "why" }) },
+    ],
+    ["終了コード 2", { rc: 2, err: "why", out: noteOut("通知") }],
+  ])("%s と additionalContext があれば deny で止め、案内は残さない", (_name, fake) => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const r = run("PreToolUse", shell("x"), { path, tmp, fake });
+    expect(json(r.stdout)).toEqual({ decision: "deny", reason: "why" });
+    expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).toBe("");
+  });
+
+  test.each([
+    ["空白だけの案内", { out: noteOut("  ") }],
+    ["0 以外で終わる", { rc: 1, out: noteOut("通知") }],
+  ])("包んだ Hook が%sなら、何も残さない", (_name, fake) => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    expect(run("PreToolUse", shell("x"), { path, tmp, fake }).stdout).toBe("");
+    expect(run("PreInvocation", preInvocation(), { path, tmp }).stdout).toBe("");
+  });
+
+  test("案内を残せなくても止めず、理由を出す", () => {
+    const tmp = makeTempDir("agy-adapter-tmp-");
+    const input = JSON.stringify({ ...json(shell("x")), conversationId: "../x" });
+    const r = run("PreToolUse", input, { path, tmp, fake: { out: noteOut("通知") } });
+    expect(r.stdout).toBe("");
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain("案内を残すファイルを作れない");
+  });
+});
+
 describe("引数と環境", () => {
   test("jq も python3 も無ければ、PreToolUse は deny で止める", () => {
     const r = run("PreToolUse", shell("ls"), { path: noParserPath });
-    expect(json(r.stdout).decision).toBe("deny");
+    // エージェントが原因を読めるように、理由の文に jq と python3 を書く。
+    const out = json(r.stdout);
+    expect(out.decision).toBe("deny");
+    expect(out.reason).toContain("jq も python3 も無い");
     expect(r.stderr).toContain("jq も python3 も無い");
     expect(r.received).toBeUndefined();
   });

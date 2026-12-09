@@ -324,7 +324,8 @@ Bash の実行前のチェック（PreToolUse）として、`scripts/hooks/bash-
 Antigravity CLI（`agy`）は、Hook の入力の欄名と止め方が Claude Code と違う。`agy` は終了コード 2 を見ず、stdout の `{"decision":"deny"}` でだけツールの呼び出しを止める。
 そのため、`agy` から既存の Hook のスクリプトを使うときは、`scripts/hooks/agy-hook-adapter.sh` で包み、入力を Claude Code の形に、出力を `agy` の形に変換する。
 `.agents/hooks.json` の command には `bash <変換の処理> <PreToolUse|PostToolUse|SessionStart|Stop> -- <包むコマンド>` の形で書く。
-`agy` の PostToolUse はエージェントに文を渡せないので、変換の処理は包んだ Hook の `additionalContext` を会話ごとのファイルに残す。
+`agy` の PostToolUse と PreToolUse は止めずにエージェントへ文を渡せないので、変換の処理は包んだ Hook の `additionalContext` を会話ごとのファイルに残す。
+PreToolUse の `ask` は、`agy` が確認を求めずに実行するので、通知には使えない。
 次にモデルを呼ぶ前の PreInvocation に、包むコマンドを付けずに `bash <変換の処理> PreInvocation` を登録し、残した文を渡させる。
 変換の処理は、入力を変換できないと PreToolUse を deny で止めるので、PreToolUse の matcher は包むスクリプトが見るツール（`run_command` など）に絞る。
 包んだコマンドが 0・2 以外の終了コードで終わったとき（存在しないコマンドの 127 を含む）は、Claude Code と同じく止めずに通す。
@@ -335,7 +336,9 @@ Antigravity CLI（`agy`）は、Hook の入力の欄名と止め方が Claude Co
 transcript を読めないときと、JSON として読めない行があるときは、応答を入れずに理由を stderr に出すので、チェックは働かないまま通る。
 `.agents/hooks.json` には、この形で応答の言語と使わない語のチェック（説明は後の段落）も登録してある。`agy` の transcript は Claude Code と形が違うので、言語のチェックは途中報告を読まず、最後の本文だけを確かめる。
 kaizen の Hook（センチネルの記録・コミット前のチェック・学びの注入）も `.agents/hooks.json` に登録してあり、kaizen に同梱した変換の処理（`skills/kaizen/scripts/agy-hook-adapter.sh`）で包む。
-同梱したものは `scripts/hooks/agy-hook-adapter.sh` のコピーで、`identical-copies.json` が 2 つを同じ内容に保つ。
+git-worktree のブランチを守る Hook も同じく登録し、git-worktree に同梱した変換の処理（`skills/git-worktree/scripts/agy-hook-adapter.sh`）で包む。
+git-worktree の通知は、`tool-error-guide` に登録した PreInvocation が渡す。どのコピーも案内を同じ場所に残すので、PreInvocation は 1 つで足りる。
+同梱したものは `scripts/hooks/agy-hook-adapter.sh` のコピーで、`identical-copies.json` が 3 つを同じ内容に保つ。
 
 `agy` は MCP サーバーを `.agents/mcp_config.json` から読む。中身は `.mcp.json` と同じにする（`identical-copies.json` が確かめる）。
 `agy` は MCP のツールを呼ぶたびに許可を確かめ、`agy -p` では確かめられないので、許可の規則が無いと拒否する。
