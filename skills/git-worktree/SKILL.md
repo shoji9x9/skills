@@ -31,7 +31,7 @@ git-worktree cleanup [<worktree パス>]
 
 - ツール: `git` 2.23 以上。下の手順が使うコマンドが入ったバージョンは、`git worktree list --porcelain` が 2.7、
   `git worktree remove` が 2.17、`git branch --show-current` が 2.22、`git switch` が 2.23 である。2.5 では揃わない。
-  加えて、エージェント側にセッションを移す機能（Claude Code の `EnterWorktree` など）が要る
+  加えて、エージェント側にセッションを移す機能（Claude Code の `EnterWorktree` など）か、worktree で起動し直す方法（Antigravity CLI）が要る
 - 前提スキル: なし
 - シェル: bash。Windows では WSL や Git Bash などを使う
 - 任意: `jq` か `python3`。同梱の Hook（`scripts/git-worktree-branch-guard.sh`）が入力を構造として読むのに使い、どちらも無ければ判定せず、判定できないことを知らせる。
@@ -39,7 +39,7 @@ git-worktree cleanup [<worktree パス>]
 - 任意: `gh`。cleanup で、squash merge などで取り込まれた branch の PR が merge 済みかを確かめるのに使う。リモートが無いリポジトリでは使わない（[`references/cleanup.md`](references/cleanup.md)）
 - Node.js: 設定ファイル（`location`・`carry_in`）を読み書きするときだけ要る（同梱の `scripts/skill-config/skill-config.mjs`）
 
-セッションを移す機能が無いエージェントでは、隔離は成り立たない。`git worktree add` だけを実行して
+セッションを移す機能も、worktree で起動し直す方法も無いエージェントでは、隔離は成り立たない。`git worktree add` だけを実行して
 「隔離した」と報告せず、その旨を述べて停止する（理由は [`references/isolation.md`](references/isolation.md)）。
 
 `references/` を読めない場合は、推測で代わりの方法を取らずに停止する。下の「破ってはいけない前提」は
@@ -116,10 +116,12 @@ worktree を作る手段（`git worktree add -b` や `EnterWorktree` の `name`�
 3. worktree を用意する。branch を作らせない形で呼ぶ（[`references/isolation.md`](references/isolation.md)）。
 4. セッションをその worktree へ移す。移るまでは隔離されていない。
    移し方はエージェントごとに違う（Claude Code は `EnterWorktree` の `path`、Codex CLI は `codex -C <パス>` か `/cd <パス>`。[`references/isolation.md`](references/isolation.md)）。
+   Antigravity CLI は会話の途中で移れないので、worktree を作った会話はここで止まり、起動し直すコマンドを利用者に示す。起動し直した会話で手順 5 から続ける（[`references/isolation.md`](references/isolation.md)「セッションを移す（Antigravity CLI の場合）」）。
 5. 移ったことを、`git rev-parse --show-toplevel` と `git branch --show-current` が期待どおりの値を返すことで確かめる。
 6. 運ぶ必要があるファイルを、[`references/carry-in.md`](references/carry-in.md) に従って揃える。
    エージェントがファイルを自動で運ぶのは新しく作るときだけなので、既存の worktree に入った場合は手で運ぶ。
    Codex CLI は新しく作るときも運ばないので、Codex CLI では常に手で運ぶ（[`references/carry-in.md`](references/carry-in.md)「Codex の場合」）。
+   Antigravity CLI も運ばないので、同じ手順で、起動し直す前に元の会話で運ぶ。
 7. 運んだファイルがチェックの対象に入っていないことを確かめる（`.env` の本物の資格情報が、シークレットのスキャンで検出される）。
 8. パスで信頼や承認を判定するツール（mise の trust など）で、信頼の設定を通す。worktree は新しいパスなので、
    共有ツリーで通した信頼は引き継がれない（`mise ERROR ... are not trusted` で `node -e` も失敗する）。
