@@ -496,3 +496,40 @@ test.each([
   expect(result.stderr).toContain("から PID を読めないので止まる");
   expectUntouched(ctx, root, before);
 });
+
+// --scope を省略すると PTY を持つ環境（Antigravity CLI の run_command 等）で対話プロンプトが出て止まる（Issue #1270）。
+test("gh skill install に --scope project を含む期待どおりの引数を渡し、stdin を /dev/null に閉じる", () => {
+  const ctx = setup();
+  const root = createRepo(ctx.base, "repo");
+  const argsLog = join(ctx.base, "gh-args.log");
+  const stdinLog = join(ctx.base, "gh-stdin.log");
+  const result = spawnSync("scripts/tools/reinstall-skill.sh", ["demo"], {
+    cwd: root,
+    encoding: "utf8",
+    input: "from-parent-stdin\n",
+    env: {
+      ...process.env,
+      MUTATION_PROOF_LOCK: undefined,
+      ...ctx.env,
+      GH_LOG: ctx.ghLog,
+      GH_ARGS_LOG: argsLog,
+      GH_STDIN_LOG: stdinLog,
+    },
+    timeout: CHILD_TIMEOUT_MS,
+  });
+  expect(result.status, result.stderr).toBe(0);
+  const args = readFileSync(argsLog, "utf8").trimEnd().split("\n");
+  expect(args).toEqual([
+    "skill",
+    "install",
+    "./skills/demo",
+    "demo",
+    "--from-local",
+    "--agent",
+    "codex",
+    "--scope",
+    "project",
+    "--force",
+  ]);
+  expect(readFileSync(stdinLog, "utf8")).toBe("");
+});
