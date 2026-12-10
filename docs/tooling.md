@@ -409,6 +409,35 @@ markdownlint-cli2 は `.mjs`・`.png`・`.yml` まで書き換えて構文エラ
 日本語だけの長い行は空白で区切らないので通るが、英数字やツール名など半角スペースを含む語を長い行に足すと失敗する。
 日本語の長い行に英数字を足したら、200 桁以内に収めるか、200 桁より後に半角スペースが残らないように折り返す。
 
+### Antigravity CLI の terminal sandbox
+
+`agy` の `run_command` は、terminal sandbox（出典: <https://www.antigravity.google/docs/sandbox?tab=cli>）の中でコマンドを実行する。
+Antigravity CLI 1.5.27 の実測では、`~/.gemini/antigravity-cli/settings.json` の `enableTerminalSandbox` が `false` でも、`run_command` は隔離された環境で動いた。
+対話モードの `/config` の `Sandbox Mode` が `off` のときも同じで、次の制限がかかった。
+対話モードでも明示的に有効にするなら、`enableTerminalSandbox` を `true` にする。
+
+- ワークスペースの `.git/` は読み取り専用（`ro`）でマウントされる。
+- `~/.ssh`・`~/.config/gh`・`~/.aws` は空の `tmpfs` で覆われ、認証情報が見えない。
+- `~/.local/share/mise` の下のツール（`node`・`pnpm`・`python3`・`shfmt`・`gitleaks` など）は見えず、コマンドは終了コード 127 になる。
+
+配布スキルが使う `node` だけを sandbox 内で動かすには、`~/.gemini/antigravity-cli/settings.json` に許可を足す。
+`permissions.allow` に `"read_file(/home/<user>/.local/share/mise/installs/node)"` を書く。
+読み取り専用（`read_file`）で Node.js のディレクトリだけに絞ることで、`~/.ssh` やほかのツールを開かずに `node` の手順を動かせる。
+
+一方で、このリポジトリの開発手順が使う `pnpm` や `lefthook` のツール群のために `~/.local/share/mise` 全体を開くと、許可の範囲が広がりすぎる。
+また、`.git/` の書き込みとネットワーク・認証情報を使う操作は、`read_file` では解決しない。
+そのため、このリポジトリで `agy` を使うときは、次のコマンドを sandbox の外（`run_command` の `BypassSandbox: true`）で実行する。
+
+| コマンド | sandbox 内での失敗 | 理由 |
+| --- | --- | --- |
+| `pnpm test`・`pnpm run ...`・`pnpm exec ...` | 終了コード 127（`pnpm: command not found`） | `~/.local/share/mise/installs/pnpm` と、テストや lint が呼ぶほかの mise ツールが見えない |
+| `git add` | 終了コード 128（`Read-only file system`） | `.git/` が読み取り専用で `.git/index.lock` を作れない |
+| `git commit` | 終了コード 128・127 | `.git/` への書き込みに加え、lefthook の pre-commit が `pnpm`・`gitleaks`・`shfmt` などを呼ぶ |
+| `git fetch`・`git push`・`git ls-remote`・`git worktree remove` | 終了コード 128（`Read-only file system`・SSH 失敗） | `.git/` への書き込み、ネットワーク、または `~/.ssh` が要る |
+| `gh`（および `gh` を呼ぶスクリプト） | 認証エラー・通信失敗 | ネットワークと `~/.config/gh` が要る |
+
+`agy -p` で Hook の動作などを確かめるときも、sandbox 内から mise のツール（`python3` など）は見えない。検証用のコマンドは bash の組み込みと coreutils で書くか、許可済みの `node` だけを使う。
+
 ### 文章のチェック
 
 文章の規則（配布スキル `writing-style` の `references/rules.md` の規則 1〜10）のうち、規則 2・4・6・7・8 の一部は `scripts/gates/prose/lint-prose.ts` が textlint でチェックする（pre-commit と CI）。

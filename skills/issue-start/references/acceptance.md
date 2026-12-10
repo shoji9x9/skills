@@ -10,7 +10,8 @@ Issue にだけ書かれた条件（「状態を URL で持つ」「失敗した
 
 ## 前提
 
-- Node.js（同梱の `scripts/acceptance-check.mjs` を実行する）。無ければ、突き合わせを合格として扱わず、その旨を報告して止まる
+- Node.js（同梱の `scripts/acceptance-check.mjs` を実行する）。無ければ、突き合わせを合格として扱わず、その旨を報告して止まる。
+  Antigravity CLI で `node` が終了コード 127 で見つからないときは、terminal sandbox がホームの下の `node` を隠している可能性を伝え、[`config-files.md`](config-files.md)「Antigravity CLI の terminal sandbox で Node.js を使う」の設定を案内して止まる
 - 表の様式は [`../assets/acceptance-template.json`](../assets/acceptance-template.json)、検査は [`../scripts/acceptance-check.mjs`](../scripts/acceptance-check.mjs) で定義する。どちらもコピーせず、スキルの中のものを使う
 
 ## 手順
