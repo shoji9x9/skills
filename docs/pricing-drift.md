@@ -10,27 +10,36 @@
 追跡 Issue のタイトルは `Check pricing drift to review (<確認した日>)` である。
 手で実行するときは、`gh workflow run check-pricing-drift.yml` を使う。
 
-スクリプトは、次の 2 つの料金ページを Markdown で取得する。どちらも、ページの URL の末尾に `.md` を付けると Markdown を返す。
+スクリプトは、次の 3 つの料金ページを Markdown で取得する。どれも、ページの URL の末尾に `.md` を付けると Markdown を返す。
+Gemini の URL は `https://aistudio.google.com/docs/pricing` にリダイレクトし、表を Markdoc の `{% table %}` の箇条で書く。
 
 | 料金ページ | 読む表 |
 | --- | --- |
 | <https://platform.claude.com/docs/en/about-claude/pricing.md> | 見出し「Model pricing」の下の、列が `Model`・`Base input tokens`・`5m cache writes`・`1h cache writes`・`Cache hits and refreshes`・`Output tokens` の表 |
 | <https://developers.openai.com/api/docs/pricing.md> | 見出し「Standard pricing data」の下のすべての表。短いコンテキストの入力・出力・キャッシュ済みの入力の列だけを読む |
+| <https://ai.google.dev/gemini-api/docs/pricing.md> | `##` のモデルの節のうち、Standard のタブ（タブの無い節は節全体）の表に `Output price (including thinking tokens)` と `Context caching price` の行を持つ節（テキスト生成のモデル）。有料枠の列の入力・出力・キャッシュの単価だけを読む |
 
 料金ページのモデル名は、ログのモデル名の形に直してから単価表と比べる。
 Anthropic は `Claude Opus 4.1` を `claude-opus-4-1` にし、OpenAI は `gpt-5.5 (<272K context length)` の括弧の注記を外す。
+Gemini は、節の見出しの直後（最初の `{% hr /%}` より前）にある識別子のリンク（`gemini-4-neon` など）をそのまま使う。1 つの節が複数の識別子を挙げるときは、どれにも同じ単価を付ける。
+Antigravity CLI（`agy`）のログのモデル名は `gemini-4-neon-medium` のように思考の深さ（`-low`・`-medium`・`-high`・`-xhigh`）が付くので、深さを除くと料金ページの名前になる。
+
+Gemini の単価のセルは、時刻と種類で 1 つの単価を選ぶ。
+`through <日付>.` と `starting <日付>.` の付いた行は点検した日に有効な行を選び、`(audio)` のようにテキストを含まない入力の種類の行と、`prompts > 200k` の行は選ばない。
+保存の単価（`(storage price)`）の行と、`$` で始まらない注記の行は読まない。
+テキスト生成でない節（音声・画像・埋め込みのモデルなど）は読まず、追跡 Issue の料金ページの表に、読まなかった節の数を書く。
 
 追跡 Issue の表には、次の 5 種類が載る。
 
 | 種類 | 意味 |
 | --- | --- |
 | 単価表に無い | 料金ページにあり、単価表に無いモデル |
-| 料金ページに無い | 単価表にあり、どの料金ページにも無いモデル。どちらかの料金ページを読めなかったときは挙げない |
+| 料金ページに無い | 単価表にあり、どの料金ページにも無いモデル。どれかの料金ページを読めなかったときは挙げない |
 | 単価が違う | 両方にあり、単価が違うモデル。違う項目を `項目: 単価表 → 料金ページ` の形で書く |
 | 記録の費用が空 | `.agent-usage/records` に費用が空（`cost_source` が `unknown`）の `usage` の行を持ち、今も単価表に無いモデル。ログに出るモデル名が料金ページに無いもの（`codex-auto-review` など）は、料金ページとの比較では見つからないので、ここで見つける |
 | 料金ページを読めなかった | 取得に失敗した、または見出し・列・単価の形が変わって表を読めなかった。理由を内容の列に書く |
 
-長いコンテキスト・Batch・Flex の単価と、OpenAI のキャッシュの書き込みの単価は、単価表が持たないので比べない。
+長いコンテキスト・Batch・Flex の単価と、OpenAI のキャッシュの書き込みの単価と、Gemini のキャッシュの保存の単価は、単価表が持たないので比べない。
 
 「単価表に無い」と「記録の費用が空」は、一度報告したモデルを次の実行から挙げない。
 単価表に足さないと決めたモデルが毎月残ると、追跡 Issue をクローズできないからである。
@@ -45,7 +54,7 @@ open の追跡 Issue が無いときは、クローズ済みの最後の追跡 I
 報告済みなので挙げなくなったモデルは、解消に入れず、本文の「挙げなかった」の件数に数える。
 料金ページを読めなかった実行では、「単価表に無い」「料金ページに無い」「単価が違う」を解消に入れない。読めなかったページと比べていないからである。
 
-差が 0 件になると、ワークフローは追跡 Issue の本文を更新してからクローズする。クローズするのは、両方の料金ページを読めたときだけである。
+差が 0 件になると、ワークフローは追跡 Issue の本文を更新してからクローズする。クローズするのは、すべての料金ページを読めたときだけである。
 料金ページを読めなかったときは、その行が 1 件として数えられるので、Issue は open のまま残る。
 単価表や記録を読めないとき（このリポジトリの中の誤り）は、ワークフローが失敗し、追跡 Issue を変えない。
 
@@ -57,7 +66,9 @@ open の追跡 Issue が無いときは、クローズ済みの最後の追跡 I
    単価表に足さないと決めたモデル（使わないモデルなど）は、何もしなくてよい。次の実行から挙がらない。
    報告済みのモデルをもう一度挙げさせたいときは、最後の追跡 Issue の本文の目印の一覧から、そのモデルの識別子を消す。
 2. 直す行ごとに、`skills/agent-usage/assets/pricing.json` を次のように直す。
-   - 単価表に無い: `models` にモデルを足す。単価は USD / 100 万トークンで書く。Anthropic は `input`・`cacheWrite5m`・`cacheWrite1h`・`cacheRead`・`output` を、OpenAI は `input`・`cacheRead`・`output` を持つ
+   - 単価表に無い: `models` にモデルを足す。単価は USD / 100 万トークンで書く。Anthropic は `input`・`cacheWrite5m`・`cacheWrite1h`・`cacheRead`・`output` を、OpenAI と Gemini は `input`・`cacheRead`・`output` を持つ。
+     Gemini の `cacheRead` には、`Context caching price` の単価を書く。
+     料金ページが `starting <日付>.` で先の単価を載せていれば、その日を `since` にした期間も足す
    - 料金ページに無い: モデル名を変えただけでないかを料金ページで確かめてから、`models` から消す
    - 単価が違う: 今の単価を書き換えずに、料金ページの単価を新しい期間として足す。
      単価のオブジェクトを配列にし、新しい要素に `since`（料金ページで単価が変わった日）を書く。

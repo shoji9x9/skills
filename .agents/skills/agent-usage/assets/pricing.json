@@ -5,12 +5,16 @@
     "単価が変わったモデルは、前の単価を消さずに、since（有効になる日。UTC の 0 時から）を持つ期間の配列で書く。since を省けるのは先頭の期間だけで、期間は日付順に並べる。費用は、応答の時刻に有効な期間の単価で計算する。",
     "Anthropic のキャッシュの読み取りは cacheRead、書き込みは cacheWrite5m と cacheWrite1h。OpenAI のキャッシュ済みの入力は cacheRead に置く（書き込みの単価は無い）。",
     "reviews は、レビューツールごとの 1 回あたりの推定額（USD）。リポジトリの設定（.config/skills/shoji9x9/agent-usage.jsonc）の reviewPricing が同じツールを持てば、そちらを優先する。",
-    "Claude Haiku 5.5 は 100,000 トークンを超えるプロンプトの単価が上がるが、ここでは 100,000 トークン以下の単価だけを持つ。OpenAI の gpt-6 系と gpt-5.6 系も、272K を超える入力の単価は持たない。"
+    "Claude Haiku 5.5 は 100,000 トークンを超えるプロンプトの単価が上がるが、ここでは 100,000 トークン以下の単価だけを持つ。OpenAI の gpt-6 系と gpt-5.6 系も、272K を超える入力の単価は持たない。",
+    "Gemini は、料金ページの Standard の有料枠の単価のうち、テキスト生成のモデルの入力・出力・キャッシュの読み取り（Context caching price）を持つ。キャッシュの保存の単価、音声の入力の単価、200k を超えるプロンプトの単価は持たない。Gemini の単価は 2026-12-10 に料金ページで確かめた（retrieved は Anthropic と OpenAI の単価を確かめた日）。",
+    "gpt-5.6-sol の 2026-08-21 から 2026-11-30 までの単価は、OpenAI が期間限定で下げた単価である。終わった後は元の単価に戻った。",
+    "Antigravity CLI（agy）のログのモデル名は、gemini-4-neon-medium のように思考の深さ（-low・-medium・-high・-xhigh）が付く。単価表は、深さを除いた料金ページの名前で持つ。"
   ],
   "retrieved": "2026-11-19",
   "sources": [
     "https://platform.claude.com/docs/en/about-claude/pricing",
-    "https://developers.openai.com/api/docs/pricing"
+    "https://developers.openai.com/api/docs/pricing",
+    "https://ai.google.dev/gemini-api/docs/pricing"
   ],
   "models": {
     "claude-fable-5-2": {
@@ -125,10 +129,36 @@
     "gpt-6-astra": { "input": 10, "cacheRead": 1, "output": 50 },
     "gpt-6-sol": { "input": 2, "cacheRead": 0.2, "output": 10 },
     "gpt-6-luna": { "input": 0.1, "cacheRead": 0.01, "output": 0.5 },
-    "gpt-5.6-sol": { "input": 4, "cacheRead": 0.4, "output": 20 },
+    "gpt-5.6-sol": [
+      { "input": 5, "cacheRead": 0.5, "output": 30 },
+      { "since": "2026-08-21", "input": 4, "cacheRead": 0.4, "output": 20 },
+      { "since": "2026-12-01", "input": 5, "cacheRead": 0.5, "output": 30 }
+    ],
     "gpt-5.6-terra": { "input": 2, "cacheRead": 0.2, "output": 12 },
     "gpt-5.6-luna": { "input": 0.2, "cacheRead": 0.02, "output": 1.2 },
-    "gpt-5.5": { "input": 5, "cacheRead": 0.5, "output": 30 }
+    "gpt-5.5": { "input": 5, "cacheRead": 0.5, "output": 30 },
+    "gemini-4-carbon": { "input": 4, "cacheRead": 0.2, "output": 20 },
+    "gemini-4-argon": { "input": 4, "cacheRead": 0.2, "output": 20 },
+    "gemini-4-neon": { "input": 3, "cacheRead": 0.15, "output": 15 },
+    "gemini-4-hydrogen": { "input": 1.5, "cacheRead": 0.075, "output": 7.5 },
+    "gemini-3.8-flash": [
+      { "input": 0.75, "cacheRead": 0.075, "output": 3.75 },
+      { "since": "2027-01-01", "input": 1.5, "cacheRead": 0.15, "output": 7.5 }
+    ],
+    "gemini-3.6-flash": [
+      { "input": 0.75, "cacheRead": 0.075, "output": 3.75 },
+      { "since": "2027-01-01", "input": 1.5, "cacheRead": 0.15, "output": 7.5 }
+    ],
+    "gemini-3.5-flash-lite": { "input": 0.3, "cacheRead": 0.03, "output": 2.5 },
+    "gemini-3.1-pro-preview": { "input": 2, "cacheRead": 0.2, "output": 12 },
+    "gemini-3.1-pro-preview-customtools": { "input": 2, "cacheRead": 0.2, "output": 12 },
+    "gemini-3.1-flash-lite": { "input": 0.25, "cacheRead": 0.025, "output": 1.5 },
+    "gemini-3-flash-preview": { "input": 0.5, "cacheRead": 0.05, "output": 3 },
+    "gemini-2.5-flash-lite": { "input": 0.1, "cacheRead": 0.01, "output": 0.4 },
+    "gemini-robotics-er-2-preview": [
+      { "input": 1, "cacheRead": 0.1, "output": 5 },
+      { "since": "2027-01-01", "input": 2, "cacheRead": 0.2, "output": 10 }
+    ]
   },
   "reviews": {
     "copilot": {
