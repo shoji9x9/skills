@@ -22,12 +22,13 @@ export const script = join(dirname(fileURLToPath(import.meta.url)), "reinstall-s
 
 // `gh skill install ./skills/<name> <name> --from-local --agent codex --scope project --force` の副作用を再現する。
 // .agents/skills/<name> へコピーし、--from-local が注入する local-path を付ける。
-// GH_ARGS_LOG を渡すと、受け取った引数を 1 行ずつ記録する。
+// GH_ARGS_LOG を渡すと、受け取った引数を 1 行ずつ記録する。GH_STDIN_LOG を渡すと stdin の内容を記録する。
 const FAKE_GH = `#!/bin/sh
 set -eu
 [ "$1 $2" = "skill install" ] || { echo "unexpected gh call: $*" >&2; exit 99; }
 pwd -P >>"$GH_LOG"
-if [ -n "\${GH_ARGS_LOG:-}" ]; then printf '%s\\n' "$*" >>"$GH_ARGS_LOG"; fi
+if [ -n "\${GH_ARGS_LOG:-}" ]; then printf '%s\\n' "$@" >>"$GH_ARGS_LOG"; fi
+if [ -n "\${GH_STDIN_LOG:-}" ]; then cat >"$GH_STDIN_LOG"; fi
 mkdir -p .agents/skills
 cp -R "$3" ".agents/skills/$4"
 printf 'metadata:\\n  local-path: %s\\n' "$PWD/$3" >>".agents/skills/$4/SKILL.md"
