@@ -50,6 +50,9 @@ Claude Code・Codex・GitHub Copilot・Antigravity CLI に対応した、マル�
 
 - [GitHub CLI](https://cli.github.com/) の v2.90.0 以降。`gh skill` コマンドは v2.90.0 で導入された（[リリースノート](https://github.com/cli/cli/releases/tag/v2.90.0)）。バージョンは `gh --version` で確かめる。
 - `gh auth login` で GitHub に認証済みであること
+- Antigravity CLI（`agy`）で Node.js を使う配布スキル（設定ファイルを読むスキル・受け入れ条件の検査など）を動かすときは、terminal sandbox から Node.js のディレクトリだけを読み取り専用で参照できるようにする。
+  `~/.gemini/antigravity-cli/settings.json` の `permissions.allow` に `read_file(<Node.js のディレクトリの絶対パス>)` を足す。
+  設定の例と許可の範囲は、各スキルに同梱した `references/config-files.md`（例: [`skills/issue-start/references/config-files.md`](skills/issue-start/references/config-files.md)「Antigravity CLI の terminal sandbox で Node.js を使う」）にある。
 
 ## インストール
 

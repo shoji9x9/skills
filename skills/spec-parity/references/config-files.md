@@ -89,6 +89,36 @@ node "$CFG" paths <名前>                 # 3 つの層のファイルのパス
 設定ファイルがどの層にも 1 つも無いときに、Node.js なしでデフォルトの値を使えるスキルがある（kaizen・box などの bash のスクリプト）。
 設定ファイルが 1 つでもあって Node.js が無いときは、デフォルトの値で動かずに止まる。書いた設定を警告なしに無視しないためである。
 
+### Antigravity CLI の terminal sandbox で Node.js を使う
+
+Antigravity CLI（`agy`）の terminal sandbox は、ホームの下に置いたツールマネージャ（mise・nvm・volta・asdf など）のディレクトリをデフォルトでは見せない（出典: <https://www.antigravity.google/docs/sandbox?tab=cli>）。
+そのため、ホストに Node.js が入っていても、シェルのツール（`run_command`）から `node` を呼ぶと終了コード 127 で失敗する。
+Antigravity CLI 1.5.27 では、対話モードの `/config` で `Sandbox Mode` が `off`（`enableTerminalSandbox: false`）のときも、`run_command` は隔離された環境で実行され、許可が無いと `node` が見えなかった。
+
+sandbox の中で Node.js を使う手順を動かすには、`~/.gemini/antigravity-cli/settings.json` の `permissions.allow` に、Node.js のインストール先のディレクトリだけを `read_file(<絶対パス>)` で足す。
+対話モードでも sandbox を明示的に有効にするなら、`enableTerminalSandbox` も `true` にする。次の例は、mise で入れた Node.js のディレクトリを許可するときの設定である。
+
+```json
+{
+  "enableTerminalSandbox": true,
+  "permissions": {
+    "allow": [
+      "read_file(/home/<user>/.local/share/mise/installs/node)"
+    ]
+  }
+}
+```
+
+この設定は、次の 3 点で sandbox の制限を必要以上に緩めないようにしている。
+
+- `write_file` は使わず `read_file` にする。`node` の実行には読み取り専用の参照だけで足りる。
+- `~/.local` やツールマネージャのディレクトリ全体は開かず、Node.js のディレクトリだけに絞る。ほかのツールや認証情報（`~/.ssh`・`~/.config/gh`・`~/.aws` など）は開かない。
+- バージョン番号の 1 つ上のディレクトリ（mise なら `.../installs/node`、nvm なら `.../versions/node`）を指定すれば、Node.js のバージョンを上げても書き直さずに済む。
+
+設定を足していない Antigravity CLI で `node` の実行が終了コード 127 になったときは、「Node.js が入っていない」と決めつけずに、terminal sandbox がホームの下の `node` を隠している可能性と上の設定を利用者に伝える。
+必須の手順（設定ファイルの読み取り・受け入れ条件の検査など）はその場で止まり、補助の手順は補助を出さずに作業を続けて案内だけを添える。
+許可を足すとシェルのツールからそのディレクトリを読めるようになるので、設定ファイルは自動で書き換えず、利用者に確かめてから反映する。
+
 ## 書き込みの決まり
 
 設定ファイルは、`skill-config.mjs` の `set` と `append` で書く。手で書いてもよいが、書いた後に `validate` を実行する。

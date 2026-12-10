@@ -123,3 +123,13 @@ rm .claude/skills/<name>
 ## スキル検証
 
 `skill-creator` スキルが使えるときは、「スキル作成手順」の 2 と 4 に加えて、複数の依頼文でスキルを使う場合と使わない場合を比べる評価と、その結果に基づく改善を提案する。
+
+## Antigravity CLI の terminal sandbox
+
+Antigravity CLI（`agy`）の terminal sandbox は、ホームの下にあるツールマネージャ（mise・nvm・volta など）のディレクトリをデフォルトでは見せない（出典: <https://www.antigravity.google/docs/sandbox?tab=cli>）。
+Node.js を使うスキルを `agy` で動かすとき、許可を足していないと `node` が終了コード 127 で見つからない。
+
+このスキルはユーザーの設定（`~/.gemini/`）を編集しない。`agy` を対象に含めるセットアップでは、利用者が `~/.gemini/antigravity-cli/settings.json` の `permissions.allow` に、Node.js のディレクトリだけを `read_file(<絶対パス>)` で足すよう案内する。
+`write_file` は使わず、`~/.local` 全体など広いディレクトリは開かない。
+設定の例（mise なら `read_file(/home/<user>/.local/share/mise/installs/node)`）と制限の範囲は、各スキルの `references/config-files.md` にある。
+Node.js を使う各スキルが同梱する「Antigravity CLI の terminal sandbox で Node.js を使う」の節を参照する。
