@@ -20,12 +20,13 @@ import { CHILD_TIMEOUT_MS } from "../lib/testing/child-timeout.ts";
 
 export const script = join(dirname(fileURLToPath(import.meta.url)), "reinstall-skill.sh");
 
-// `gh skill install ./skills/<name> <name> --from-local --agent codex --force` の副作用だけを再現する
-// （.agents/skills/<name> へコピーし、--from-local が注入する local-path を付ける）。
+// `gh skill install ./skills/<name> <name> --from-local --agent codex --scope project --force` の副作用だけを再現する。
+// .agents/skills/<name> へコピーし、--from-local が注入する local-path を付ける。
 const FAKE_GH = `#!/bin/sh
 set -eu
 [ "$1 $2" = "skill install" ] || { echo "unexpected gh call: $*" >&2; exit 99; }
 pwd -P >>"$GH_LOG"
+if [ -n "\${GH_ARGS_LOG:-}" ]; then printf '%s\\n' "$*" >>"$GH_ARGS_LOG"; fi
 mkdir -p .agents/skills
 cp -R "$3" ".agents/skills/$4"
 printf 'metadata:\\n  local-path: %s\\n' "$PWD/$3" >>".agents/skills/$4/SKILL.md"

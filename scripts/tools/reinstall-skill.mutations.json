@@ -111,6 +111,15 @@
       "replace": "（既存のインストールは触っていない）\" >&2\n\t;;\nesac",
       "occurrences": 1,
       "expect_failing": ["相対パスの MUTATION_PROOF_LOCK を受け取ったら exit 1 で止まる"]
+    },
+    {
+      "id": "no-scope-project",
+      "why": "gh skill install に --scope project を渡さず、PTY 環境で対話プロンプトが出て止まる（変更前の挙動）",
+      "file": "scripts/tools/reinstall-skill.sh",
+      "find": "gh skill install \"./${source_dir}\" \"${skill_name}\" --from-local --agent codex --scope project --force",
+      "replace": "gh skill install \"./${source_dir}\" \"${skill_name}\" --from-local --agent codex --force",
+      "occurrences": 1,
+      "expect_failing": ["gh skill install に --scope project を渡す"]
     }
   ]
 }

@@ -3,8 +3,10 @@ date: 2026-12-09
 type: other
 priority: medium
 confidence: high
-status: pending
-applied-to: []
+status: applied
+applied-to:
+  - scripts/tools/reinstall-skill.sh
+  - "#1270"
 session: agy
 ---
 
