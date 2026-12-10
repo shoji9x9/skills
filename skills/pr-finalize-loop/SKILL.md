@@ -328,9 +328,10 @@ effort を指定できるのは、次の 3 つである。effort は高い順に
 - `review_tool: local` で Antigravity CLI の `agy --effort=<effort>` を使う場合（同じ 5 段階のうち、使用中のモデルが対応する段階を指定できる。[Effort command](https://antigravity.google/docs/cli/commands/effort)）
 - `review_tool: claude-code-action` の場合
 
-Antigravity CLI で未対応の段階や調整できないモデルを指定すると、`agy` は終了コード 1 とエラーメッセージで終わる（agy 1.5.27 で実測）。
-最初の段階の effort に未対応なら、モデルが対応する最も高い段階から始め、その段階の回数は `--max-iterations` のままとする。
-段階を下げるときに次の段階が未対応なら、対応している 1 つ下の段階に進み、回数は前の実際に実行した段階の半分（切り下げ）にする。
+Antigravity CLI で未対応の段階や調整できないモデルを指定すると、`agy` は終了コード 1 で終わり、`invalid model selection` や `has no "<effort>" effort` のようなメッセージを出す（agy 1.5.27 で実測）。
+このメッセージで終了コード 1 になった呼び出しは、反復の回数に数えない。その他の終了コード 1 はレビューの失敗として扱う。
+最初の段階の effort に未対応なら、求めた effort 以下でモデルが対応する最も高い段階から始め、その段階の回数は `--max-iterations` のままとする。求めた effort 以下に対応している段階が無ければ、`--effort` を付けずに実行し、effort を指定できないツールとして扱う。
+段階を下げるときに次の段階が未対応なら、対応している段階のうち、今の段階より下で最も高い段階に進み、回数は前の実際に実行した段階の半分（切り下げ）にする。
 モデル自体が effort を調整できないときは、`--effort` を付けずに実行し、effort を指定できないツールとして扱う。
 それ以外の依頼の方法は、effort を指定できないツールとして扱う。Copilot の `requested_reviewers`、`@claude review`・`@codex review` の mention、`codex review`、Copilot CLI がこれに当たる。
 `references/review-tool.md` の依頼の手順に、これらに effort を渡す方法が無いからである。
