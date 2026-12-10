@@ -373,7 +373,8 @@ base branch との差分は、Codex・Copilot CLI・Antigravity CLI では次の
   3. stderr に `git` やファイル読み取りの許可拒否が出ていない。ヘッドレスモードでは、許可の無いツール呼び出しが拒否されても終了コード 0 で終わり、stderr に通知を出す（[Headless mode](https://antigravity.google/docs/cli/headless)）。
   4. レビューの前後で、`git status --porcelain`・`git diff HEAD` の内容・HEAD の SHA が変わっていない。
      未コミット差分のレビューでは、`git ls-files --others --exclude-standard -z` で挙げたファイルの内容のハッシュ（`sha256sum` など）も前後で比べる。
-     Hook が `.gitignore` に載っていない決まったパスのファイルを残したときは、Hook の設定（`.agents/hooks.json` など）に照らして Hook の出力だと確かめて取り除き、それ以外の変化が無いことを確かめる。
+     Hook が `.gitignore` に載っていない決まったパスのファイルを残したときは、Hook の設定（`.agents/hooks.json` など）に照らして Hook の出力だと確かめる。
+     そのうえで、Hook が定める手順（kaizen なら上の Antigravity CLI の手順）で解消し、それ以外の変化が無いことを確かめる。
      変わっていれば、レビュー中の編集が混在しているのでレビューとして数えない。
      なお、この確認は作業ツリーと HEAD の変化だけを確かめるので、外部への送信や作業ツリー外への書き込みは上の権限の制限で防ぐ。
 

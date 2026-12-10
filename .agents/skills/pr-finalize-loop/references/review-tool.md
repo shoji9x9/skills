@@ -291,15 +291,17 @@ gh api --paginate repos/<owner>/<repo>/issues/<番号>/comments \
      初回は `git fetch origin <PR のベースブランチ>` の後に下の 1 つ目のコマンドを使う。
      2 回目からは、`mktemp -d` で作業ツリーの外に専用の一時ディレクトリを作って前の回の指摘と対応を書き出し、`--add-dir <一時ディレクトリ>` を添えて下の 2 つ目のコマンドを使う（クォートや記号を含む指摘でシェルが失敗するのを防ぎ、作業ツリー外の読み取りの許可拒否を避ける）。
      `--effort=<effort>` は、pr-finalize-loop で段階の effort を渡すときだけ付ける（pr-review-handle では付けない。[Effort command](https://antigravity.google/docs/cli/commands/effort)）。
-     `--effort` の値が未対応か、使用中のモデルが effort を調整できないときは、`agy` が終了コード 1 で終わり、`invalid model selection` や `has no "<effort>" effort` のようなメッセージを出す（agy 1.5.27 で実測）。
+     `--effort` の値が未対応か、使用中のモデルが effort を調整できないときは、`agy` が終了コード 1 で終わり、stderr に `invalid model selection` や `has no "<effort>" effort` のようなメッセージを出す（agy 1.5.27 で実測）。
      このメッセージで終了コード 1 になったときだけ、エージェントはレビューの失敗として止まらず、pr-finalize-loop の手順に従う。最初の段階なら対応する段階に変えるか `--effort` を外して実行し直し、段階を下げるときに今の段階より下に対応している段階が無ければ「最大反復到達」で止まる。その他の終了コード 1（認証や通信の失敗など）はレビューの失敗として止まる。
      次の 4 つをすべて確かめ、1 つでも欠けていればレビューしたことにせず止まる。
-     終了コードが 0 である（時間切れを含む失敗は 0 以外で終わり、agy 1.5.27 では時間切れが 3）。
-     出力にレビューしたファイルの一覧と指摘の節があり、対象のファイルが一覧に入っている。
-     stderr に `git` やファイル読み取りの許可拒否が無い（ヘッドレスモードでは拒否されても終了コード 0 で終わり stderr に通知が出る。[Headless mode](https://antigravity.google/docs/cli/headless)）。
-     レビューの後も `git status --porcelain` が空（手順 1 で空であることを確かめている）で、HEAD の SHA が変わっていない。
-     Hook が `.gitignore` に載っていない決まったパスのファイルを残したときは、Hook の設定（`.agents/hooks.json` など）に照らして Hook の出力だと確かめて取り除き、それ以外の変化が無いことを確かめる。
-     なお、この確認は作業ツリーと HEAD の変化だけを確かめるので、外部への送信や作業ツリー外への書き込みは上の権限の制限で防ぐ。
+
+     1. 終了コードが 0 である（時間切れを含む失敗は 0 以外で終わり、agy 1.5.27 では時間切れが 3）。
+     2. 出力にレビューしたファイルの一覧と指摘の節があり、対象のファイルが一覧に入っている。
+     3. stderr に `git` やファイル読み取りの許可拒否が無い（ヘッドレスモードでは拒否されても終了コード 0 で終わり stderr に通知が出る。[Headless mode](https://antigravity.google/docs/cli/headless)）。
+     4. レビューの後も `git status --porcelain` が空（手順 1 で空であることを確かめている）で、HEAD の SHA が変わっていない。
+        Hook が `.gitignore` に載っていない決まったパスのファイルを残したときは、Hook の設定（`.agents/hooks.json` など）に照らして Hook の出力だと確かめる。
+        そのうえで、Hook が定める手順（kaizen なら上の段落の手順）で解消し、それ以外の変化が無いことを確かめる。
+        なお、この確認は作業ツリーと HEAD の変化だけを確かめるので、外部への送信や作業ツリー外への書き込みは上の権限の制限で防ぐ。
 
      ```bash
      # 初回（PR 全体の差分）
