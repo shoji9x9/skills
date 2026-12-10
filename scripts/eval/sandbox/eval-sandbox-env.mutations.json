@@ -16,6 +16,7 @@
         "run に渡す環境変数 許可リストの外は渡さず、許可リストの中は渡す（起動の前の確認と run の両方で）",
         "run に渡す環境変数 claude-code では、そのベンダーの API キーだけを渡す",
         "run に渡す環境変数 codex では、そのベンダーの API キーだけを渡す",
+        "run に渡す環境変数 agy では、そのベンダーの API キーだけを渡す",
         "run に渡す環境変数 EVAL_SANDBOX_ENV_ALLOW に挙げた名前は（改行の後の名前も）渡し、挙げていない名前は渡さない",
         "run に渡す環境変数 bash が unset できない変数（export した SHELLOPTS）も渡さない",
         "run に渡す環境変数 名前が識別子でない変数と、export した関数も渡さない（bash は子に渡すが compgen -e に出ない）",

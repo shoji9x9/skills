@@ -244,7 +244,7 @@ eval の実行には 2 つの目的があり、必要な run の数が大きく�
   新しく足した eval は、それより前の iteration に結果が無いので、PR に書くことも、benchmark の実行を残りの作業にすることも要らない。
 - 起動する前に、どの eval のどの入力が変わったかと、run の総数を書き出してから実行する。
   数えずに並列で起動すると、上限に達して最後まで実行できず、成功した run と失敗した run が混在した、集計できない iteration が残る。
-- executor は今作業しているエージェントに合わせ、`--executor` で指定する。Codex のセッションなら `codex`、Claude Code のセッションなら `claude-code` をデフォルトにする。
+- executor は今作業しているエージェントに合わせ、`--executor` で指定する。Codex のセッションなら `codex`、Claude Code のセッションなら `claude-code`、Antigravity CLI のセッションなら `agy` をデフォルトにする。
   ユーザーの指定やスキル固有の指定があればそれを優先し、対応する executor が無いエージェントではユーザーに確認する。
   選び方は [`skill-eval-executors.md`](skill-eval-executors.md)「Executor の選択」で定義する。
 
@@ -354,12 +354,12 @@ eval の prompt は、スキル・ルール・Hook・`AGENTS.md` などのファ
 配布先の `gh skill install` はスキルのディレクトリをすべて配るので、スキルの直下に足した要素がこの一覧から外れると、eval の中でだけ同梱物が欠ける。
 `scripts/eval/baseline/skill-eval-fingerprint.test.ts` が、配布スキルの直下の要素とこの一覧の一致を確かめる。
 
-Claude Code と Codex の選び方、共通の成果物のスキーマ、executor がスキルを見つける仕組み、NVIDIA SkillEvaluator を試すかの判断は、[`skill-eval-executors.md`](skill-eval-executors.md) で定義する。
+Claude Code・Codex・Antigravity CLI の選び方、共通の成果物のスキーマ、executor がスキルを見つける仕組み、NVIDIA SkillEvaluator を試すかの判断は、[`skill-eval-executors.md`](skill-eval-executors.md) で定義する。
 
 ```bash
 # 1 run を隔離して実行する（生成物は --out の下に保存され、リポジトリは汚れない）
 scripts/eval/run/run-skill-eval.sh \
-  --skill <name> --executor <claude-code|codex> --config with_skill \
+  --skill <name> --executor <claude-code|codex|agy> --config with_skill \
   --prompt "<evals.json の prompt>" \
   --out tests/<name>/iteration-N/eval-<id>/with_skill/run-1 \
   --eval-id <id> --model <model> --reasoning-effort <effort>
@@ -498,6 +498,7 @@ fixture に書いてよいのは、下流のプロジェクトに実際にあり
   `raw/` の細かさは executor で違う。
   claude-code は `raw/claude-code.jsonl`（`--output-format stream-json --verbose`）で、`system`/`init`・`assistant` の `tool_use`・最後の `result` を含むイベントの列である。
   codex は `raw/codex.jsonl`（`exec --json`）で、`command_execution` を含むイベントの列である。同じコマンドが `item.started` と `item.completed` の 2 行に出る。
+  agy は `raw/agy.jsonl`（`--output-format stream-json`）で、`init`・`step_update`（ツール実行の入出力）・最後の `result` を含むイベントの列である。
 - エージェントが X を実行していないことを、raw で 0 件だったことで示さない。抽出するスクリプトが対象を拾えていないときも 0 件になる。
   副作用が無いこと（`project-tree.txt`・`project-files/`）、`permission_denials`、環境の条件（認証、存在しない対象）、応答の記述で示す。
   raw から判定できない executor では、そのことを `grading.json` に書く。
@@ -520,8 +521,8 @@ fixture に書いてよいのは、下流のプロジェクトに実際にあり
 
 | フィールド | 意味 | `null` になるとき |
 | --- | --- | --- |
-| `visible` | 対象のスキルが提示されていたか（claude-code の `system`/`init` の `skills`） | executor が提示の一覧を出さない（codex） |
-| `invoked` | Skill として起動したか | 起動の仕組みが無い（codex はシェルで読む） |
+| `visible` | 対象のスキルが提示されていたか（claude-code の `system`/`init` の `skills`） | executor が提示の一覧を出さない（codex・agy） |
+| `invoked` | Skill として起動したか | 起動の仕組みが無い（codex・agy はファイル読み取りかシェルで読む） |
 | `files_read` | 中身を返す操作で開いた、スキルの下のパス（`Read`・`Grep` の引数、`cat`・`head`・`sed` などのシェルのコマンド） | ツールの記録が無い |
 | `content_seen` | ツールの出力にスキルの文が現れた、スキルの Markdown のファイル | ツールの記録が無いか、`--skills-root` が渡されていない |
 | `read` | 起動したか、スキルの下のパスを読んだか、スキルの文が出力に現れたか | 読んだ根拠がどの軸にも無く、`files_read` が判定できない（`false` にできるのは、`files_read` を判定できたときだけ） |

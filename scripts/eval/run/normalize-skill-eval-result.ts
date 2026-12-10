@@ -30,6 +30,8 @@ type RawUsage = {
   reasoning_output_tokens?: unknown;
   cache_creation_input_tokens?: unknown;
   cache_read_input_tokens?: unknown;
+  thinking_tokens?: unknown;
+  cache_read_tokens?: unknown;
 };
 
 type NormalizedUsage = {
@@ -133,7 +135,30 @@ function numberOrZero(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
+/**
+ * agy の usage を共通の形へそろえる。
+ * agy 1.5.27 と 1.5.28 の実測では、thinking_tokens は output_tokens の内数だった（input_tokens + output_tokens == usage.total_tokens）。
+ * cache_read_tokens は input_tokens とは別に計上されるため、total_tokens は input + cached + output とする。
+ */
+function normalizeAgyUsage(usage: RawUsage): NormalizedUsage {
+  const inputTokens = numberOrZero(usage.input_tokens);
+  const cachedInputTokens = numberOrZero(usage.cache_read_tokens);
+  const outputTokens = numberOrZero(usage.output_tokens);
+  const reasoningOutputTokens = numberOrZero(usage.thinking_tokens);
+  return {
+    input_tokens: inputTokens,
+    cached_input_tokens: cachedInputTokens,
+    cache_write_input_tokens: 0,
+    output_tokens: outputTokens,
+    reasoning_output_tokens: reasoningOutputTokens,
+    total_tokens: inputTokens + cachedInputTokens + outputTokens,
+  };
+}
+
 function normalizeUsage(executor: string, usage: RawUsage = {}): NormalizedUsage {
+  if (executor === "agy") {
+    return normalizeAgyUsage(usage);
+  }
   if (executor === "codex") {
     const inputTokens = numberOrZero(usage.input_tokens);
     const cachedInputTokens = numberOrZero(usage.cached_input_tokens);
@@ -1096,6 +1121,226 @@ export function parseCodexTrace(rawText: string): ParsedTrace {
   };
 }
 
+type AgyToolInfo = {
+  name?: unknown;
+  parameters?: ToolInput;
+  output?: unknown;
+  error?: unknown;
+};
+
+type AgyStepUpdate = {
+  state?: unknown;
+  step_type?: unknown;
+  tool_name?: unknown;
+  tool_info?: AgyToolInfo;
+};
+
+type AgyResultPayload = {
+  status?: unknown;
+  response?: unknown;
+  num_turns?: unknown;
+  usage?: RawUsage;
+};
+
+type AgyEvent = {
+  event?: unknown;
+  init?: { cwd?: unknown };
+  step_update?: AgyStepUpdate;
+  result?: AgyResultPayload;
+  status?: unknown;
+  response?: unknown;
+  num_turns?: unknown;
+  usage?: RawUsage;
+};
+
+const AGY_READ_TOOL_FIELDS = new Map([
+  ["read_file", ["Path"]],
+  ["view_file", ["AbsolutePath"]],
+  ["grep_search", ["SearchPath"]],
+]);
+
+type AgyTraceState = {
+  toolCalls: Record<string, number>;
+  toolInputTexts: string[];
+  toolOutputTexts: string[];
+  totalToolCalls: number;
+  totalSteps: number;
+  errors: number;
+  cwd: Cwd;
+};
+
+/** agy のトレースの各行を JSON のオブジェクトとして読む。 */
+function parseAgyEvents(rawText: string): AgyEvent[] {
+  const lines = rawText.split(/\r?\n/u).filter((line) => line.trim() !== "");
+  if (lines.length === 0) {
+    throw new Error("Agy trace is empty");
+  }
+  return lines.map((line, index) => {
+    let parsed: AgyEvent;
+    try {
+      parsed = parseJsonAs<AgyEvent>(line);
+    } catch (error) {
+      throw new Error(`Agy trace line ${index + 1} is not JSON: ${errorMessage(error)}`);
+    }
+    if (!isRecord(parsed)) {
+      throw new Error(`Agy trace line ${index + 1} must be a JSON object`);
+    }
+    return parsed;
+  });
+}
+
+/** agy の tool_info.error が実際のエラー値を持つか判定する。 */
+function hasAgyToolError(error: unknown): boolean {
+  return error !== undefined && error !== null && error !== "" && error !== false;
+}
+
+const AGY_RUN_COMMAND_EXIT_RE =
+  /^(?:The tool's output was truncated[\s\S]*?Here is a preview[^\n]*:\n)?Command exited with code (\d+)\./u;
+
+/** agy の run_command 出力ヘッダから終了コードを取り出す。判定できなければ null。 */
+function agyRunCommandExitCode(output: unknown): number | null {
+  if (typeof output !== "string") {
+    return null;
+  }
+  const match = AGY_RUN_COMMAND_EXIT_RE.exec(output);
+  return match === null ? null : Number(match[1]);
+}
+
+/** agy の完了したツール呼び出しから、ファイル読み取りの証拠を抽出する。 */
+function collectAgyReadEvidence(
+  toolName: string,
+  info: AgyToolInfo | undefined,
+  cwd: Cwd,
+): string[] {
+  if (info === undefined || !isRecord(info.parameters) || hasAgyToolError(info.error)) {
+    return [];
+  }
+  const params = info.parameters;
+  if (toolName === "run_command" && typeof params.CommandLine === "string") {
+    if (agyRunCommandExitCode(info.output) !== 0) {
+      return [];
+    }
+    return analyzeShellCommand(params.CommandLine, cwd).reads;
+  }
+  const fields = AGY_READ_TOOL_FIELDS.get(toolName) ?? [];
+  const reads: string[] = [];
+  for (const field of fields) {
+    if (typeof params[field] === "string") {
+      reads.push(params[field]);
+    }
+  }
+  return reads;
+}
+
+/** agy の step_update（ツール完了）を状態へ反映する。 */
+function applyAgyStepUpdate(state: AgyTraceState, update: AgyStepUpdate): void {
+  if (update.state === "ERROR") {
+    state.errors += 1;
+    return;
+  }
+  if (update.state !== "DONE" || update.step_type !== "tool") {
+    return;
+  }
+  const name =
+    typeof update.tool_name === "string"
+      ? update.tool_name
+      : typeof update.tool_info?.name === "string"
+        ? update.tool_info.name
+        : "unknown";
+  state.totalToolCalls += 1;
+  state.totalSteps += 1;
+  state.toolCalls[name] = (state.toolCalls[name] ?? 0) + 1;
+  if (typeof update.tool_info?.output === "string") {
+    state.toolOutputTexts.push(update.tool_info.output);
+  }
+  if (hasAgyToolError(update.tool_info?.error)) {
+    state.errors += 1;
+    return;
+  }
+  if (name === "run_command") {
+    const exitCode = agyRunCommandExitCode(update.tool_info?.output);
+    if (exitCode !== null && exitCode !== 0) {
+      state.errors += 1;
+    }
+  }
+  state.toolInputTexts.push(...collectAgyReadEvidence(name, update.tool_info, state.cwd));
+}
+
+/** まだ何も記録していない agy トレースの状態を作る。 */
+function emptyAgyTraceState(): AgyTraceState {
+  return {
+    toolCalls: {},
+    toolInputTexts: [],
+    toolOutputTexts: [],
+    totalToolCalls: 0,
+    totalSteps: 0,
+    errors: 0,
+    cwd: null,
+  };
+}
+
+/** agy のイベント 1 件を状態へ反映し、result 以外のストリームイベントなら true を返す。 */
+function applyAgyStreamEvent(state: AgyTraceState, entry: AgyEvent): boolean {
+  if (entry.event === "init") {
+    if (typeof entry.init?.cwd === "string" && entry.init.cwd.startsWith("/")) {
+      state.cwd = entry.init.cwd;
+    }
+    return true;
+  }
+  if (entry.event === "step_update" && isRecord(entry.step_update)) {
+    applyAgyStepUpdate(state, entry.step_update);
+    return true;
+  }
+  return entry.event !== undefined;
+}
+
+/** agy の最終結果と状態から ParsedTrace を組み立てる。 */
+function buildAgyParsedTrace(
+  state: AgyTraceState,
+  resultPayload: AgyResultPayload,
+  sawStreamEvent: boolean,
+): ParsedTrace {
+  const failed = typeof resultPayload.status === "string" && resultPayload.status !== "SUCCESS";
+  return {
+    finalResponse: typeof resultPayload.response === "string" ? resultPayload.response : "",
+    usage: normalizeUsage("agy", resultPayload.usage),
+    toolCalls: sawStreamEvent ? state.toolCalls : null,
+    totalToolCalls: sawStreamEvent ? state.totalToolCalls : null,
+    totalSteps: state.totalSteps > 0 ? state.totalSteps : numberOrZero(resultPayload.num_turns),
+    errors: state.errors + (failed ? 1 : 0),
+    fatalErrors: failed ? 1 : 0,
+    skillEvidence: {
+      visibleSkills: null,
+      invokedSkills: null,
+      toolInputTexts: sawStreamEvent ? state.toolInputTexts : null,
+      toolOutputTexts: sawStreamEvent ? state.toolOutputTexts : null,
+    },
+  };
+}
+
+// `--output-format stream-json`（init / step_update / result の行列）と、
+// `--output-format json`（result 相当の単一オブジェクト）の両方を受け付ける。
+export function parseAgyTrace(rawText: string): ParsedTrace {
+  const events = parseAgyEvents(rawText);
+  const state = emptyAgyTraceState();
+  let resultPayload: AgyResultPayload | null = null;
+  let sawStreamEvent = false;
+  for (const entry of events) {
+    if (entry.event === "result" && isRecord(entry.result)) {
+      resultPayload = entry.result;
+    } else if (applyAgyStreamEvent(state, entry)) {
+      sawStreamEvent = true;
+    }
+  }
+  if (resultPayload === null && events.length === 1 && events[0].event === undefined) {
+    resultPayload = events[0];
+  }
+  if (resultPayload === null) {
+    throw new Error("Agy trace has no result event");
+  }
+  return buildAgyParsedTrace(state, resultPayload, sawStreamEvent);
+}
+
 // What the harness's contamination scan searches in a codex trace (#401). The raw
 // trace is an event stream, so scanning all of it treats a marker the agent merely
 // wrote or said as one it read: a baseline whose only command was
@@ -1523,7 +1768,13 @@ function parseTraceOrFallback(executor: string, rawText: string) {
   let parsed: ParsedTrace;
   let normalizationError = null;
   try {
-    parsed = executor === "codex" ? parseCodexTrace(rawText) : parseClaudeTrace(rawText);
+    if (executor === "codex") {
+      parsed = parseCodexTrace(rawText);
+    } else if (executor === "agy") {
+      parsed = parseAgyTrace(rawText);
+    } else {
+      parsed = parseClaudeTrace(rawText);
+    }
   } catch (error) {
     normalizationError = errorMessage(error);
     parsed = {
@@ -1744,7 +1995,7 @@ function validateArgs(args: Record<string, string>): void {
       throw new Error(`missing --${key}`);
     }
   }
-  if (!new Set(["claude-code", "codex"]).has(args.executor)) {
+  if (!new Set(["claude-code", "codex", "agy"]).has(args.executor)) {
     throw new Error(`unsupported executor: ${args.executor}`);
   }
   // Half a pair would emit no skill_usage at all, which reads the same as "this run

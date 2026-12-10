@@ -90,6 +90,7 @@ if [ -z "${vendor}" ]; then
 	case "$(basename -- "${cli}")" in
 	codex) vendor="codex" ;;
 	claude | claude-code) vendor="claude-code" ;;
+	agy) vendor="agy" ;;
 	*)
 		echo "eval-sandbox: EVAL_SANDBOX_VENDOR is required when the CLI is a wrapper: ${cli}" >&2
 		exit 3
@@ -97,7 +98,7 @@ if [ -z "${vendor}" ]; then
 	esac
 fi
 case "${vendor}" in
-claude-code | codex) ;;
+claude-code | codex | agy) ;;
 *)
 	echo "eval-sandbox: unsupported EVAL_SANDBOX_VENDOR: ${vendor}" >&2
 	exit 3
@@ -465,13 +466,26 @@ if [ -e "${home}/.claude/settings.json" ]; then
 	args+=(--ro-bind "${scratch_settings}" "${home}/.claude/settings.json")
 fi
 declare -A hidden_agent_dirs=()
-for d in "${home}/.codex" "${codex_home}" "${home}/.copilot" "${home}/.agents" "${home}/.vscode-server"; do
+for d in "${home}/.codex" "${codex_home}" "${home}/.copilot" "${home}/.agents" "${home}/.vscode-server" "${home}/.gemini"; do
 	[ -e "${d}" ] || continue
 	d="$(realpath -m -- "${d}")"
 	[ -z "${hidden_agent_dirs["${d}"]+present}" ] || continue
 	hidden_agent_dirs["${d}"]=1
 	args+=(--tmpfs "${d}")
 done
+# Antigravity CLI は ~/.gemini/antigravity-cli/brain に過去の記録を、~/.gemini/config や
+# ~/.gemini/skills に設定とグローバルスキルを置くため、~/.gemini 全体を tmpfs で隠す。
+# agy の実行のときだけ、起動の認証に要る antigravity-oauth-token を読み取り専用で戻す。
+# Claude Code の .credentials.json と同様、agy には管理者の deny_read 機構が無いため、
+# このトークン自体は eval 内のエージェントから読み取れる残留リスクとして扱う。
+if [ "${vendor}" = "agy" ]; then
+	if [ -z "${hidden_agent_dirs["${home}/.gemini"]+present}" ]; then
+		args+=(--tmpfs "${home}/.gemini")
+	fi
+	if [ -e "${home}/.gemini/antigravity-cli/antigravity-oauth-token" ]; then
+		args+=(--ro-bind "${home}/.gemini/antigravity-cli/antigravity-oauth-token" "${home}/.gemini/antigravity-cli/antigravity-oauth-token")
+	fi
+fi
 # The standalone Codex launcher commonly resolves into CODEX_HOME/packages,
 # which the tmpfs above deliberately hides together with user config, histories and
 # globally installed skills. Reopen only its read-only bin directory (Codex also
@@ -510,6 +524,7 @@ net_hosts_default=""
 case "${vendor}" in
 claude-code) net_hosts_default="api.anthropic.com statsig.anthropic.com" ;;
 codex) net_hosts_default="chatgpt.com api.openai.com auth.openai.com" ;;
+agy) net_hosts_default="daily-cloudcode-pa.googleapis.com cloudcode-pa.googleapis.com aicode.googleapis.com oauth2.googleapis.com generativelanguage.googleapis.com" ;;
 esac
 net_allow="${net_hosts_default} ${EVAL_SANDBOX_NET_ALLOW:-}"
 
@@ -683,6 +698,7 @@ env_allow=(
 case "${vendor}" in
 claude-code) env_allow+=(ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL CLAUDE_CODE_OAUTH_TOKEN) ;;
 codex) env_allow+=(OPENAI_API_KEY CODEX_API_KEY OPENAI_BASE_URL CODEX_HOME) ;;
+agy) env_allow+=(GEMINI_API_KEY GOOGLE_API_KEY GOOGLE_GENAI_USE_VERTEXAI) ;;
 esac
 # Split with read, not an unquoted expansion: a glob character (`*`) would expand to
 # the file names in the cwd, and a file named like a variable would pass the check.

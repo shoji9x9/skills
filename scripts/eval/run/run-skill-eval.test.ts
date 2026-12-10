@@ -1460,3 +1460,41 @@ describe.concurrent("run-skill-eval required sibling skills", () => {
     expect(existsSync(output)).toBe(false);
   });
 });
+
+describe.concurrent("run-skill-eval agy executor", () => {
+  test("with_skill では .agents/skills に配置し raw/agy.jsonl と result.json を生成する", async () => {
+    const stub = makeStub();
+    const output = join(tempDir("skill-eval-agy-with-"), "run-1");
+    await runEval({
+      executor: "agy",
+      config: "with_skill",
+      prompt: "EXPECT_WITH_SKILL",
+      output,
+      stub: stub.stub,
+    });
+    expect(existsSync(join(output, "raw", "agy.jsonl"))).toBe(true);
+    const parsed = readJson<ResultFile & { status: string; result: string }>(
+      join(output, "result.json"),
+    );
+    expect(parsed.executor.name).toBe("agy");
+    expect(parsed.status).toBe("succeeded");
+    expect(parsed.result).toBe("agy stub response");
+    expect(parsed.raw_trace).toBe("raw/agy.jsonl");
+    expect(parsed.skill_usage?.files_read).toEqual([".agents/skills/box/SKILL.md"]);
+    expect(parsed.skill_usage?.read).toBe(true);
+    expect(parsed.skill_usage?.invalid_run).toBe(false);
+  });
+
+  test("without_skill ではスキルを配置せず汚染チェック clean で完了する", async () => {
+    const stub = makeStub();
+    const output = join(tempDir("skill-eval-agy-without-"), "run-1");
+    await runEval({
+      executor: "agy",
+      config: "without_skill",
+      prompt: "baseline prompt",
+      output,
+      stub: stub.stub,
+    });
+    expect(readFileSync(join(output, "contamination.txt"), "utf8")).toContain("verdict: clean");
+  });
+});
