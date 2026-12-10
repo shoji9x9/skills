@@ -285,25 +285,28 @@ gh api --paginate repos/<owner>/<repo>/issues/<番号>/comments \
 
    - Antigravity CLI: 組み込みのレビュー用コマンドを持たないので、実装した会話から切り離した新しい会話として `agy -p`（ヘッドレスモード）を実行する（[Headless mode](https://antigravity.google/docs/cli/headless)）。
      子の `agy -p` は、terminal sandbox の外で `git` 実行の許可がある環境から起動する（agy 1.5.27 のセッション内から `git diff` とファイル読み取りが動くことを実測した）。
+     子の `agy -p` には `--dangerously-skip-permissions` を付けず、ファイル編集・`git commit`・`git push`・`gh` など読み取りと `git` の参照以外の許可を与えない。`--mode=plan` は `--disable-slash-commands` と併用すると無効になることを実測した。
      プロジェクトに Hook（kaizen の Stop Hook など）があると、レビュー用の会話でも Hook が動き、別の会話の記録（kaizen が `.kaizen/` の下に作る、抽出していない記録を表すファイル）を残すことがある。
      その後の commit がそのファイルで止まったときは、kaizen の手順に従い、レビュー用の会話の記録から抽出するか、抽出する学びが無いと確かめてファイルを消す。
      初回は `git fetch origin <PR のベースブランチ>` の後に下の 1 つ目のコマンドを使う。
-     2 回目からは、前の回の指摘と対応を作業ツリーの外の一時ファイル（`mktemp` など）に書き出し、そのパスを渡して下の 2 つ目のコマンドを使う（クォートや記号を含む指摘でシェルが失敗するのを防ぐ）。
+     2 回目からは、`mktemp -d` で作業ツリーの外に専用の一時ディレクトリを作って前の回の指摘と対応を書き出し、`--add-dir <一時ディレクトリ>` を添えて下の 2 つ目のコマンドを使う（クォートや記号を含む指摘でシェルが失敗するのを防ぎ、作業ツリー外の読み取りの許可拒否を避ける）。
      `--effort=<effort>` は、pr-finalize-loop で段階の effort を渡すときだけ付ける（pr-review-handle では付けない。[Effort command](https://antigravity.google/docs/cli/commands/effort)）。
      `--effort` の値が未対応か、使用中のモデルが effort を調整できないときは、`agy` が終了コード 1 で終わり、`invalid model selection` や `has no "<effort>" effort` のようなメッセージを出す（agy 1.5.27 で実測）。
-     このメッセージで終了コード 1 になったときだけ、エージェントはレビューの失敗として止まらず、pr-finalize-loop の手順に従って対応する段階に変えるか、`--effort` を外して実行し直す。その他の終了コード 1（認証や通信の失敗など）はレビューの失敗として止まる。
+     このメッセージで終了コード 1 になったときだけ、エージェントはレビューの失敗として止まらず、pr-finalize-loop の手順に従う。最初の段階なら対応する段階に変えるか `--effort` を外して実行し直し、段階を下げるときに今の段階より下に対応している段階が無ければ「最大反復到達」で止まる。その他の終了コード 1（認証や通信の失敗など）はレビューの失敗として止まる。
      次の 4 つをすべて確かめ、1 つでも欠けていればレビューしたことにせず止まる。
      終了コードが 0 である（時間切れを含む失敗は 0 以外で終わり、agy 1.5.27 では時間切れが 3）。
      出力にレビューしたファイルの一覧と指摘の節があり、対象のファイルが一覧に入っている。
      stderr に `git` やファイル読み取りの許可拒否が無い（ヘッドレスモードでは拒否されても終了コード 0 で終わり stderr に通知が出る。[Headless mode](https://antigravity.google/docs/cli/headless)）。
      レビューの後も `git status --porcelain` が空（手順 1 で空であることを確かめている）で、HEAD の SHA が変わっていない。
+     Hook が `.gitignore` に載っていない決まったパスのファイルを残したときは、Hook の設定（`.agents/hooks.json` など）に照らして Hook の出力だと確かめて取り除き、それ以外の変化が無いことを確かめる。
+     なお、この確認は作業ツリーと HEAD の変化だけを確かめるので、外部への送信や作業ツリー外への書き込みは上の権限の制限で防ぐ。
 
      ```bash
      # 初回（PR 全体の差分）
      agy --print-timeout=15m --disable-slash-commands [--effort=<effort>] -p 'Review only the changes in origin/<PR のベースブランチ>...HEAD. Inspect the diff with git diff origin/<PR のベースブランチ>...HEAD and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. Output a Files Reviewed section listing every file you reviewed and a Findings section reporting each finding with file path, line number, and concrete reason.'
 
      # 2 回目以降（前の記録の SHA から HEAD まで）
-     agy --print-timeout=15m --disable-slash-commands [--effort=<effort>] -p 'Review only the changes in <前の記録の SHA>..HEAD. Inspect the diff with git diff <前の記録の SHA>..HEAD and read related files as needed. Read the previous findings and responses from <一時ファイルのパス>. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. Output a Files Reviewed section listing every file you reviewed and a Findings section reporting each finding with file path, line number, and concrete reason.'
+     agy --print-timeout=15m --disable-slash-commands --add-dir <一時ディレクトリ> [--effort=<effort>] -p 'Review only the changes in <前の記録の SHA>..HEAD. Inspect the diff with git diff <前の記録の SHA>..HEAD and read related files as needed. Read the previous findings and responses from <一時ファイルのパス>. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. Output a Files Reviewed section listing every file you reviewed and a Findings section reporting each finding with file path, line number, and concrete reason.'
      ```
 
 3. 同梱のスクリプトで、記録を PR のトップレベルのコメントとして投稿する。
