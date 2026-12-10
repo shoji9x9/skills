@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 開発用: スキルの eval の prompt を 1 件、Claude Code か Codex で実行する。
+# 開発用: スキルの eval の prompt を 1 件、Claude Code・Codex・Antigravity CLI のどれかで実行する。
 # 実行先は、隔離した使い捨ての空のプロジェクトにする。eval のファイル操作がこのリポジトリに及ばないようにするためである。
 # 回帰テストのベンチマークを作るのに使う（docs/skill-development.md「回帰テストを実行する」）。
 #
@@ -21,10 +21,10 @@
 # 意図があいまいでない prompt を渡し、スキルが機能を減らしても動くようにする。
 # docs/skill-development.md「eval 環境の前提（runtime / repo / 非対話）」を参照する。
 #
-# executor の取り決め: `--executor claude-code|codex` でベンダーの CLI を選ぶ。
-# どちらを選んでも、result.json / timing.json / outputs/response.md は同じ形で出す。
+# executor の取り決め: `--executor claude-code|codex|agy` でベンダーの CLI を選ぶ。
+# どれを選んでも、result.json / timing.json / outputs/response.md は同じ形で出す。
 # ベンダー固有の trace は raw/ に置き、読む側はそれに依存しない。
-# Codex のスキルは、Codex 本来のリポジトリの範囲 `.agents/skills` にインストールする。
+# Codex と Antigravity CLI のスキルは、リポジトリの範囲 `.agents/skills` にインストールする。
 # その SKILL.md を prompt に埋め込むことはしない。
 #
 # ベースラインの健全性（`--config without_skill`）: cwd とスキルのインストールを隔離するだけでは足りない。
@@ -55,7 +55,7 @@
 set -euo pipefail
 
 usage() {
-	echo "Usage: $0 --skill <name> --prompt <text> --config <with_skill|without_skill> --out <dir> [--executor <claude-code|codex>] [--model <model>] [--reasoning-effort <effort>] [--eval-id <id>] [--eval-name <name>] [--repo <path>] [--fixture <dir>] [--reuse-baseline <run-dir>]" >&2
+	echo "Usage: $0 --skill <name> --prompt <text> --config <with_skill|without_skill> --out <dir> [--executor <claude-code|codex|agy>] [--model <model>] [--reasoning-effort <effort>] [--eval-id <id>] [--eval-name <name>] [--repo <path>] [--fixture <dir>] [--reuse-baseline <run-dir>]" >&2
 	exit 2
 }
 
@@ -134,9 +134,9 @@ esac
 	exit 2
 }
 case "$executor" in
-claude-code | codex) ;;
+claude-code | codex | agy) ;;
 *)
-	echo "executor must be claude-code|codex" >&2
+	echo "executor must be claude-code|codex|agy" >&2
 	exit 2
 	;;
 esac
@@ -198,6 +198,7 @@ reuse_helper="${repo}/scripts/eval/baseline/reuse-skill-eval-baseline.ts"
 case "${executor}" in
 claude-code) executor_binary="claude" ;;
 codex) executor_binary="codex" ;;
+agy) executor_binary="agy" ;;
 esac
 if [ -n "${SKILL_EVAL_CLI_VERSION:-}" ]; then
 	cli_version="${SKILL_EVAL_CLI_VERSION}"
@@ -424,7 +425,7 @@ installed_skills+=(${required_skills[@]+"${required_skills[@]}"})
 if [ "${#installed_skills[@]}" -gt 0 ]; then
 	case "${executor}" in
 	claude-code) skill_home="${proj}/.claude/skills" ;;
-	codex) skill_home="${proj}/.agents/skills" ;;
+	codex | agy) skill_home="${proj}/.agents/skills" ;;
 	esac
 	mkdir -p -- "${skill_home}"
 	for installed_skill in "${installed_skills[@]}"; do
@@ -490,6 +491,13 @@ codex)
 	[ -n "${model}" ] && executor_args+=(--model "${model}")
 	[ -n "${reasoning_effort}" ] && executor_args+=(--config "model_reasoning_effort=\"${reasoning_effort}\"")
 	executor_args+=("${prompt}")
+	;;
+agy)
+	raw_trace="${out}/raw/agy.jsonl"
+	executor_args=(--output-format stream-json --dangerously-skip-permissions)
+	[ -n "${model}" ] && executor_args+=(--model "${model}")
+	[ -n "${reasoning_effort}" ] && executor_args+=(--effort "${reasoning_effort}")
+	executor_args+=(-p "${prompt}")
 	;;
 esac
 

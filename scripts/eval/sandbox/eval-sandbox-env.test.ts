@@ -98,6 +98,7 @@ const claudeKeys = [
 ];
 // CODEX_HOME は、Codex の run では sandbox が自分で設定するので、ここでは Claude Code の run に渡らないことだけを確かめる。
 const codexKeys = ["OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL"];
+const agyKeys = ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI"];
 
 describe.concurrent("run に渡す環境変数", () => {
   test("許可リストの外は渡さず、許可リストの中は渡す（起動の前の確認と run の両方で）", async () => {
@@ -116,8 +117,9 @@ describe.concurrent("run に渡す環境変数", () => {
   });
 
   test.each([
-    ["claude-code", "claude", [claudeKeys, [...codexKeys, "CODEX_HOME"]]],
-    ["codex", "codex", [codexKeys, claudeKeys]],
+    ["claude-code", "claude", [claudeKeys, [...codexKeys, "CODEX_HOME", ...agyKeys]]],
+    ["codex", "codex", [codexKeys, [...claudeKeys, ...agyKeys]]],
+    ["agy", "agy", [agyKeys, [...claudeKeys, ...codexKeys, "CODEX_HOME"]]],
   ] as const)("%s では、そのベンダーの API キーだけを渡す", async (vendor, cli, [own, other]) => {
     const keys = (names: readonly string[], value: string) =>
       Object.fromEntries(names.map((name) => [name, value]));

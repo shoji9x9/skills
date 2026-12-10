@@ -75,6 +75,56 @@ describe.concurrent("bwrap に渡す引数", () => {
     if (bwrapArgs === null) throw new Error("bwrap が呼ばれていない");
     expect(flagValues(bwrapArgs, "--tmpfs").includes(runtimeDir)).toBe(hidden);
   });
+
+  test("agy では ~/.gemini を tmpfs で隠し、antigravity-oauth-token だけを読み取り専用で戻す", async () => {
+    const { result, bwrapArgs, home } = await sandbox(["--version"], {
+      cli: "agy",
+      vendor: "agy",
+      homeFiles: {
+        ...allowedFiles,
+        ".gemini/antigravity-cli/antigravity-oauth-token": "dummy-token\n",
+        ".gemini/antigravity-cli/brain/session-1/log.jsonl": "secret\n",
+        ".gemini/antigravity-cli/settings.json": "{}\n",
+      },
+      env: { EVAL_SANDBOX_NET: "off" },
+    });
+    expect(result.status, result.stderr).toBe(0);
+    if (bwrapArgs === null) throw new Error("bwrap が呼ばれていない");
+    expect(flagValues(bwrapArgs, "--tmpfs")).toContain(join(home, ".gemini"));
+    const roBindTargets = flagValues(bwrapArgs, "--ro-bind", 2);
+    expect(roBindTargets).toContain(join(home, ".gemini/antigravity-cli/antigravity-oauth-token"));
+    expect(roBindTargets).not.toContain(join(home, ".gemini/antigravity-cli/brain"));
+    expect(roBindTargets).not.toContain(join(home, ".gemini/antigravity-cli/settings.json"));
+  });
+
+  test("claude-code では antigravity-oauth-token を戻さず、agy はホストに ~/.gemini が無くても tmpfs を張る", async () => {
+    const claudeRun = await sandbox(["--version"], {
+      cli: "claude",
+      vendor: "claude-code",
+      homeFiles: {
+        ...allowedFiles,
+        ".gemini/antigravity-cli/antigravity-oauth-token": "dummy-token\n",
+      },
+      env: { EVAL_SANDBOX_NET: "off" },
+    });
+    expect(claudeRun.result.status, claudeRun.result.stderr).toBe(0);
+    if (claudeRun.bwrapArgs === null) throw new Error("bwrap が呼ばれていない");
+    expect(flagValues(claudeRun.bwrapArgs, "--ro-bind", 2)).not.toContain(
+      join(claudeRun.home, ".gemini/antigravity-cli/antigravity-oauth-token"),
+    );
+
+    const agyNoGemini = await sandbox(["--version"], {
+      cli: "agy",
+      vendor: "agy",
+      homeFiles: allowedFiles,
+      env: { EVAL_SANDBOX_NET: "off" },
+    });
+    expect(agyNoGemini.result.status, agyNoGemini.result.stderr).toBe(0);
+    if (agyNoGemini.bwrapArgs === null) throw new Error("bwrap が呼ばれていない");
+    expect(flagValues(agyNoGemini.bwrapArgs, "--tmpfs")).toContain(
+      join(agyNoGemini.home, ".gemini"),
+    );
+  });
 });
 
 describe.concurrent("--verify の stage 5（スタブでホストの上で実行する）", () => {

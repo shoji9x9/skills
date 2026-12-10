@@ -12,6 +12,7 @@ import {
   loadSkillContentIndex,
   metadataSplitOf,
   normalizeTrace,
+  parseAgyTrace,
   parseClaudeTrace,
   parseCodexTrace,
   type SkillContentIndex,
@@ -1570,5 +1571,193 @@ describe("eval_metadata.json に書く split", () => {
     expect(() => metadataSplitOf({ id: 3, split })).toThrow(
       /eval id 3 の split が improve か judge でない/u,
     );
+  });
+});
+
+function agyToolDone(
+  toolName: string,
+  parameters: Record<string, unknown>,
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    event: "step_update",
+    step_update: {
+      state: "DONE",
+      step_type: "tool",
+      tool_name: toolName,
+      tool_info: { name: toolName, parameters, ...extra },
+    },
+  };
+}
+
+function agyStreamSample(): string {
+  return claudeStream([
+    { event: "init", init: { cwd: "/tmp/proj" } },
+    {
+      event: "step_update",
+      step_update: { state: "ACTIVE", step_type: "tool", tool_name: "read_file" },
+    },
+    agyToolDone(
+      "read_file",
+      { Path: "/tmp/proj/.agents/skills/box/SKILL.md" },
+      { output: "10 lines" },
+    ),
+    agyToolDone(
+      "run_command",
+      { CommandLine: "cat .agents/skills/box/references/a.md" },
+      { output: "Command exited with code 0.\n\nCommand output:\nok\n" },
+    ),
+    {
+      event: "result",
+      result: {
+        status: "SUCCESS",
+        response: "agy ok",
+        num_turns: 1,
+        usage: {
+          input_tokens: 100,
+          output_tokens: 20,
+          thinking_tokens: 10,
+          cache_read_tokens: 50,
+        },
+      },
+    },
+  ]);
+}
+
+describe("parseAgyTrace と agy の正規化", () => {
+  test("stream-json の init・tool 完了・result から応答・usage・ツール数・skill_usage を正規化する", () => {
+    const normalized = normalizeTrace({
+      executor: "agy",
+      rawText: agyStreamSample(),
+      exitCode: 0,
+      durationMs: 500,
+      skill: "box",
+      config: "with_skill",
+    });
+    expect(normalized.result.status).toBe("succeeded");
+    expect(normalized.result.result).toBe("agy ok");
+    expect(normalized.result.usage).toEqual({
+      input_tokens: 100,
+      cached_input_tokens: 50,
+      cache_write_input_tokens: 0,
+      output_tokens: 20,
+      reasoning_output_tokens: 10,
+      total_tokens: 170,
+    });
+    expect(normalized.metrics.tool_calls).toEqual({ read_file: 1, run_command: 1 });
+    expect(normalized.metrics.total_tool_calls).toBe(2);
+    expect(normalized.result.skill_usage?.files_read).toEqual([
+      ".agents/skills/box/SKILL.md",
+      ".agents/skills/box/references/a.md",
+    ]);
+    expect(normalized.result.skill_usage?.read).toBe(true);
+    expect(normalized.result.skill_usage?.invalid_run).toBe(false);
+  });
+
+  test("失敗した run_command と tool_info.error は読み取りの証拠に数えずエラーに数える", () => {
+    const rawText = claudeStream([
+      { event: "init", init: { cwd: "/tmp/proj" } },
+      agyToolDone(
+        "run_command",
+        { CommandLine: "cat .agents/skills/box/SKILL.md" },
+        { output: "Command exited with code 1.\n\nCommand output:\nNo such file\n" },
+      ),
+      agyToolDone(
+        "view_file",
+        { AbsolutePath: "/tmp/proj/.agents/skills/box/SKILL.md" },
+        { error: "not found" },
+      ),
+      {
+        event: "result",
+        result: {
+          status: "SUCCESS",
+          response: "done",
+          usage: { input_tokens: 5, output_tokens: 2 },
+        },
+      },
+    ]);
+    const normalized = normalizeTrace({
+      executor: "agy",
+      rawText,
+      exitCode: 0,
+      durationMs: 100,
+      skill: "box",
+      config: "without_skill",
+    });
+    expect(normalized.result.skill_usage?.files_read).toEqual([]);
+    expect(normalized.result.skill_usage?.unexpected_read).toBe(false);
+    expect(normalized.metrics.errors_encountered).toBe(2);
+  });
+
+  test("切り詰めヘッダ付きの run_command 終了コード 0 と空の tool_info.error は正常読み取りとして扱う", () => {
+    const truncated =
+      "The tool's output was truncated due to being too long.\n\nHere is a preview with the middle of the output truncated:\nCommand exited with code 0.\n\nCommand output:\nbody\n";
+    const rawText = claudeStream([
+      { event: "init", init: {} },
+      agyToolDone(
+        "run_command",
+        { CommandLine: "cat .agents/skills/box/SKILL.md" },
+        { output: truncated, error: null },
+      ),
+      agyToolDone(
+        "grep_search",
+        { SearchPath: ".agents/skills/box/references/a.md" },
+        { output: "hit", error: "" },
+      ),
+      { event: "result", result: { status: "SUCCESS", response: "ok", usage: {} } },
+    ]);
+    const normalized = normalizeTrace({
+      executor: "agy",
+      rawText,
+      exitCode: 0,
+      durationMs: 50,
+      skill: "box",
+      config: "with_skill",
+    });
+    expect(normalized.metrics.errors_encountered).toBe(0);
+    expect(normalized.result.skill_usage?.files_read).toEqual([
+      ".agents/skills/box/SKILL.md",
+      ".agents/skills/box/references/a.md",
+    ]);
+  });
+
+  test("単一 JSON 出力では tool_calls を省き skill_usage の判定軸を null にする", () => {
+    const rawText = `${JSON.stringify({
+      conversation_id: "c1",
+      status: "SUCCESS",
+      response: "single json",
+      num_turns: 1,
+      usage: { input_tokens: 10, output_tokens: 5, cache_read_tokens: 2, thinking_tokens: 1 },
+    })}\n`;
+    const normalized = normalizeTrace({
+      executor: "agy",
+      rawText,
+      exitCode: 0,
+      durationMs: 100,
+      skill: "box",
+      config: "with_skill",
+    });
+    expect(normalized.result.status).toBe("succeeded");
+    expect(normalized.metrics.tool_calls).toBeUndefined();
+    expect(normalized.result.skill_usage?.read).toBeNull();
+  });
+
+  test("status が SUCCESS 以外なら exit 0 でも失敗として扱う", () => {
+    const rawText = `${JSON.stringify({ event: "result", result: { status: "ERROR", response: "err" } })}\n`;
+    const normalized = normalizeTrace({ executor: "agy", rawText, exitCode: 0, durationMs: 10 });
+    expect(normalized.result.status).toBe("failed");
+    expect(normalized.normalizationError).toMatch(/fatal error/u);
+  });
+
+  test.each([
+    ["空のトレース", "", /Agy trace is empty/u],
+    ["JSON でない行", "not-json\n", /Agy trace line 1 is not JSON/u],
+    [
+      "result が無い",
+      `${JSON.stringify({ event: "init", init: { cwd: "/tmp" } })}\n`,
+      /no result event/u,
+    ],
+  ])("%s で例外を投げる", (_label, rawText, pattern) => {
+    expect(() => parseAgyTrace(rawText)).toThrow(pattern);
   });
 });

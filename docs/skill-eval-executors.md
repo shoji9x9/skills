@@ -1,12 +1,12 @@
 # スキル評価の executor の仕様
 
-`scripts/eval/run/run-skill-eval.sh` は同じ `evals/<name>/evals.json` を Claude Code と Codex で実行し、executor 固有の出力を共通 artifact へ正規化する。
+`scripts/eval/run/run-skill-eval.sh` は同じ `evals/<name>/evals.json` を Claude Code・Codex・Antigravity CLI で実行し、executor 固有の出力を共通 artifact へ正規化する。
 Anthropic バージョン `skill-creator` と既存の集計・viewer は変更しない。
 
 ## Executor の選択
 
-`--executor claude-code|codex` で選ぶ。エージェントが実行を始めるときは、その作業をしているエージェントと同じ executor を選ぶ。
-Codex のセッションなら `--executor codex`、Claude Code のセッションなら `--executor claude-code` にする。
+`--executor claude-code|codex|agy` で選ぶ。エージェントが実行を始めるときは、その作業をしているエージェントと同じ executor を選ぶ。
+Codex のセッションなら `--executor codex`、Claude Code のセッションなら `--executor claude-code`、Antigravity CLI のセッションなら `--executor agy` にする。
 評価する環境と普段使う環境をそろえ、別のベンダーの利用枠を意図せず使わないためである。
 ユーザーが executor を指定した場合と、スキルが executor を指定している場合は、そちらに従う。GitHub Copilot のように対応する executor が無い環境では、推測せずユーザーに確認する。
 
@@ -26,7 +26,7 @@ scripts/eval/run/run-skill-eval.sh \
   --out tests/<name>/iteration-N/eval-<id>/with_skill/run-1
 ```
 
-`--fixture`、`with_skill|without_skill`、`--model` の扱いは、どちらの executor でも同じである。
+`--fixture`、`with_skill|without_skill`、`--model` の扱いは、どの executor でも同じである。
 fixture のルートに実行できる `setup.sh` があれば、fixture をコピーした後、executor を起動する前に実行する。0 以外で終了したら、run を失敗として扱い、exit 1 で止める。
 `--eval-id` を渡すと、`evals.json` の assertion を読み、`eval-<id>/eval_metadata.json` を作る。viewer が以前の配置でも読めるように、run の下にもコピーを置く。
 
@@ -46,7 +46,7 @@ tests/<skill>/iteration-N/
     │   ├── outputs/
     │   │   ├── response.md
     │   │   └── metrics.json
-    │   ├── raw/<executor>.jsonl      # 両 executor ともイベント列
+    │   ├── raw/<executor>.jsonl      # 各 executor のイベント列
     │   ├── result.json
     │   ├── timing.json
     │   ├── grading.json             # 採点工程が生成
@@ -78,14 +78,14 @@ tests/<skill>/iteration-N/
 prompt、対象の assertion、fixture、`requires_skills`（名前と、置いた内容のハッシュ）、executor、model、reasoning effort、CLI と harness のバージョン。
 `without_skill` の `--reuse-baseline` は、fingerprint が一致し成果物がそろっていることを確かめてから、前の run を再利用する。run の中にシンボリックリンクか、通常のファイルとディレクトリ以外（FIFO・socket など）があれば、再利用しない。再利用した run には `baseline-reuse.json` を足す。
 この確認は、確かめてからコピーし終えるまでの間に、前の run と再利用の先を別の処理が書き換えないことを前提にする。eval の run は同じ利用者が手元で順に実行するので、並行して書き換える処理は無い。
-`scripts/eval/run/normalize-skill-eval-result.ts` とそのテストが、どちらの executor でも必須のフィールドがあることと、token の数え方がそろっていることを確かめる。
+`scripts/eval/run/normalize-skill-eval-result.ts` とそのテストが、どの executor でも必須のフィールドがあることと、token の数え方がそろっていることを確かめる。
 `outputs/metrics.json` の `tool_calls` と `total_tool_calls` は、raw trace から数えられる run にだけ置く。
 ツールの記録を持たない trace（古い `--output-format json` の、`result` イベントが 1 つだけのもの）では、`0` で埋めずに省く。
 `files_created` は、run の前の fixture のファイル一覧と、run の後に `project-files/` に保存できた成果物の差分から作る。もとからある fixture のファイルと、サイズの上限などで保存しなかったファイルは含めない。
 
 raw trace は、調査と決定論的な採点に使う。集計と viewer は、ベンダーごとに違う raw の形に依存しない。
 次の場合は、CLI が 0 で終了していても、正規化を失敗として扱い、runner を 0 以外で終了させる。
-Codex の `item.type=error` か `turn.failed`、Claude Code の `is_error`、raw を解析できない、最後の応答が無い、のどれかに当たる場合である。
+Codex の `item.type=error` か `turn.failed`、Claude Code の `is_error`、Antigravity CLI の `status` が `SUCCESS` 以外、raw を解析できない、最後の応答が無い、のどれかに当たる場合である。
 正規化に失敗した run は、CLI の終了コードに関わらず exit 5 で終わる。CLI の値は、stdout の `done` の行の `cli_rc=` に残る。正規化が `result.json` を書けたときは、その `exit_code` にも残る。
 終了コードの一覧は、`run-skill-eval.sh` の冒頭のコメントにある。
 
@@ -95,9 +95,14 @@ Codex の `item.type=error` か `turn.failed`、Claude Code の `is_error`、raw
 ## Native skill と隔離
 
 - Claude Code: `with_skill` だけ使い捨て project の `.claude/skills/<name>` に bundle をコピーする。
-- Codex: `with_skill` だけ `.agents/skills/<name>` にコピーする。`SKILL.md` 本文の prompt 注入はしない。
-- `without_skill`: どちらも対象スキルの bundle をコピーしない。
-- eval が宣言した `requires_skills` は、両 executor・両 configuration で同じ場所へコピーする（宣言の書き方は [`skill-development.md`](skill-development.md)「eval 実行の隔離（必須）」にある）。
+- Codex・Antigravity CLI: `with_skill` だけ `.agents/skills/<name>` にコピーする。`SKILL.md` 本文の prompt 注入はしない。
+- `without_skill`: どれも対象スキルの bundle をコピーしない。
+- eval が宣言した `requires_skills` は、すべての executor・両 configuration で同じ場所へコピーする（宣言の書き方は [`skill-development.md`](skill-development.md)「eval 実行の隔離（必須）」にある）。
+
+Antigravity CLI（`agy`）は、`--output-format stream-json --dangerously-skip-permissions -p '<prompt>'` で実行し、`raw/agy.jsonl` にイベント列を残す。
+Bubblewrap は `~/.gemini` 全体を tmpfs で隠し、`~/.gemini/antigravity-cli/brain` の過去の記録と、`~/.gemini` 配下の設定・グローバルスキルを eval から見えなくする。
+`agy` の実行のときだけ、起動の認証に要る `~/.gemini/antigravity-cli/antigravity-oauth-token` を読み取り専用で戻し、Google の API ホストと Gemini 向けの環境変数だけを許可リストで渡す。
+Claude Code の `.credentials.json` と同様、起動用のトークン自体は eval 内のエージェントから読み取れる残留リスクがある。
 
 Codex は `--ephemeral --ignore-user-config --ignore-rules` で実行する。
 Bubblewrap は、デフォルトの `~/.codex` と、`CODEX_HOME` が指す状態のディレクトリにある、ユーザー設定・履歴・global skills を隠す。

@@ -28,12 +28,20 @@ if [[ "$args" == *EXPECT_REVIEW_ENV_CLEARED* ]]; then test -z "\${SKILLS_REVIEW_
 if [[ "$args" == *EXPECT_USER_CONFIG_IGNORED* ]]; then test "\${SHOJI9X9_SKILLS_IGNORE_USER_CONFIG-}" = 1; fi
 if [[ "$args" == *EXPECT_CREATE_FILE* ]]; then printf 'generated\n' >generated.txt; fi
 if [[ "$args" == *EXPECT_WITH_SKILL* ]]; then
-  if [ "$1" = "exec" ]; then test -f .agents/skills/box/SKILL.md; else test -f .claude/skills/box/SKILL.md; fi
+  if [ "$1" = "exec" ] || [ "\${EVAL_SANDBOX_VENDOR:-}" = "agy" ]; then test -f .agents/skills/box/SKILL.md; else test -f .claude/skills/box/SKILL.md; fi
 else
   test ! -e .agents/skills/box/SKILL.md
   test ! -e .claude/skills/box/SKILL.md
 fi
-if [ "$1" = "exec" ]; then
+if [ "\${EVAL_SANDBOX_VENDOR:-}" = "agy" ]; then
+  [[ " $args " == *" --output-format stream-json "* ]]
+  [[ " $args " == *" --dangerously-skip-permissions "* ]]
+  printf '%s\n' '{"event":"init","init":{"cwd":"/tmp/proj"}}'
+  if [[ "$args" == *EXPECT_WITH_SKILL* ]]; then
+    printf '%s\n' '{"event":"step_update","step_update":{"state":"DONE","step_type":"tool","tool_name":"read_file","tool_info":{"name":"read_file","parameters":{"Path":".agents/skills/box/SKILL.md"},"output":"name: box"}}}'
+  fi
+  printf '%s\n' '{"event":"result","result":{"status":"SUCCESS","response":"agy stub response","num_turns":1,"usage":{"input_tokens":10,"output_tokens":4,"thinking_tokens":2,"cache_read_tokens":3}}}'
+elif [ "$1" = "exec" ]; then
   [[ " $args " == *" --approve-for-me "* ]]
   [[ " $args " != *" --sandbox "* ]]
   if [[ "$args" == *EXPECT_CODEX_SURFACE_EMPTY* ]]; then
