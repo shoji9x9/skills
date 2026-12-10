@@ -274,7 +274,7 @@ gh api --paginate repos/<owner>/<repo>/issues/<番号>/comments \
      PR の番号を渡さないと、upstream との差分をレビューする。push した後はこの差分が空になり、PR の変更をレビューしないまま指摘 0 件になる。
      2 回目からの差分の範囲は、引数の説明（前の記録の SHA から HEAD まで）として渡す。
    - Codex: `git fetch origin <PR のベースブランチ>` の後に、`codex review --base origin/<PR のベースブランチ>`。`--base` の意味は、ローカルの `codex review --help` でも確かめる（[OpenAI Developers](https://developers.openai.com/codex/cli/reference)）。
-     手元のベースブランチは古いことがあり、そのまま渡すと PR に無い変更まで差分に入る。下の Copilot CLI と Antigravity CLI の `<base>` にも、同じように fetch した `origin/<PR のベースブランチ>` を渡す。
+     手元のベースブランチは古いことがあり、そのまま渡すと PR に無い変更まで差分に入る。下の Copilot CLI の `<base>` にも、同じように fetch した `origin/<PR のベースブランチ>` を渡す。
      2 回目からは、`--base` に前の記録の SHA を渡す。
    - GitHub Copilot CLI: 次のコマンドを使う（[GitHub Docs](https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/run-cli-programmatically#code-review-a-branch)）。
      2 回目からは、`<base>` に前の記録の SHA を渡す。
@@ -284,12 +284,23 @@ gh api --paginate repos/<owner>/<repo>/issues/<番号>/comments \
      ```
 
    - Antigravity CLI: 組み込みのレビュー用コマンドを持たないので、実装した会話から切り離した新しい会話として `agy -p`（ヘッドレスモード）を実行する（[Headless mode](https://antigravity.google/docs/cli/headless)）。
-     初回は `<diff の範囲>` を `origin/<PR のベースブランチ>...HEAD` にし、2 回目からは `<前の記録の SHA>..HEAD` にして、前の回の指摘と対応も指示に含める。
-     `--effort` に対応したモデルなら `--effort=<effort>` を付けられる（[Effort command](https://antigravity.google/docs/cli/commands/effort)）。対応していないモデルでは `--effort` を省く。
-     対象を指定する構文を持たず、ヘッドレスモードで許可の無いツール呼び出しが拒否されても終了コード 0 で終わることがあるので、出力のレビューしたファイルの一覧と stderr に `git` やファイル読み取りの拒否が無いことで、指定した対象に当たったことを確かめる。確かめられないときは、レビューしたことにせず止まる。
+     子の `agy -p` は、terminal sandbox の外で `git` 実行の許可がある環境から起動する（agy 1.5.27 のセッション内から `git diff` とファイル読み取りが動くことを実測した）。
+     初回は `git fetch origin <PR のベースブランチ>` の後に、`<diff の範囲>` を `origin/<PR のベースブランチ>...HEAD` にする。
+     2 回目からは、`<diff の範囲>` を `<前の記録の SHA>..HEAD` にし、前の回の指摘と対応も指示に含める。
+     `--effort` に対応したモデルなら `--effort=<effort>` を付けられる（[Effort command](https://antigravity.google/docs/cli/commands/effort)）。
+     未対応の段階や調整できないモデルでは 0 以外で終わるので（agy 1.5.27 で実測）、`agy -p '/effort'` で確認するか、未対応なら `--effort` を省く。
+     次の 4 つをすべて確かめ、1 つでも欠けていればレビューしたことにせず止まる。
+     終了コードが 0 である（時間切れを含む失敗は 0 以外で終わり、agy 1.5.27 では時間切れが 3）。
+     出力にレビューしたファイルの一覧と指摘の節があり、対象のファイルが一覧に入っている。
+     stderr に `git` やファイル読み取りの許可拒否が無い（ヘッドレスモードでは拒否されても終了コード 0 で終わり stderr に通知が出る：[Headless mode](https://antigravity.google/docs/cli/headless)）。
+     レビューの前後で `git status --porcelain` と HEAD の SHA が変わっていない。
 
      ```bash
-     agy --print-timeout=15m --disable-slash-commands [--effort=<effort>] -p 'Review only the changes in <diff の範囲>. Inspect the diff with git diff <diff の範囲> and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. List the files you reviewed and report each finding with file path, line number, and concrete reason.'
+     # 初回（PR 全体の差分）
+     agy --print-timeout=15m --disable-slash-commands [--effort=<effort>] -p 'Review only the changes in origin/<PR のベースブランチ>...HEAD. Inspect the diff with git diff origin/<PR のベースブランチ>...HEAD and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. Output a Files Reviewed section listing every file you reviewed and a Findings section reporting each finding with file path, line number, and concrete reason.'
+
+     # 2 回目以降（前の記録の SHA から HEAD まで）
+     agy --print-timeout=15m --disable-slash-commands [--effort=<effort>] -p 'Review only the changes in <前の記録の SHA>..HEAD. Inspect the diff with git diff <前の記録の SHA>..HEAD and read related files as needed. Previous findings and responses: <前の回の指摘と対応>. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. Output a Files Reviewed section listing every file you reviewed and a Findings section reporting each finding with file path, line number, and concrete reason.'
      ```
 
 3. 同梱のスクリプトで、記録を PR のトップレベルのコメントとして投稿する。

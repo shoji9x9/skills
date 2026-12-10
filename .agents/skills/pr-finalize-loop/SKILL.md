@@ -323,8 +323,9 @@ Node.js が無いときは、次の 3 つのファイルがどれも無いこと
 
 effort を指定できるのは、次の 3 つである。effort は高い順に max・xhigh・high・medium・low である。
 `review_tool: local` で Claude Code の `/code-review <effort>` を使う場合と、`review_tool: claude-code-action` の場合である。
-`review_tool: local` で Antigravity CLI の `agy --effort=<effort>` を使う場合も、使用中のモデルが `--effort` を受け付けるなら effort を指定できる。
-Antigravity CLI で使用中のモデルが `--effort` を受け付けないときは、`--effort` を付けずに実行し、effort を指定できないツールとして扱う。
+`review_tool: local` で Antigravity CLI の `agy --effort=<effort>` を使う場合も、同じ 5 段階のうち使用中のモデルが対応する段階を指定できる（[Effort command](https://antigravity.google/docs/cli/commands/effort)）。
+未対応の段階や調整できないモデルでは `agy` がエラーで 0 以外で終わる（agy 1.5.27 で実測）。
+調整できないモデルでは `--effort` を付けずに実行し、effort を指定できないツールとして扱う。モデルが対応する段階だけを使い、対応していない段階は飛ばす。
 それ以外の依頼の方法は、effort を指定できないツールとして扱う。Copilot の `requested_reviewers`、`@claude review`・`@codex review` の mention、`codex review`、Copilot CLI がこれに当たる。
 `references/review-tool.md` の依頼の手順に、これらに effort を渡す方法が無いからである。
 手順に無い語を依頼に足して effort を渡そうとしない（`@codex review` に `review` 以外の語を足すと別の動作になることは、同じファイルに書いてある）。

@@ -316,11 +316,14 @@ Issue ごとの専用の worktree で、`issue-start <Issue URL> --pr` と同じ
   ```
 
 - Antigravity CLI: 組み込みのレビュー用コマンドを持たないので、実装した会話から切り離した新しい会話として `agy -p`（ヘッドレスモード）を実行する（[Headless mode](https://antigravity.google/docs/cli/headless)）。
-  ファイルの編集・commit・push・GitHub への投稿をしないことと、レビューしたファイルの一覧を出すことを指示に含め、タイムアウトを付ける。
-  commit していない差分には次のコマンドを使う。
+  ファイルの編集・commit・push・GitHub への投稿をしないことと、レビューしたファイルの一覧と指摘の節を出すことを指示に含め、タイムアウトを付ける。
+  子の `agy -p` は、terminal sandbox の外で `git` 実行の許可がある環境から起動する（agy 1.5.27 のセッション内から `git diff` とファイル読み取りが動くことを実測した）。
+  プロジェクトに Hook（kaizen の Stop Hook など）があると、レビュー用の会話でも Hook が動き、別の会話の未抽出センチネルを残すことがある。
+  レビュー後の commit がそのセンチネルで止まったときは、レビュー用の会話の記録を確かめてセンチネルを解消する。
+  commit していない差分には次のコマンドを使う。追跡されていないファイルは `git diff` に出ないので、`git ls-files --others --exclude-standard` で挙げて中身をすべて読ませる。
 
   ```bash
-  agy --print-timeout=15m --disable-slash-commands -p 'Review the uncommitted changes (staged, unstaged, and untracked files). Inspect the diff with git status, git diff, and git diff --cached, and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. List the files you reviewed and report each finding with file path, line number, and concrete reason.'
+  agy --print-timeout=15m --disable-slash-commands -p 'Review the uncommitted changes (staged, unstaged, and untracked files). Inspect tracked changes with git status, git diff, and git diff --cached, list untracked files with git ls-files --others --exclude-standard and read every untracked file in full, and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. Output a Files Reviewed section listing every file you reviewed and a Findings section reporting each finding with file path, line number, and concrete reason.'
   ```
 
 ローカルレビューは、変更の大きさに関わらず、push の前に必ず行う。
@@ -353,7 +356,7 @@ base branch との差分は、Codex・Copilot CLI・Antigravity CLI では次の
 - Antigravity CLI: 次のコマンドを使う。
 
   ```bash
-  agy --print-timeout=15m --disable-slash-commands -p 'Review the changes on this branch compared to origin/<base>. Inspect the diff with git diff origin/<base>...HEAD and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. List the files you reviewed and report each finding with file path, line number, and concrete reason.'
+  agy --print-timeout=15m --disable-slash-commands -p 'Review the changes on this branch compared to origin/<base>. Inspect the diff with git diff origin/<base>...HEAD and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. Output a Files Reviewed section listing every file you reviewed and a Findings section reporting each finding with file path, line number, and concrete reason.'
   ```
 
 レビューが指定した対象に当たったことは、次の方法で確かめる。
@@ -363,8 +366,11 @@ base branch との差分は、Codex・Copilot CLI・Antigravity CLI では次の
   その記録に、渡した範囲と同じ commit の組を指す `git diff` の実行があることを確かめる（短い SHA で書いた形も、同じ commit を指せば当たる）。
   出力ファイルが無いか、そうした実行が無いときは、範囲を確かめられないとして扱う。
 - GitHub Copilot CLI: 対象を文で渡すだけで、指定する構文を持たないので、指示で挙げさせたレビューしたファイルを見る。
-- Antigravity CLI: 対象を文で渡すだけで、指定する構文を持たないので、指示で挙げさせたレビューしたファイルを見る。
-  加えて、ヘッドレスモードで許可の無いツール呼び出しが拒否されても終了コード 0 で終わることがあるので、stderr に `git` やファイル読み取りの拒否が出ていないことも確かめる。
+- Antigravity CLI: 次の 4 つをすべて確かめる。1 つでも欠けていれば、レビューが完了していないとして扱う。
+  1. 終了コードが 0 である。時間切れを含む失敗は 0 以外で終わる（[Headless mode](https://antigravity.google/docs/cli/headless)。agy 1.5.27 では `--print-timeout` の時間切れが終了コード 3 だった）。
+  2. 出力に、レビューしたファイルの一覧と指摘の節がそろっており、対象のファイル（未コミット差分では追跡されていないファイルも含む）が一覧に入っている。
+  3. stderr に `git` やファイル読み取りの許可拒否が出ていない。ヘッドレスモードでは、許可の無いツール呼び出しが拒否されても終了コード 0 で終わり、stderr に通知を出す（[Headless mode](https://antigravity.google/docs/cli/headless)）。
+  4. レビューの前後で、`git status --porcelain`・`git diff HEAD` の内容・HEAD の SHA が変わっていない。変わっていれば、レビュー中の編集が混在しているのでレビューとして数えない。
 
 指摘の有無ではなく範囲で、指定した対象に当たっていることを確かめる。指摘が 0 件の出力でも、範囲はこの方法で確かめられる。
 範囲を確かめられないか対象に当たっていないときと、base branch との差分をレビューできないエージェントでは、その Issue を BLOCKED にする。
@@ -448,10 +454,10 @@ exit 0 にならず値を読めなかったときは、handoff でも同じ設�
   copilot -p '/review the changes in the commit range <from>..<to>. Focus on bugs and security issues. List the files you reviewed.' -s --allow-tool='shell(git:*)'
   ```
 
-- Antigravity CLI: 次のコマンドで範囲を文で渡し、レビューしたファイルを挙げさせる。
+- Antigravity CLI: 次のコマンドで範囲を文で渡し、レビューしたファイルと指摘の節を挙げさせる。
 
   ```bash
-  agy --print-timeout=15m --disable-slash-commands -p 'Review only the changes in the commit range <from>..<to>. Inspect the diff with git diff <from>..<to> and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. List the files you reviewed and report each finding with file path, line number, and concrete reason.'
+  agy --print-timeout=15m --disable-slash-commands -p 'Review only the changes in the commit range <from>..<to>. Inspect the diff with git diff <from>..<to> and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. Output a Files Reviewed section listing every file you reviewed and a Findings section reporting each finding with file path, line number, and concrete reason.'
   ```
 
 範囲の確かめ方・指摘の扱い・BLOCKED の条件は、上のローカルレビューと同じにする。Codex では、除いた commit 以外のすべての SHA で実行したことを確かめる。
