@@ -50,9 +50,14 @@
 着手したら同梱スクリプトを実行し、値と、それがどの層から来たかを報告してから使う。
 
 ```bash
-# インストール先に合わせて、どちらかのパスで実行する（--review-tool は pr-finalize-loop だけ）
+# インストール先に合わせて、該当するパスで実行する（--review-tool は pr-finalize-loop だけ）
+# Antigravity のユーザーレベルの配置先の出典: https://antigravity.google/docs/skills/ と https://cli.github.com/manual/gh_skill_install
 bash .agents/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]
 bash ~/.claude/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]
+bash ~/.gemini/config/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]          # Antigravity 共通
+bash ~/.gemini/antigravity-cli/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>] # Antigravity CLI
+bash ~/.gemini/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]                 # Antigravity CLI
+bash ~/.gemini/antigravity/skills/<skill>/scripts/resolve-review-tool.sh [--review-tool <tool>]     # gh skill install --agent antigravity --scope user
 ```
 
 出力は `value=<tool>` と `source=<cli|local|user|repo|default>` の 2 行である。

@@ -41,7 +41,7 @@ parity-suite [--feature <slug>] [--target <name>] [--autonomous] [--from <区切
 
 - ツール: `git`、Node.js（Playwright の実行環境と、設定ファイルを読む `scripts/skill-config/skill-config.mjs` の実行に使う）。`gh` は要らない（このスキルは Issue を操作しない）
 - 前提スキル: `replace-strategy`（`setup` が完了していること）、`golden-dataset`（フェーズ A が完了していること）
-- 前提スキルがインストールされていない場合: `gh skill install shoji9x9/skills <name>` で導入してから実行する。
+- 前提スキルがインストールされていない場合: `gh skill install shoji9x9/skills <name>` で導入してから実行する。Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
   設定のスキーマと成果物の様式は、`replace-strategy` の `references/` と `assets/` で定義する。そのため、このスキルだけでは動かない（同時に導入されていることを前提にする）
 - MCP: 要らない（現行アプリは Playwright 自身が操作する）
 - 対応する範囲（比べる範囲・確かめる範囲）の一覧は、`replace-strategy` の `references/scope.md` で定義する。
@@ -469,7 +469,8 @@ parity-suite [--feature <slug>] [--target <name>] [--autonomous] [--from <区切
 - `reaction-check.mjs` を通す前に、`covered_by` をテストに解決し、assertion が期待値まで届くかを監査する。
   テストの一覧は、`npx playwright test --list --reporter=json --project=current --project=new` の出力である。
   両側を `=` 付きで明示する。省くと `new-capture` の採取のスペックまで読み込まれ、採取用の環境変数が無いと一覧の取得が失敗する。
-  `--audit-sheet` が出す期待値と、テストのソースの 2 つだけを、実装役とは別の subagent に渡す。
+  `--audit-sheet` が出す期待値と、テストのソースの 2 つだけを、実装役とは別の subagent（Claude Code の Agent ツール、Antigravity CLI の `invoke_subagent` など）に渡す。
+  Antigravity CLI でカスタムサブエージェントを使う場合は `.agents/agents/<name>.md` に定義する。
   「期待値のうち確かめていない部分はどこか」を 1 行ずつ問わせて、`assertion_audit` に記録する。
   届いていない行は、assertion を深くして監査し直す。1 本のテストを 2 行以上が名乗るなら、すべての行に `shared_assertion_reason` を書く。
   欄が埋まっているだけでは、期待値より浅い assertion を名乗っても、緑になって収束する

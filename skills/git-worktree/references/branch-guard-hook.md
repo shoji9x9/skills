@@ -73,7 +73,11 @@ Copilot が `.claude/settings.json` と `.github/hooks/` の登録を両方実�
 ```bash
 for d in .agents/skills/git-worktree/scripts .claude/skills/git-worktree/scripts \
          .github/skills/git-worktree/scripts \
-         "$HOME/.claude/skills/git-worktree/scripts" "$HOME/.codex/skills/git-worktree/scripts"; do
+         "$HOME/.claude/skills/git-worktree/scripts" "$HOME/.codex/skills/git-worktree/scripts" \
+         "$HOME/.gemini/config/skills/git-worktree/scripts" \
+         "$HOME/.gemini/antigravity-cli/skills/git-worktree/scripts" \
+         "$HOME/.gemini/skills/git-worktree/scripts" \
+         "$HOME/.gemini/antigravity/skills/git-worktree/scripts"; do
   [ -d "$d" ] && (cd "$d" && pwd) && break
 done
 ```

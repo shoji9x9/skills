@@ -65,7 +65,9 @@
 ### 実行
 
 ```bash
-# <スキル> はインストール先（~/.claude/skills/kaizen / .claude/skills/kaizen / .agents/skills/kaizen のいずれか）。
+# <スキル> はインストール先（~/.claude/skills/kaizen / .claude/skills/kaizen / .agents/skills/kaizen、
+# Antigravity のユーザーレベルでは ~/.gemini/config/skills/kaizen / ~/.gemini/antigravity-cli/skills/kaizen /
+# ~/.gemini/skills/kaizen / ~/.gemini/antigravity/skills/kaizen のいずれか）。
 bash <スキル>/scripts/kaizen-forget.sh --list        # 候補を一覧する（変更しない）
 bash <スキル>/scripts/kaizen-forget.sh --auto        # 候補を忘却する（kaizen-extract-done.sh が呼ぶ経路）
 bash <スキル>/scripts/kaizen-forget.sh <対象ファイル...>  # 閾値に関わらず明示的に忘却する
@@ -119,7 +121,9 @@ KEDB 照合が `status=forgotten` のノートを返したら、その事象は�
 ### 測り直しの実行
 
 ```bash
-# <スキル> はインストール先（~/.claude/skills/kaizen / .claude/skills/kaizen / .agents/skills/kaizen のいずれか）。
+# <スキル> はインストール先（~/.claude/skills/kaizen / .claude/skills/kaizen / .agents/skills/kaizen、
+# Antigravity のユーザーレベルでは ~/.gemini/config/skills/kaizen / ~/.gemini/antigravity-cli/skills/kaizen /
+# ~/.gemini/skills/kaizen / ~/.gemini/antigravity/skills/kaizen のいずれか）。
 # インストール済みのコピーは実行ビットを持たないため bash で起動する。
 bash <スキル>/scripts/kaizen-effectiveness.sh list         # 適用した学びをすべて TSV で出す
 bash <スキル>/scripts/kaizen-effectiveness.sh candidates   # 候補の表を Markdown で出す
@@ -199,7 +203,9 @@ bash <スキル>/scripts/kaizen-effectiveness.sh candidates   # 候補の表を 
    ノートの中の `](../` の形の Markdown のインラインリンクと画像リンクは、移動先から同じ対象を指すように、1 階層分を自動で直す。
 
    ```bash
-   # <スキル> はインストール先（~/.claude/skills/kaizen / .claude/skills/kaizen / .agents/skills/kaizen のいずれか）。
+   # <スキル> はインストール先（~/.claude/skills/kaizen / .claude/skills/kaizen / .agents/skills/kaizen、
+   # Antigravity のユーザーレベルでは ~/.gemini/config/skills/kaizen / ~/.gemini/antigravity-cli/skills/kaizen /
+   # ~/.gemini/skills/kaizen / ~/.gemini/antigravity/skills/kaizen のいずれか）。
    # 直接実行ではなく bash で起動する（インストール済みコピーは実行ビットを持たないため）。
    bash <スキル>/scripts/kaizen-archive.sh <対象ファイル...>
    ```

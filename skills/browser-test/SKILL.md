@@ -63,6 +63,7 @@ browser-test setup
   主に使うツールは次のとおりである。
   `navigate_page`・`list_pages`・`list_console_messages`・`take_snapshot`・`take_screenshot`・`wait_for`・`click`・`fill`・`list_network_requests`・`get_network_request`
   `wait_for` は、非同期の描画が終わるのを待つのに使う。
+  Antigravity CLI（`agy`）では、プロジェクトの `.agents/mcp_config.json`（グローバル設定は `~/.gemini/config/mcp_config.json`）の `mcpServers` に `chrome-devtools` を設定する（出典: <https://antigravity.google/docs/mcp/>）。
 - MCP が無効か未設定のときは、ユーザーに有効にするよう促して、このスキルを中断する。
   中断するときは、環境が整った後に行う確認の内容（対象のページと確認の観点の一覧）を導いて、報告に残してから中断する。
   ローカル環境が起動していないなど、他の理由で中断するときも同じである。

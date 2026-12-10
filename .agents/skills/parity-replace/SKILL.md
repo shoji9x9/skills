@@ -46,7 +46,7 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
   ブランチ作成・commit・push・PR は `issue-start` が行う（このスキルは実装の流れを作り直さない）
 - 前提スキル: `issue-start`（実装の流れと受け入れ条件の突き合わせの委譲先）、`replace-strategy`（`setup` の完了）、`golden-dataset`（フェーズ A の完了）、対象 slug の `parity-suite`（完了）。
   `style_policy: free` の機能では、`parity-suite` の代わりに対象 slug の `spec-parity suite`（完了）が要り、e2e（`e2e` と `@e2e-dev/web`）も要る
-- 前提スキルがインストールされていない場合: `gh skill install shoji9x9/skills <name>` で導入してから実行する。
+- 前提スキルがインストールされていない場合: `gh skill install shoji9x9/skills <name>` で導入してから実行する。Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
   このスキルは設定スキーマ・成果物の様式の原本を `replace-strategy` と `parity-suite` の `references/`・`assets/` に置いているので、単体では動かない（同時に導入されている前提である）。
   `style_policy: free` の機能では、`spec-parity` の `SKILL.md` と `references/` も読むので、`spec-parity` も同時に導入されている前提である。
   [`references/style-free.md`](references/style-free.md) が挙げる `spec-parity` の文書と節は、前提の判定の最後に実装に入る前にまとめて確かめ、読めなければ止まって `spec-parity` の導入か更新を案内する（[`references/style-free.md`](references/style-free.md)「前提の判定」）
@@ -54,7 +54,8 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
 - 新側アーキテクチャは事前に決まっている前提に立つ。骨格（フレームワーク・レイヤとディレクトリの構成・API の設計方針・ホスティングの構成）の選定はスキル群の対象外である。
   新側リポジトリには骨格がスキャフォールドされている前提で、このスキルは決定記録（`references.architecture`）を読んで従うだけで、決めない
   （原本は `replace-strategy` の `references/project-config.md`「新側アーキテクチャ」）
-- 実行環境の能力: 敵対的レビュー（手順 7）は必須の工程である。実装役とは別のサブエージェント（Agent ツールなど）をレビュー役として起動できる必要がある。
+- 実行環境の能力: 敵対的レビュー（手順 7）は必須の工程である。実装役とは別のサブエージェント（Claude Code の Agent ツール、Antigravity CLI の `invoke_subagent` など）をレビュー役として起動できる必要がある。
+  Antigravity CLI でカスタムサブエージェントを使う場合は `.agents/agents/<name>.md` に定義する。
   起動できない実行環境や、起動のたびにユーザーの承認が要る実行環境では、着手する前に可否を確かめる（工程 7 で初めて分かる事態を避けるため）。
   起動できない場合は、差分だけを人間のレビュアーへ渡してレビューを受け、記録を `review.md` に残す（レビュー役が人間だったことを書く）。
   この代わりの方法も取れないときでも、レビューは省略しない（手順は [`references/adversarial-review.md`](references/adversarial-review.md)）
@@ -337,7 +338,8 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
    - 突き合わせない行（この画面が使わない資産を含む）は、自分で外さず、利用者の承認（`disposition: accepted` と `approved_by`・`approved_at`）を得る
    - `実体をコピーする` の行が 0 件なら exit 0 になる（記録は `{"entries": []}` でも要る）。台帳そのものが無い、方針の表を読めない、のどちらかなら exit 2 になる（手順 3 で台帳を作ってから通す）。
      手順と判定の規則の原本は `replace-strategy` の `references/static-assets.md`「完了判定での突き合わせ」
-   - `replace-strategy` がインストールされておらず届かないときは、合格として扱わずに完了を止め、導入の手順（`gh skill install shoji9x9/skills replace-strategy`）を示す
+   - `replace-strategy` がインストールされておらず届かないときは、合格として扱わずに完了を止め、導入の手順（`gh skill install shoji9x9/skills replace-strategy`）を示す。
+     Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
    - `porting.md`「移行元の宣言を反映しないと決めた箇所」が空欄のまま、完了を名乗らない（該当が無ければ「該当なし」と書く。
      空欄だと、反映しなくてよいと決めたのか、誰も測っていないのかを区別できない。記録の条件は [`references/theming.md`](references/theming.md)）
 
@@ -392,6 +394,7 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
      - 合格の証拠にはならないので、判定できなかった事実と対象の slug を `porting.md` へ必ず記録する。あわせて、列を `replace-strategy` の側で足すよう促す
        （「合格として扱わない」の意味は、`replace-strategy` の `references/evidence.md`「抜けを数える」を参照する）
    - スクリプトに届かない（`replace-strategy` がインストールされていない）ときは、合格として扱わずに完了を止め、導入の手順（`gh skill install shoji9x9/skills replace-strategy`）を示す。
+     Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
      委譲先があるかを確かめずに緩めると、書き戻しも宣言もされていない状態が、警告なしに通る
 
    **機能の Issue の受け入れ条件の突き合わせ（全モード）**
@@ -412,7 +415,8 @@ parity-replace [--feature <slug>] [--target <name>] [--max-iterations <n>] [--au
    - `later` を使ってよいのは、`parity-diff` の収束を述べる条件だけである（`--allow-later parity-diff` を渡し、`owner` に `parity-diff` と書く）。
      このスキルの完了は収束の前の工程なので、その条件は満たせない。それ以外の条件を後の工程へ回すと、どの工程も数えないまま Issue が閉じる。
      `later` が残る表は `closable: false` なので、PR の本文で Issue を閉じない
-   - `issue-start` がインストールされておらず委譲先に届かないときは、合格として扱わずに完了を止め、導入の手順（`gh skill install shoji9x9/skills issue-start`）を示す
+   - `issue-start` がインストールされておらず委譲先に届かないときは、合格として扱わずに完了を止め、導入の手順（`gh skill install shoji9x9/skills issue-start`）を示す。
+     Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
 
    **完了の報告**
 

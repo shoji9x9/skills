@@ -44,7 +44,7 @@ e2e が入っていることも確かめる。確かめ方の原本は `spec-par
 
 最後に、このファイルが参照する `spec-parity` の文書と節を、実装に入る前にまとめて読めることを確かめる。
 対象は、`spec-parity` の `SKILL.md`「前提」と、`references/` の `e2e-runner.md`・`suite-authoring.md`・`convergence.md` の、このファイルが名前で挙げた節である。
-どれかを読めないか節が無ければ、止まって `spec-parity` の導入か更新（`gh skill install` か `gh skill update`）を案内する。
+どれかを読めないか節が無ければ、止まって `spec-parity` の導入か更新（`gh skill install` か `gh skill update`）を案内する。Antigravity で導入するときは `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
 
 ## e2e を実行するときの注意
 

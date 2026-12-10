@@ -25,7 +25,8 @@
 
 1. インストール済みの `parity-suite` を特定する。このスキルと同じインストール先にある `parity-suite/scripts/` に、使うツールが在ることを確かめる。
    見つからなければ、推測で探し回らずに止まり、`gh skill install shoji9x9/skills parity-suite` を促す
-   （引数の形 `gh skill install <repository> [<skill[@version]>]` の出典: <https://cli.github.com/manual/gh_skill_install>）
+   （引数の形 `gh skill install <repository> [<skill[@version]>]` の出典: <https://cli.github.com/manual/gh_skill_install>）。
+   Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。
 2. コピー先に無ければ、同梱版をそのままコピーする。修正も整形もしない（コピーは修正しない規約）。
    trait-capture.mjs と element-shot.mjs は、ページで実行する本体を `./page/` から import するので、対になる `parity-suite/scripts/page/` の
    `trait-capture.page.mjs`・`element-shot.page.mjs` も、コピー先の `page/` へ同じバージョンからコピーする（原本は `parity-suite` の `references/baseline.md`）。

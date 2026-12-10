@@ -42,7 +42,8 @@ replace-strategy evidence --feature <slug> (--endpoint <口> --evidence <根拠>
   - `issue-create`（`issues` モードで起票を任せる先）
   - `browser-test`（現行アプリのブラウザ操作の作法）
   - `current-environment-bootstrap`（現行環境の由来が「受領資産からの再構築」のときだけ要る。任せる先で、下の「setup モード」の手順 2・4 で使う）
-- MCP: chrome-devtools MCP（セマンティクスの測定に必須）
+- MCP: chrome-devtools MCP（セマンティクスの測定に必須）。
+  Antigravity CLI（`agy`）では、プロジェクトの `.agents/mcp_config.json`（グローバル設定は `~/.gemini/config/mcp_config.json`）の `mcpServers` に `chrome-devtools` を設定する（出典: <https://antigravity.google/docs/mcp/>）。
 - 固定する技術スタック（スキル群で共通。ここに挙げたもの以外は固定しない）:
   - パリティスイート: Playwright（TypeScript）。ただし、`style_policy: free` のとき、スイートは e2e（`spec-parity`）で書く。画面のある機能に加えて、横断 API とバッチも e2e で書く。
     スイートは新側をブラウザと HTTP の外側から確かめるので、新側の言語に依存しない
@@ -145,6 +146,7 @@ replace-strategy evidence --feature <slug> (--endpoint <口> --evidence <根拠>
 1. 依存の確認
    - 前提スキル（`issue-create` / `browser-test`）がインストールされているかと、chrome-devtools MCP が有効かを確かめる。
    - 入っていない・無効なら、導入の手順（`gh skill install shoji9x9/skills <name>`、MCP の設定）を示す。
+     Antigravity CLI では、`gh skill install` に `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付け、MCP は `.agents/mcp_config.json` に設定する。
    - MCP が無いままでは測定できないので、手順を示したうえで止まる。
 2. 現行環境の由来の確認
    - 測定の対象になる現行のテスト環境が次のどちらかを確かめ、`current.origin` に記録する（意味の原本は [`references/project-config.md`](references/project-config.md) の「現行環境の由来」）。
@@ -152,7 +154,7 @@ replace-strategy evidence --feature <slug> (--endpoint <口> --evidence <根拠>
    - `managed`（既存の管理済みのテスト環境）: 自社で管理している、動く環境がある。手順 4 は行わない。
    - `received-assets`（受領資産から自社で再構築する）: 先方から受け取った資産だけがあり、比較の基準になる環境をこれから建てる。
      - 受領資産の置き場所を `current.received_assets`（1 つ以上のパス）に記録し、ここで `current-environment-bootstrap` がインストールされているかを確かめる。
-     - 入っていなければ `gh skill install shoji9x9/skills current-environment-bootstrap` を示して止まる。再構築を代わりに行わない。
+     - 入っていなければ `gh skill install shoji9x9/skills current-environment-bootstrap` を示して止まる。Antigravity では `--agent antigravity --scope project`（ユーザーレベルなら `--scope user`）を付ける。再構築を代わりに行わない。
 3. 対話セットアップ
    - 次のことを対話で確かめて、設定ファイルに保存する。技術スタックはスキル本体に書かず、設定で受け取る。
    - シークレットの扱いは、[`references/project-config.md`](references/project-config.md) の「シークレットの扱い」に従う。接続を最初に確かめ、つながらなければ早い段階で失敗にする。

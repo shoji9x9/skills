@@ -83,11 +83,15 @@ name: kaizen
 - 忘却・効果の測り直し・整理（アーカイブ・削除）→ `references/housekeeping.md`
 - セットアップ → `references/setup.md`
 
-コンポーネントファイルは、SKILL.md と同じディレクトリの `references/` の下にある。インストール先に応じて、次の場所を順に試す。
+コンポーネントファイルは、SKILL.md と同じディレクトリの `references/` の下にある。インストール先に応じて、次の場所を順に試す（Antigravity のユーザーレベルの配置先の出典は <https://antigravity.google/docs/skills/> と <https://antigravity.google/docs/customization-discovery/>）。
 
 - `~/.claude/skills/kaizen/references/<file>.md`
 - `.claude/skills/kaizen/references/<file>.md`
 - `.agents/skills/kaizen/references/<file>.md`
+- `~/.gemini/config/skills/kaizen/references/<file>.md`（Antigravity 共通）
+- `~/.gemini/antigravity-cli/skills/kaizen/references/<file>.md`（Antigravity CLI）
+- `~/.gemini/skills/kaizen/references/<file>.md`（Antigravity CLI）
+- `~/.gemini/antigravity/skills/kaizen/references/<file>.md`（Antigravity IDE 互換、`gh skill install --agent antigravity --scope user` の配置先。出典: <https://cli.github.com/manual/gh_skill_install>）
 
 ### Step 3: セットアップ（インストール後・初回のみ）
 

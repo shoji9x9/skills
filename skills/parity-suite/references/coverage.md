@@ -382,7 +382,9 @@ feature モードのときだけ作る。
   書くのは、その 1 本が各行の期待値をすべて確かめている根拠である。
   1 本で数行分を確かめたと数えられても、各行の期待値まで届いている保証は無い。根拠を書けないなら、行ごとにテストを分ける。
   表のどの欄の `covered_by` も、同じ集合で数える。
-- assertion が期待値まで届いているかは、実装役とは別の subagent に、1 行ずつ監査させる。渡す入力は、次の 2 つだけにする。
+- assertion が期待値まで届いているかは、実装役とは別の subagent（Claude Code の Agent ツール、Antigravity CLI の `invoke_subagent` など）に、1 行ずつ監査させる。
+  Antigravity CLI でカスタムサブエージェントを使う場合は `.agents/agents/<name>.md` に定義する（出典: <https://antigravity.google/docs/subagents/>）。
+  渡す入力は、次の 2 つだけにする。
   実装の経緯を渡すと、書いた側の意図で読んでしまい、浅さを見落とす。
   - `node <skill>/scripts/reaction-check.mjs --metadata <metadata.json> --tests <一覧> --audit-sheet` が出す `entries`。
     各項目は、行の位置 `path`、それを含む祖先（操作・送る前の判定の項目・画面など）の位置と値の欄 `context`、期待値 `expected`、テストの場所 `tests` を持つ。
