@@ -13,6 +13,8 @@
 // | 報告済み | 単価表に無い・記録の費用が空（挙げない・解消に入れない）/ 単価が違う・料金ページに無い・読めなかった（毎回挙げる） |
 // | CLI の引数 | 正しい / 足りない |
 // | 単価表 | 正しい / models が無い / 値が数でない / 期間の配列（今の期間・まだ始まっていない・同じ since） |
+// | Gemini の節 | 対象（Standard のタブ・タブなし）/ 対象でない（キャッシュの行が無い・表が無い）/ 識別子のリンク（1 つ・2 つ・無い）/ 有料枠の列が違う / 行が 2 つ |
+// | Gemini の単価の行 | 素の値 / 入力の種類（text を含む・含まない）/ 200k 以下・超える / through・starting（境界の前後）/ 保存の単価 / 注記の行 / 形が違う / 有効な行が 0 件・2 件 |
 import { describe, expect, test } from "vitest";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,9 +24,12 @@ import {
   compare,
   formatBody,
   formatComment,
+  geminiPrice,
   main,
+  markdocRows,
   openaiModelId,
   parseAnthropic,
+  parseGemini,
   parseOpenai,
   parseTable,
   previousKeys,
@@ -88,6 +93,112 @@ const OPENAI_MD = `# Pricing
 | gpt-6-sol | $1.00 | $5.00 | $0.10 |
 `;
 
+/** 料金ページの Markdoc の形（`{% table %}` の箇条）をまねた fixture。値は実際のページから採った。 */
+const geminiTable = (input: string, output: string, cache: string): string => `  {% table %}
+  * Feature
+  * Free Tier
+  * Paid Tier, per 1M tokens in USD
+
+  ---
+
+  * Input price
+  * Free of charge
+  * ${input}
+
+  ---
+
+  * Output price (including thinking tokens)
+  * Free of charge
+  * ${output}
+
+  ---
+
+  * Context caching price
+  * Free of charge
+  * ${cache}
+
+  ---
+
+  * Used to improve our products
+  * [Yes](/docs/terms)
+  * [No](/docs/terms)
+  {% /table %}
+`;
+
+const geminiModel = (ids: string): string => `{% two-column-layout %}
+  {% left-column class="center-vertically" %}
+  ${ids}
+
+  {% /left-column %}
+{% /two-column-layout %}
+
+{% hr /%}
+`;
+
+const GEMINI_MD = `> ## AI Agent Context
+> - Full documentation index: https://aistudio.google.com/llms.txt
+
+# Gemini Developer API pricing
+
+## Gemini 4 Neon  {% id="gemini-4-neon" %}
+
+${geminiModel("*[`gemini-4-neon`](/docs/models/gemini-4-neon)*")}
+Every token the model processes is counted, see [\`gemini-other\`](/docs/models/gemini-other).
+
+{% tabs %}
+  {% tab title="Standard" %}
+${geminiTable("$3.00", "$15.00", "$0.15   \n  Implicit caching only (explicit caching is not supported).")}
+  {% /tab %}
+
+  {% tab title="Batch" %}
+${geminiTable("$1.50", "$7.50", "$0.075")}
+  {% /tab %}
+{% /tabs %}
+
+## Gemini 3.8 Flash  {% id="gemini-3.8-flash" %}
+
+${geminiModel("*[`gemini-3.8-flash`](/docs/models/gemini-3.8-flash)*")}
+{% tabs %}
+  {% tab title="Standard" %}
+${geminiTable(
+  "$0.75 through December 31, 2026.   \n  $1.50 starting January 1, 2027.",
+  "$3.75 through December 31, 2026. \\\\\n  $7.50 starting January 1, 2027.",
+  "$0.075 through December 31, 2026.   \n  $0.15 starting January 1, 2027.   \n  $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.",
+)}
+  {% /tab %}
+{% /tabs %}
+
+## Gemini 3.1 Pro Preview  {% id="gemini-3.1-pro-preview" %}
+
+${geminiModel("*[`gemini-3.1-pro-preview`](/docs/models/gemini-3.1-pro-preview) and\n    [`gemini-3.1-pro-preview-customtools`](/docs/models/gemini-3.1-pro-preview#customtools)*")}
+{% tabs %}
+  {% tab title="Standard" %}
+${geminiTable(
+  "$2.00, prompts <= 200k tokens    \n  $4.00, prompts > 200k tokens",
+  "$12.00, prompts <= 200k tokens    \n  $18.00, prompts > 200k",
+  "$0.20, prompts <= 200k tokens    \n  $0.40, prompts > 200k    \n  $4.50 / 1,000,000 tokens per hour (storage price)",
+)}
+  {% /tab %}
+{% /tabs %}
+
+## Gemini 3.1 Flash-Lite  {% id="gemini-3.1-flash-lite" %}
+
+*[\`gemini-3.1-flash-lite\`](/docs/models/gemini-3.1-flash-lite)*
+
+{% hr /%}
+
+${geminiTable("$0.25 (text / image / video)    \n  $0.50 (audio)", "$1.50", "$0.025 (text / image / video)    \n  $0.05 (audio)")}
+
+## Genie 4  {% id="genie-4" %}
+
+${geminiModel("*[`genie-4`](/docs/models/genie-4)*")}
+${geminiTable("$1.50 (text / reference image)", "$9.00 (text)", "Not available").replace("Output price (including thinking tokens)", "Output price")}
+
+## Pricing for tools  {% id="pricing-for-tools" %}
+
+Tools are charged as tokens.
+`;
+
 const pageFetcher =
   (bodies: Record<string, string | Error>): Fetcher =>
   async (url) => {
@@ -97,8 +208,13 @@ const pageFetcher =
     return body;
   };
 
-const [ANTHROPIC, OPENAI] = PAGES;
-const okFetcher = pageFetcher({ [ANTHROPIC.url]: ANTHROPIC_MD, [OPENAI.url]: OPENAI_MD });
+const [ANTHROPIC, OPENAI, GEMINI] = PAGES;
+const okFetcher = pageFetcher({
+  [ANTHROPIC.url]: ANTHROPIC_MD,
+  [OPENAI.url]: OPENAI_MD,
+  [GEMINI.url]: GEMINI_MD,
+});
+const DEC_10 = Date.parse("2026-12-10T00:00:00Z");
 
 describe("section と tables", () => {
   test("見出しの下から、同じか上の階層の次の見出しの手前までを返す（下の階層では止まらない）", () => {
@@ -204,10 +320,117 @@ describe("parseOpenai", () => {
   });
 });
 
+describe("parseGemini", () => {
+  test("テキスト生成のモデルの節だけを、Standard の有料枠の単価で読み、読まなかった節を返す", () => {
+    const { prices, skipped } = parseGemini(GEMINI_MD, DEC_10);
+    expect(Object.fromEntries(prices)).toEqual({
+      // Batch のタブの単価と、注記の行は読まない。
+      "gemini-4-neon": { input: 3, cacheRead: 0.15, output: 15 },
+      // 期限の付いた単価は、時刻に有効なものを選び、保存の単価の行は読まない。
+      "gemini-3.8-flash": { input: 0.75, cacheRead: 0.075, output: 3.75 },
+      // 200k を超えるプロンプトの単価は読まず、1 つの節の 2 つのモデルに同じ単価を付ける。
+      "gemini-3.1-pro-preview": { input: 2, cacheRead: 0.2, output: 12 },
+      "gemini-3.1-pro-preview-customtools": { input: 2, cacheRead: 0.2, output: 12 },
+      // 左の列の無い節も識別子を読む。タブの無い節は節全体の表を読み、テキストを含まない入力の種類（audio）の単価は読まない。
+      "gemini-3.1-flash-lite": { input: 0.25, cacheRead: 0.025, output: 1.5 },
+    });
+    expect(skipped).toEqual([
+      'Genie 4  {% id="genie-4" %}',
+      'Pricing for tools  {% id="pricing-for-tools" %}',
+    ]);
+  });
+
+  test.each([
+    ["through の日の終わりの直前", Date.parse("2026-12-31T23:59:59Z"), 3.75],
+    ["starting の日の始め", Date.parse("2027-01-01T00:00:00Z"), 7.5],
+  ])("期限の境界（%s）で単価を選ぶ", (_, at, output) => {
+    expect(parseGemini(GEMINI_MD, at).prices.get("gemini-3.8-flash")?.output).toBe(output);
+  });
+
+  test.each([
+    ["素の値", "$1.50", 1.5],
+    ["注記の行が続く", "$0.15   \n  Implicit caching only.", 0.15],
+    ["text を含む入力の種類", "$0.30 (text / image / video / audio)", 0.3],
+  ])("単価のセル（%s）を読む", (_, cell, price) => {
+    expect(geminiPrice(cell, DEC_10, "m")).toBe(price);
+  });
+
+  test.each([
+    ["形が違う", "$0.039 per image", /単価を読めない/u],
+    ["月の名前が違う", "$1.00 through Decembre 31, 2026.", /月を読めない/u],
+    ["有効な行が無い（期限が過ぎた）", "$1.00 through November 30, 2026.", /0 件/u],
+    ["有効な行が 2 つある", "$1.00\n  $2.00", /2 件/u],
+    ["テキストの単価が無い", "$0.50 (audio)", /0 件/u],
+    ["入力の種類が text を語の一部に含むだけ", "$0.50 (non-text)", /0 件/u],
+  ])("単価のセルが%sときは例外にする", (_, cell, error) => {
+    expect(() => geminiPrice(cell, DEC_10, "m")).toThrow(error);
+  });
+
+  test.each([
+    {
+      name: "識別子のリンクが無い",
+      from: "*[`gemini-4-neon`](/docs/models/gemini-4-neon)*",
+      to: "*gemini-4-neon*",
+      error: /識別子のリンクが無い/u,
+    },
+    {
+      name: "識別子の後の区切りが無い",
+      from: "*[`gemini-3.1-flash-lite`](/docs/models/gemini-3.1-flash-lite)*\n\n{% hr /%}",
+      to: "*[`gemini-3.1-flash-lite`](/docs/models/gemini-3.1-flash-lite)*",
+      error: /識別子のリンクが無い/u,
+    },
+    {
+      name: "有料枠の列の名前が変わった",
+      from: "Paid Tier, per 1M tokens in USD",
+      to: "Paid Tier, per 1K tokens in USD",
+      error: /有料枠の列が知らない形/u,
+    },
+    {
+      name: "識別子の形が違う",
+      from: "`gemini-4-neon`](",
+      to: "`Gemini 4 Neon`](",
+      error: /形でない/u,
+    },
+    {
+      name: "モデルが重複する",
+      from: "`gemini-3.8-flash`](",
+      to: "`gemini-4-neon`](",
+      error: /2 つある/u,
+    },
+  ])("$nameときは例外にする", ({ from, to, error }) => {
+    expect(() => parseGemini(GEMINI_MD.replace(from, to), DEC_10)).toThrow(error);
+  });
+
+  test("タブがあるのに Standard のタブが無い節は、ほかのタブの表を読まずに例外にする", () => {
+    const md = GEMINI_MD.replace('{% tab title="Standard" %}', '{% tab title="Priority" %}');
+    expect(() => parseGemini(md, DEC_10)).toThrow(/Standard のタブが無い/u);
+  });
+
+  test("対象の節で入力の行が 2 つあれば例外にする", () => {
+    const md = GEMINI_MD.replace(
+      "  * Input price\n",
+      "  * Input price\n  * x\n  * $1\n\n  ---\n\n  * Input price (text)\n",
+    );
+    expect(() => parseGemini(md, DEC_10)).toThrow(/1 件ずつでない/u);
+  });
+
+  test("Markdoc の箇条の続きの行は、同じ項目に改行でつなぐ", () => {
+    expect(markdocRows("  * a\n  * $1   \n  note\n\n  ---\n\n  * b\n")).toEqual([
+      ["a", "$1   \n  note"],
+      ["b"],
+    ]);
+  });
+});
+
 describe("readPage", () => {
   test("読めたら単価を返す", async () => {
     const result = await readPage(ANTHROPIC, okFetcher);
     expect(result.ok).toBe(true);
+  });
+
+  test("Gemini は読まなかった節も返す", async () => {
+    const result = await readPage(GEMINI, okFetcher, DEC_10);
+    expect(result.ok && [result.prices.size, result.skipped.length]).toEqual([5, 2]);
   });
 
   test.each([
@@ -267,7 +490,12 @@ describe("parseTable", () => {
   });
 });
 
-const ok = (spec: PageResult["spec"], prices: Prices): PageResult => ({ spec, ok: true, prices });
+const ok = (spec: PageResult["spec"], prices: Prices, skipped: string[] = []): PageResult => ({
+  spec,
+  ok: true,
+  prices,
+  skipped,
+});
 
 describe("compare", () => {
   const table: Prices = new Map([
@@ -481,6 +709,13 @@ describe("本文とコメント", () => {
     expect(same).toContain("差と、記録で費用が空のモデル: 0 件");
     expect(same).not.toContain("読めなかった |");
   });
+
+  test("読まなかった節があれば、料金ページの結果に件数を書く", () => {
+    const withSkipped = [ok(GEMINI, new Map([["g", {}]]), ["Genie 4", "Tools"])];
+    const body = formatBody(fresh([]), withSkipped);
+    expect(body).toContain("読めた（1 モデル、対象でない 2 節を読まなかった）");
+    expect(formatBody(fresh([]), pages)).toContain("| 読めた（1 モデル） |");
+  });
 });
 
 describe("main", () => {
@@ -544,9 +779,10 @@ describe("main", () => {
       }
       return logs.at(-1);
     };
-    // fixture の料金ページで単価表に無いモデルは、Opus 4.1・Haiku 5.5・gpt-6-sol・gpt-5.5-pro・gpt-4o の 5 つ。
+    // fixture の料金ページで単価表に無いモデルは、Opus 4.1・Haiku 5.5・gpt-6-sol・gpt-5.5-pro・gpt-4o の 5 つである。
+    // Gemini の料金ページの 5 つ（gemini-4-neon・gemini-3.8-flash・gemini-3.1-pro-preview と -customtools・gemini-3.1-flash-lite）も無い。
     // 単価表の Fable 5.2 は単価が違う（キャッシュの単価が単価表に無い）ので、毎回挙げる。
-    expect(await run([])).toBe("due=6");
+    expect(await run([])).toBe("due=11");
     const first = join(dir, "first.md");
     writeFileSync(first, readFileSync(out, "utf8"));
     expect(await run(["--previous", first])).toBe("due=1");

@@ -1,10 +1,10 @@
-// agent-usage の同梱の単価表と、公式の料金ページ（Anthropic・OpenAI）の差を挙げる（Issue #1093）。
+// agent-usage の同梱の単価表と、公式の料金ページ（Anthropic・OpenAI・Gemini）の差を挙げる（Issue #1093・#1256）。
 // 月次のワークフロー（.github/workflows/check-pricing-drift.yml）が実行し、差を追跡 Issue に載せる。
 // 単価表を直すかは人が決め、PR で直す（手順は docs/pricing-drift.md）。
 //
 // 挙げるものは次の 4 つである。
 // - 料金ページにあり、単価表に無いモデル
-// - 単価表にあり、料金ページに無いモデル（どちらかの料金ページを読めなかったときは挙げない）
+// - 単価表にあり、料金ページに無いモデル（どれかの料金ページを読めなかったときは挙げない）
 // - 両方にあり、単価が違うモデル
 // - このリポジトリの記録（.agent-usage/records）で、費用が空（cost_source が unknown）の行を持ち、今も単価表に無いモデル
 // 料金ページを読めなかったこと（取得の失敗・見出しや列の形の変化）も、差と同じ一覧に「読めなかった」として載せる。
@@ -15,6 +15,7 @@
 // そのため、差が無いとき（0 件）と、読めなかったときを、追跡 Issue の上で区別できる。
 //
 // 長いコンテキスト・Batch・Flex の単価と、OpenAI のキャッシュの書き込みの単価は、単価表が持たないので比べない。
+// Gemini の料金ページは、テキスト生成のモデルの節だけを読み、読まなかった節の数を本文に出す。
 //
 // 単価表や記録を読めないときは、このリポジトリの中の誤りなので、exit 1 で止まる。
 //
@@ -240,6 +241,195 @@ export function parseOpenai(markdown: string): Prices {
   return prices;
 }
 
+// ---- Gemini
+
+/**
+ * 料金ページを読んだ結果。`skipped` は、単価表と比べる対象でないので読まなかった節の見出しである。
+ * 捨てた入力が出力に現れないと、ページの形が変わって対象の節を読まなくなっても気付けないので、件数を本文に出す。
+ */
+type ParsedPage = { prices: Prices; skipped: string[] };
+
+const GEMINI_FIELDS: readonly Field[] = ["input", "cacheRead", "output"];
+
+/** テキスト生成のモデルの節が持つ行。この 2 つを持つ節を読む対象にし、`Input price` で始まる行が 1 つでなければ例外にする。 */
+const GEMINI_OUTPUT_ROW = "Output price (including thinking tokens)";
+const GEMINI_CACHE_ROW = "Context caching price";
+const GEMINI_PAID_HEADER = "Paid Tier, per 1M tokens in USD";
+
+/**
+ * モデルの識別子のリンク（`[\`gemini-4-neon\`](/docs/models/gemini-4-neon)`）。
+ * 1 つの節が複数のモデルを挙げることがある（`gemini-3.1-pro-preview` と `-customtools`）。どのモデルにも同じ単価を付ける。
+ */
+const GEMINI_MODEL_LINK = /\[`([^`]+)`\]\(\/docs\/models\/[^)]*\)/gu;
+
+/**
+ * 有料枠の単価の 1 行を読む。値の後に、入力の種類（`(text / image)`）、プロンプトの大きさ（`, prompts <= 200k tokens`）、
+ * 期限（`through December 31, 2026.`・`starting January 1, 2027.`）の注記が、この順に付くことがある。
+ */
+const GEMINI_PRICE_LINE =
+  /^\$(\d+(?:\.\d+)?)(?: \(([^)]*)\))?(?:, prompts (<=|>) 200k(?: tokens)?)?(?: (through|starting) ([A-Z][a-z]+) (\d{1,2}), (\d{4})\.)?$/u;
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const DAY_MS = 86_400_000;
+
+type GeminiLine = {
+  price: number;
+  modality: string | undefined;
+  tier: string | undefined;
+  bound: { kind: string; at: number } | undefined;
+};
+
+function geminiDate([month, day, year]: readonly [string, string, string], where: string): number {
+  const m = MONTHS.indexOf(month);
+  if (m === -1) throw new Error(`${where} の日付の月を読めない: ${month}`);
+  return Date.UTC(Number(year), m, Number(day));
+}
+
+function geminiLine(line: string, where: string): GeminiLine {
+  const m = GEMINI_PRICE_LINE.exec(line);
+  if (m === null) throw new Error(`${where} の単価を読めない: ${JSON.stringify(line)}`);
+  const [, price = "", modality, tier, kind, month = "", day = "", year = ""] = m;
+  return {
+    price: Number(price),
+    modality,
+    tier,
+    bound: kind === undefined ? undefined : { kind, at: geminiDate([month, day, year], where) },
+  };
+}
+
+/** 期限の注記が時刻 at に当たるか。`through` はその日の終わり（UTC）まで、`starting` はその日の始め（UTC）から。 */
+function inEffect(bound: GeminiLine["bound"], at: number): boolean {
+  if (bound === undefined) return true;
+  return bound.kind === "through" ? at < bound.at + DAY_MS : at >= bound.at;
+}
+
+/**
+ * 有料枠のセルから、時刻 at に有効なテキストの単価を 1 つ選ぶ。
+ * `$` で始まらない行（`Implicit caching only ...` などの注記）と、保存の単価（`(storage price)`）の行は読まない。
+ * テキストを含まない入力の種類（`(audio)`）と、200k を超えるプロンプトの単価は、単価表が持たないので選ばない。
+ */
+export function geminiPrice(cell: string, at: number, where: string): number {
+  const lines = cell
+    .split("\n")
+    .map((l) => l.replace(/\\\\\s*$/u, "").trim())
+    .filter((l) => l.startsWith("$") && !l.includes("(storage price)"))
+    .map((l) => geminiLine(l, where));
+  const chosen = lines.filter(
+    (l) =>
+      (l.modality === undefined || l.modality.split("/").some((m) => m.trim() === "text")) &&
+      (l.tier === undefined || l.tier === "<=") &&
+      inEffect(l.bound, at),
+  );
+  if (chosen.length !== 1) {
+    throw new Error(`${where} で有効なテキストの単価が ${chosen.length} 件ある（1 件を期待する）`);
+  }
+  return chosen[0]?.price ?? 0;
+}
+
+/** Markdoc の `{% table %}` の箇条を、行（項目の配列）にする。項目の 2 行目以降は、同じ項目に改行でつなぐ。 */
+export function markdocRows(table: string): string[][] {
+  return table
+    .split(/^\s*---\s*$/mu)
+    .map((block) => {
+      const items: string[] = [];
+      for (const line of block.split("\n")) {
+        const item = /^\s*\* (.*)$/u.exec(line);
+        if (item !== null) items.push(item[1] ?? "");
+        else if (line.trim() !== "" && items.length > 0) items[items.length - 1] += `\n${line}`;
+      }
+      return items;
+    })
+    .filter((items) => items.length > 0);
+}
+
+/**
+ * 節の Standard のタブ（タブが無ければ節全体）の最初の表を返す。表が無ければ null。
+ * タブがあるのに Standard のタブが無ければ例外にする。Batch などのタブの表を Standard の単価として読まないためである。
+ */
+function standardTable(body: string): string | null {
+  const tab = /\{% tab title="Standard" %\}([\s\S]*?)\{% \/tab %\}/u.exec(body);
+  if (tab === null && body.includes("{% tabs %}"))
+    throw new Error("タブがあるのに Standard のタブが無い");
+  const scope = tab === null ? body : (tab[1] ?? "");
+  const table = /\{% table %\}([\s\S]*?)\{% \/table %\}/u.exec(scope);
+  return table === null ? null : (table[1] ?? "");
+}
+
+/** 節を、見出しの文字列と本文に分ける。`## ` の見出しから、次の `## ` か `# ` の見出しの手前までを 1 つの節にする。 */
+function geminiSections(markdown: string): { heading: string; body: string }[] {
+  const out: { heading: string; body: string }[] = [];
+  for (const part of markdown.split(/^(?=#{1,2} )/mu)) {
+    if (!part.startsWith("## ")) continue;
+    const [heading = "", ...rest] = part.split("\n");
+    out.push({ heading: heading.slice(3).trim(), body: rest.join("\n") });
+  }
+  return out;
+}
+
+/** 1 つの節を読む。テキスト生成のモデルの節でなければ null を返す。 */
+function geminiSection(body: string, at: number): [string[], Price] | null {
+  const table = standardTable(body);
+  if (table === null) return null;
+  const rows = markdocRows(table);
+  const byLabel = (pred: (label: string) => boolean): string[][] =>
+    rows.filter((r) => pred(r[0] ?? ""));
+  const output = byLabel((l) => l === GEMINI_OUTPUT_ROW);
+  const cache = byLabel((l) => l === GEMINI_CACHE_ROW);
+  if (output.length === 0 || cache.length === 0) return null;
+  // 識別子は、見出しの直後の、最初の区切り（`{% hr /%}`）より前のリンクだけから読む。区切りの後の説明の文のリンクは、別のモデルを指すことがある。
+  const parts = body.split("{% hr /%}");
+  const header = parts.length > 1 ? (parts[0] ?? "") : "";
+  const ids = [...header.matchAll(GEMINI_MODEL_LINK)].map((m) => openaiModelId(m[1] ?? ""));
+  if (ids.length === 0) throw new Error(`テキスト生成のモデルの節に、モデルの識別子のリンクが無い`);
+  const id = ids.join("・");
+  if (rows[0]?.[2] !== GEMINI_PAID_HEADER) {
+    throw new Error(`${id} の表の有料枠の列が知らない形: ${JSON.stringify(rows[0]?.[2])}`);
+  }
+  const input = byLabel((l) => l.startsWith("Input price"));
+  if (input.length !== 1 || output.length !== 1 || cache.length !== 1) {
+    throw new Error(`${id} の入力・出力・キャッシュの行が 1 件ずつでない`);
+  }
+  const cell = (row: string[] | undefined, field: Field): number =>
+    geminiPrice(row?.[2] ?? "", at, `${id} の ${field}`);
+  return [
+    ids,
+    {
+      input: cell(input[0], "input"),
+      cacheRead: cell(cache[0], "cacheRead"),
+      output: cell(output[0], "output"),
+    },
+  ];
+}
+
+/**
+ * Gemini の料金ページ（Markdoc の表を含む Markdown）から、テキスト生成のモデルの単価を時刻 at の時点で読む。
+ * 読む節は、Standard の表に `Output price (including thinking tokens)` と `Context caching price` の行を持つ節である。
+ */
+export function parseGemini(markdown: string, at: number): ParsedPage {
+  const prices: Prices = new Map();
+  const skipped: string[] = [];
+  for (const { heading, body } of geminiSections(markdown)) {
+    const read = geminiSection(body, at);
+    if (read === null) skipped.push(heading);
+    else for (const id of read[0]) addPrice(prices, id, read[1]);
+  }
+  return { prices, skipped };
+}
+
 // ---- 料金ページ
 
 type PageSpec = {
@@ -247,27 +437,36 @@ type PageSpec = {
   url: string;
   /** そのページが持ち、単価表と比べる項目。 */
   fields: readonly Field[];
-  parse: (markdown: string) => Prices;
+  /** at は、期限の付いた単価から有効なものを選ぶ時刻である。 */
+  parse: (markdown: string, at: number) => ParsedPage;
 };
 
-/** 読む料金ページ。どちらも URL の末尾に `.md` を付けると Markdown を返す。 */
-export const PAGES: readonly [PageSpec, PageSpec] = [
+const allRead = (prices: Prices): ParsedPage => ({ prices, skipped: [] });
+
+/** 読む料金ページ。どれも Markdown を返す URL である。 */
+export const PAGES: readonly [PageSpec, PageSpec, PageSpec] = [
   {
     name: "Anthropic",
     url: "https://platform.claude.com/docs/en/about-claude/pricing.md",
     fields: ANTHROPIC_FIELDS,
-    parse: parseAnthropic,
+    parse: (md) => allRead(parseAnthropic(md)),
   },
   {
     name: "OpenAI",
     url: "https://developers.openai.com/api/docs/pricing.md",
     fields: OPENAI_FIELDS,
-    parse: parseOpenai,
+    parse: (md) => allRead(parseOpenai(md)),
+  },
+  {
+    name: "Gemini",
+    url: "https://ai.google.dev/gemini-api/docs/pricing.md",
+    fields: GEMINI_FIELDS,
+    parse: parseGemini,
   },
 ];
 
 export type PageResult =
-  | { spec: PageSpec; ok: true; prices: Prices }
+  | { spec: PageSpec; ok: true; prices: Prices; skipped: string[] }
   | { spec: PageSpec; ok: false; reason: string };
 
 export type Fetcher = (url: string) => Promise<string>;
@@ -279,11 +478,15 @@ const defaultFetcher: Fetcher = async (url) => {
 };
 
 /** 料金ページを取得して読む。取得や解析の失敗は、例外にせず読めなかった結果として返す。モデルが 0 件のときも読めなかったとする。 */
-export async function readPage(spec: PageSpec, fetcher: Fetcher): Promise<PageResult> {
+export async function readPage(
+  spec: PageSpec,
+  fetcher: Fetcher,
+  at: number = Date.now(),
+): Promise<PageResult> {
   try {
-    const prices = spec.parse(await fetcher(spec.url));
+    const { prices, skipped } = spec.parse(await fetcher(spec.url), at);
     if (prices.size === 0) throw new Error("モデルの行が 0 件");
-    return { spec, ok: true, prices };
+    return { spec, ok: true, prices, skipped };
   } catch (error) {
     return { spec, ok: false, reason: errorMessage(error) };
   }
@@ -481,7 +684,9 @@ function reportDiff(report: Report, previous: readonly string[]): KeyDiff {
 function pageTable(pages: readonly PageResult[]): string[] {
   const lines = ["| 料金ページ | 結果 |", "| --- | --- |"];
   for (const p of pages) {
-    const result = p.ok ? `読めた（${p.prices.size} モデル）` : "読めなかった";
+    const skipped =
+      p.ok && p.skipped.length > 0 ? `、対象でない ${p.skipped.length} 節を読まなかった` : "";
+    const result = p.ok ? `読めた（${p.prices.size} モデル${skipped}）` : "読めなかった";
     lines.push(`| [${p.spec.name}](${p.spec.url}) | ${result} |`);
   }
   return [...lines, ""];
@@ -541,10 +746,11 @@ export async function main(
     const previousBody = cli.previous === undefined ? "" : readFileSync(cli.previous, "utf8");
     const previous = previousKeys(previousBody);
     const seenBefore = previousSeen(previousBody);
-    const table = parseTable(readFileSync(options.pricing ?? PRICING, "utf8"), Date.now());
+    const now = Date.now();
+    const table = parseTable(readFileSync(options.pricing ?? PRICING, "utf8"), now);
     const unknown = unknownCostModels(options.records ?? RECORDS);
     const fetcher = options.fetcher ?? defaultFetcher;
-    const pages = await Promise.all(PAGES.map((spec) => readPage(spec, fetcher)));
+    const pages = await Promise.all(PAGES.map((spec) => readPage(spec, fetcher, now)));
     for (const p of pages)
       if (!p.ok) console.error(`${p.spec.name} の料金ページを読めない: ${p.reason}`);
     const report = selectReport(compare(table, pages, unknown), seenBefore);
