@@ -321,7 +321,10 @@ Node.js が無いときは、次の 3 つのファイルがどれも無いこと
 - 半分の回数が 0 回になるか、それより下の effort が無くなったら、「最大反復到達」で止まる。
 - 段階の回数を使い切ったときに、CI の失敗か判断待ちが残っていれば、effort を下げずに「最大反復到達」で止まる。effort を下げても、CI と判断待ちは片付かないからである。
 
-effort を指定できるのは、`review_tool: local` で Claude Code の `/code-review <effort>` を使う場合と、`review_tool: claude-code-action` の場合である。effort は高い順に max・xhigh・high・medium・low である。
+effort を指定できるのは、次の 3 つである。effort は高い順に max・xhigh・high・medium・low である。
+`review_tool: local` で Claude Code の `/code-review <effort>` を使う場合と、`review_tool: claude-code-action` の場合である。
+`review_tool: local` で Antigravity CLI の `agy --effort=<effort>` を使う場合も、使用中のモデルが `--effort` を受け付けるなら effort を指定できる。
+Antigravity CLI で使用中のモデルが `--effort` を受け付けないときは、`--effort` を付けずに実行し、effort を指定できないツールとして扱う。
 それ以外の依頼の方法は、effort を指定できないツールとして扱う。Copilot の `requested_reviewers`、`@claude review`・`@codex review` の mention、`codex review`、Copilot CLI がこれに当たる。
 `references/review-tool.md` の依頼の手順に、これらに effort を渡す方法が無いからである。
 手順に無い語を依頼に足して effort を渡そうとしない（`@codex review` に `review` 以外の語を足すと別の動作になることは、同じファイルに書いてある）。
@@ -341,7 +344,7 @@ effort が違うために数えない run も、その指摘は、ほかの指�
 回数は段階ごとに半分になるので、合計は `--max-iterations` の 2 倍より少ない。
 止まったときの報告には、段階ごとの effort と反復の回数（例: high 5 回 → medium 2 回 → low 1 回）を書く。
 段階を下げたときは、下げた時点ごとに、その時点の HEAD の完全な SHA も書く（high から medium と、medium から low の 2 つなど）。段階を下げなかったときは SHA を書かず、段階を下げなかったと書く。
-`review_tool: local` の記録を投稿するときは、`--reviewer` に使った effort を含める（例: `--reviewer '/code-review medium'`）。報告と後の確認の材料にするためで、段階を導き直す材料には使わない。
+`review_tool: local` の記録を投稿するときは、`--reviewer` に使った effort を含める（例: `--reviewer '/code-review medium'`、`--reviewer 'agy --effort=medium -p'`）。報告と後の確認の材料にするためで、段階を導き直す材料には使わない。
 コンテキストの圧縮で進み具合のメモを失い、今の段階と残りの回数が分からなくなったら、「長時間実行・コンテキストの引き継ぎ」の手順で今の状況を導き直す。
 残りの作業があれば、effort を下げずに最初の effort で 1 回だけ反復して止まる。
 最後の段階を使い切った直後にメモを失うと、この 1 回で上限を 1 回超える。反復せずに止まると、残った指摘を直す機会が無くなるので、1 回に限って超えることを許す。

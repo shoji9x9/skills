@@ -274,7 +274,7 @@ gh api --paginate repos/<owner>/<repo>/issues/<番号>/comments \
      PR の番号を渡さないと、upstream との差分をレビューする。push した後はこの差分が空になり、PR の変更をレビューしないまま指摘 0 件になる。
      2 回目からの差分の範囲は、引数の説明（前の記録の SHA から HEAD まで）として渡す。
    - Codex: `git fetch origin <PR のベースブランチ>` の後に、`codex review --base origin/<PR のベースブランチ>`。`--base` の意味は、ローカルの `codex review --help` でも確かめる（[OpenAI Developers](https://developers.openai.com/codex/cli/reference)）。
-     手元のベースブランチは古いことがあり、そのまま渡すと PR に無い変更まで差分に入る。下の Copilot CLI の `<base>` にも、同じように fetch した `origin/<PR のベースブランチ>` を渡す。
+     手元のベースブランチは古いことがあり、そのまま渡すと PR に無い変更まで差分に入る。下の Copilot CLI と Antigravity CLI の `<base>` にも、同じように fetch した `origin/<PR のベースブランチ>` を渡す。
      2 回目からは、`--base` に前の記録の SHA を渡す。
    - GitHub Copilot CLI: 次のコマンドを使う（[GitHub Docs](https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/run-cli-programmatically#code-review-a-branch)）。
      2 回目からは、`<base>` に前の記録の SHA を渡す。
@@ -283,8 +283,17 @@ gh api --paginate repos/<owner>/<repo>/issues/<番号>/comments \
      copilot -p '/review the changes on this branch compared to <base>. Focus on bugs and security issues.' -s --allow-tool='shell(git:*)'
      ```
 
+   - Antigravity CLI: 組み込みのレビュー用コマンドを持たないので、実装した会話から切り離した新しい会話として `agy -p`（ヘッドレスモード）を実行する（[Headless mode](https://antigravity.google/docs/cli/headless)）。
+     初回は `<diff の範囲>` を `origin/<PR のベースブランチ>...HEAD` にし、2 回目からは `<前の記録の SHA>..HEAD` にして、前の回の指摘と対応も指示に含める。
+     `--effort` に対応したモデルなら `--effort=<effort>` を付けられる（[Effort command](https://antigravity.google/docs/cli/commands/effort)）。対応していないモデルでは `--effort` を省く。
+     対象を指定する構文を持たず、ヘッドレスモードで許可の無いツール呼び出しが拒否されても終了コード 0 で終わることがあるので、出力のレビューしたファイルの一覧と stderr に `git` やファイル読み取りの拒否が無いことで、指定した対象に当たったことを確かめる。確かめられないときは、レビューしたことにせず止まる。
+
+     ```bash
+     agy --print-timeout=15m --disable-slash-commands [--effort=<effort>] -p 'Review only the changes in <diff の範囲>. Inspect the diff with git diff <diff の範囲> and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. List the files you reviewed and report each finding with file path, line number, and concrete reason.'
+     ```
+
 3. 同梱のスクリプトで、記録を PR のトップレベルのコメントとして投稿する。
-   PR の行に付いていない指摘（Codex・Copilot CLI の指摘のすべてと、Claude Code が差分の外の行や総評として出した指摘）は、記録を投稿する前に 1 件ずつ判断して対応（直す・見送る・判断待ち）を決める。
+   PR の行に付いていない指摘（Codex・Copilot CLI・Antigravity CLI の指摘のすべてと、Claude Code が差分の外の行や総評として出した指摘）は、記録を投稿する前に 1 件ずつ判断して対応（直す・見送る・判断待ち）を決める。
    指摘と対応を書いたファイルを `--details` で渡し、記録の本文に残す。直すと決めた件数と判断待ちの件数の合計を、`--open` に渡す。
    記録は PR の作成者か担当者が投稿し、トップレベルのコメントから指摘を集める処理（[`review-threads.md`](review-threads.md)「スレッドの外の指摘の形と集める対象」）は記録を読まない。
    そのため、行に付いていない指摘は、記録の `open` だけが追う。`check` は `open` が 0 の記録だけをレビュー済みと判定するので、直すと決めた指摘を残したまま収束と判定されない。
