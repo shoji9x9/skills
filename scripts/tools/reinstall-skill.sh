@@ -78,8 +78,8 @@ reinstall_one() {
 	# --agent codex installs into the shared .agents/skills/ as the single source of
 	# truth (Codex/Copilot read it directly). Claude Code reads it via the symlink
 	# below; installing with --agent claude-code instead would make a second copy.
-	# --force と --scope project で、PTY を持つ環境でも対話プロンプトを出さずに実行する。
-	gh skill install "./${source_dir}" "${skill_name}" --from-local --agent codex --scope project --force
+	# --force・--scope project と </dev/null で、PTY を持つ環境でも対話プロンプトを出さずに実行する。
+	gh skill install "./${source_dir}" "${skill_name}" --from-local --agent codex --scope project --force </dev/null
 
 	mkdir -p .claude/skills
 	ln -s "../../${installed_dir}" "${claude_link}"

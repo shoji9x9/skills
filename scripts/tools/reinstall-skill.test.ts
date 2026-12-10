@@ -498,7 +498,7 @@ test.each([
 });
 
 // --scope を省略すると PTY を持つ環境（Antigravity CLI の run_command 等）で対話プロンプトが出て止まる（Issue #1270）。
-test("gh skill install に --scope project を渡す", () => {
+test("gh skill install に --scope project を含む期待どおりの引数を渡す", () => {
   const ctx = setup();
   const root = createRepo(ctx.base, "repo");
   const argsLog = join(ctx.base, "gh-args.log");
@@ -508,7 +508,16 @@ test("gh skill install に --scope project を渡す", () => {
   });
   expect(result.status, result.stderr).toBe(0);
   const args = readFileSync(argsLog, "utf8").trim().split(/\s+/);
-  const scopeIndex = args.indexOf("--scope");
-  expect(scopeIndex).toBeGreaterThan(-1);
-  expect(args[scopeIndex + 1]).toBe("project");
+  expect(args).toEqual([
+    "skill",
+    "install",
+    "./skills/demo",
+    "demo",
+    "--from-local",
+    "--agent",
+    "codex",
+    "--scope",
+    "project",
+    "--force",
+  ]);
 });
