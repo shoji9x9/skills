@@ -322,10 +322,15 @@ Node.js が無いときは、次の 3 つのファイルがどれも無いこと
 - 段階の回数を使い切ったときに、CI の失敗か判断待ちが残っていれば、effort を下げずに「最大反復到達」で止まる。effort を下げても、CI と判断待ちは片付かないからである。
 
 effort を指定できるのは、次の 3 つである。effort は高い順に max・xhigh・high・medium・low である。
-`review_tool: local` で Claude Code の `/code-review <effort>` を使う場合と、`review_tool: claude-code-action` の場合である。
-`review_tool: local` で Antigravity CLI の `agy --effort=<effort>` を使う場合も、同じ 5 段階のうち使用中のモデルが対応する段階を指定できる（[Effort command](https://antigravity.google/docs/cli/commands/effort)）。
-未対応の段階や調整できないモデルでは `agy` がエラーで 0 以外で終わる（agy 1.5.27 で実測）。
-調整できないモデルでは `--effort` を付けずに実行し、effort を指定できないツールとして扱う。モデルが対応する段階だけを使い、対応していない段階は飛ばす。
+
+- `review_tool: local` で Claude Code の `/code-review <effort>` を使う場合
+- `review_tool: local` で Antigravity CLI の `agy --effort=<effort>` を使う場合（同じ 5 段階のうち、使用中のモデルが対応する段階を指定できる。[Effort command](https://antigravity.google/docs/cli/commands/effort)）
+- `review_tool: claude-code-action` の場合
+
+Antigravity CLI で未対応の段階や調整できないモデルを指定すると、`agy` は終了コード 1 とエラーメッセージで終わる（agy 1.5.27 で実測）。
+最初の段階の effort に未対応なら、モデルが対応する最も高い段階から始め、その段階の回数は `--max-iterations` のままとする。
+段階を下げるときに次の段階が未対応なら、対応している 1 つ下の段階に進み、回数は前の実際に実行した段階の半分（切り下げ）にする。
+モデル自体が effort を調整できないときは、`--effort` を付けずに実行し、effort を指定できないツールとして扱う。
 それ以外の依頼の方法は、effort を指定できないツールとして扱う。Copilot の `requested_reviewers`、`@claude review`・`@codex review` の mention、`codex review`、Copilot CLI がこれに当たる。
 `references/review-tool.md` の依頼の手順に、これらに effort を渡す方法が無いからである。
 手順に無い語を依頼に足して effort を渡そうとしない（`@codex review` に `review` 以外の語を足すと別の動作になることは、同じファイルに書いてある）。

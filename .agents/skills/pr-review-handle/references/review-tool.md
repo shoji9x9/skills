@@ -285,14 +285,14 @@ gh api --paginate repos/<owner>/<repo>/issues/<番号>/comments \
 
    - Antigravity CLI: 組み込みのレビュー用コマンドを持たないので、実装した会話から切り離した新しい会話として `agy -p`（ヘッドレスモード）を実行する（[Headless mode](https://antigravity.google/docs/cli/headless)）。
      子の `agy -p` は、terminal sandbox の外で `git` 実行の許可がある環境から起動する（agy 1.5.27 のセッション内から `git diff` とファイル読み取りが動くことを実測した）。
-     初回は `git fetch origin <PR のベースブランチ>` の後に、`<diff の範囲>` を `origin/<PR のベースブランチ>...HEAD` にする。
-     2 回目からは、`<diff の範囲>` を `<前の記録の SHA>..HEAD` にし、前の回の指摘と対応も指示に含める。
-     `--effort` に対応したモデルなら `--effort=<effort>` を付けられる（[Effort command](https://antigravity.google/docs/cli/commands/effort)）。
-     未対応の段階や調整できないモデルでは 0 以外で終わるので（agy 1.5.27 で実測）、`agy -p '/effort'` で確認するか、未対応なら `--effort` を省く。
+     初回は `git fetch origin <PR のベースブランチ>` の後に下の 1 つ目のコマンドを使い、2 回目からは前の回の指摘と対応を添えて下の 2 つ目のコマンドを使う。
+     `--effort=<effort>` は、pr-finalize-loop で段階の effort を渡すときだけ付ける（pr-review-handle では付けない。[Effort command](https://antigravity.google/docs/cli/commands/effort)）。
+     `--effort` の値が未対応か、使用中のモデルが effort を調整できないときは、`agy` が終了コード 1 とエラーメッセージで終わる（agy 1.5.27 で実測）。
+     このエラーはレビューの失敗として止めず、pr-finalize-loop の手順に従って対応する段階に変えるか、`--effort` を外して実行し直す。
      次の 4 つをすべて確かめ、1 つでも欠けていればレビューしたことにせず止まる。
      終了コードが 0 である（時間切れを含む失敗は 0 以外で終わり、agy 1.5.27 では時間切れが 3）。
      出力にレビューしたファイルの一覧と指摘の節があり、対象のファイルが一覧に入っている。
-     stderr に `git` やファイル読み取りの許可拒否が無い（ヘッドレスモードでは拒否されても終了コード 0 で終わり stderr に通知が出る：[Headless mode](https://antigravity.google/docs/cli/headless)）。
+     stderr に `git` やファイル読み取りの許可拒否が無い（ヘッドレスモードでは拒否されても終了コード 0 で終わり stderr に通知が出る。[Headless mode](https://antigravity.google/docs/cli/headless)）。
      レビューの前後で `git status --porcelain` と HEAD の SHA が変わっていない。
 
      ```bash

@@ -318,8 +318,8 @@ Issue ごとの専用の worktree で、`issue-start <Issue URL> --pr` と同じ
 - Antigravity CLI: 組み込みのレビュー用コマンドを持たないので、実装した会話から切り離した新しい会話として `agy -p`（ヘッドレスモード）を実行する（[Headless mode](https://antigravity.google/docs/cli/headless)）。
   ファイルの編集・commit・push・GitHub への投稿をしないことと、レビューしたファイルの一覧と指摘の節を出すことを指示に含め、タイムアウトを付ける。
   子の `agy -p` は、terminal sandbox の外で `git` 実行の許可がある環境から起動する（agy 1.5.27 のセッション内から `git diff` とファイル読み取りが動くことを実測した）。
-  プロジェクトに Hook（kaizen の Stop Hook など）があると、レビュー用の会話でも Hook が動き、別の会話の未抽出センチネルを残すことがある。
-  レビュー後の commit がそのセンチネルで止まったときは、レビュー用の会話の記録を確かめてセンチネルを解消する。
+  プロジェクトに Hook（kaizen の Stop Hook など）があると、レビュー用の会話でも Hook が動き、別の会話の記録（kaizen が `.kaizen/` の下に作る、抽出していない記録を表すファイル）を残すことがある。
+  レビュー後の commit がそのファイルで止まったときは、kaizen の手順に従い、レビュー用の会話の記録から抽出するか、抽出する学びが無いと確かめてファイルを消す。
   commit していない差分には次のコマンドを使う。追跡されていないファイルは `git diff` に出ないので、`git ls-files --others --exclude-standard` で挙げて中身をすべて読ませる。
 
   ```bash
@@ -370,7 +370,7 @@ base branch との差分は、Codex・Copilot CLI・Antigravity CLI では次の
   1. 終了コードが 0 である。時間切れを含む失敗は 0 以外で終わる（[Headless mode](https://antigravity.google/docs/cli/headless)。agy 1.5.27 では `--print-timeout` の時間切れが終了コード 3 だった）。
   2. 出力に、レビューしたファイルの一覧と指摘の節がそろっており、対象のファイル（未コミット差分では追跡されていないファイルも含む）が一覧に入っている。
   3. stderr に `git` やファイル読み取りの許可拒否が出ていない。ヘッドレスモードでは、許可の無いツール呼び出しが拒否されても終了コード 0 で終わり、stderr に通知を出す（[Headless mode](https://antigravity.google/docs/cli/headless)）。
-  4. レビューの前後で、`git status --porcelain`・`git diff HEAD` の内容・HEAD の SHA が変わっていない。変わっていれば、レビュー中の編集が混在しているのでレビューとして数えない。
+  4. レビューの前後で、`git status --porcelain`・`git diff HEAD` の内容・HEAD の SHA が変わっていない。未コミット差分のレビューでは、`git ls-files --others --exclude-standard -z` で挙げたファイルの内容のハッシュ（`sha256sum` など）も前後で比べる。変わっていれば、レビュー中の編集が混在しているのでレビューとして数えない。
 
 指摘の有無ではなく範囲で、指定した対象に当たっていることを確かめる。指摘が 0 件の出力でも、範囲はこの方法で確かめられる。
 範囲を確かめられないか対象に当たっていないときと、base branch との差分をレビューできないエージェントでは、その Issue を BLOCKED にする。
