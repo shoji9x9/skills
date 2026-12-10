@@ -315,6 +315,18 @@ Issue ごとの専用の worktree で、`issue-start <Issue URL> --pr` と同じ
   copilot -p '/review the uncommitted changes (staged, unstaged, and untracked files). Focus on bugs and security issues. List the files you reviewed.' -s --allow-tool='shell(git:*)'
   ```
 
+- Antigravity CLI: 組み込みのレビュー用コマンドを持たないので、実装した会話から切り離した新しい会話として `agy -p`（ヘッドレスモード）を実行する（[Headless mode](https://antigravity.google/docs/cli/headless)）。
+  ファイルの編集・commit・push・GitHub への投稿をしないことと、レビューしたファイルの一覧と指摘の節を出すことを指示に含め、タイムアウトを付ける。
+  子の `agy -p` は、terminal sandbox の外で `git` 実行の許可がある環境から起動する（agy 1.5.27 のセッション内から `git diff` とファイル読み取りが動くことを実測した）。
+  子の `agy -p` には `--dangerously-skip-permissions` を付けず、ファイル編集・`git commit`・`git push`・`gh` など読み取りと `git` の参照以外の許可を与えない。`--mode=plan` は `--disable-slash-commands` と併用すると無効になることを実測した。
+  プロジェクトに Hook（kaizen の Stop Hook など）があると、レビュー用の会話でも Hook が動き、別の会話の記録（kaizen が `.kaizen/` の下に作る、抽出していない記録を表すファイル）を残すことがある。
+  レビュー後の commit がそのファイルで止まったときは、kaizen の手順に従い、レビュー用の会話の記録から抽出するか、抽出する学びが無いと確かめてファイルを消す。
+  commit していない差分には次のコマンドを使う。追跡されていないファイルは `git diff` に出ないので、`git ls-files --others --exclude-standard` で挙げてテキストファイルの中身をすべて読ませる（バイナリファイルはパスと種別だけを確認させる）。
+
+  ```bash
+  agy --print-timeout=15m --disable-slash-commands -p 'Review the uncommitted changes (staged, unstaged, and untracked files). Inspect tracked changes with git status, git diff, and git diff --cached, list untracked files with git ls-files --others --exclude-standard and read every untracked text file in full (for binary untracked files, note their path and type without reading raw binary content), and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. Output a Files Reviewed section listing every file you reviewed and a Findings section reporting each finding with file path, line number, and concrete reason.'
+  ```
+
 ローカルレビューは、変更の大きさに関わらず、push の前に必ず行う。
 差分が設定の 1 行だけ・記録や文書だけ・機械的な置換だけといった理由で省かない。
 省いてよいのは、次のどちらかに当たる場合だけである。この 2 つ以外の理由では省かない。
@@ -323,16 +335,16 @@ Issue ごとの専用の worktree で、`issue-start <Issue URL> --pr` と同じ
 - base branch に入っていない変更が 0 行である。commit していない差分（staged・unstaged・追跡されていないファイル）と、base branch に入っていない commit（push 済みのものを含む）をすべて数える。
   比べる相手は、取得し直した remote の base branch（`git fetch` の後の `origin/<base>` など）にする。ローカルの base branch は、remote より古いか、push していない commit を持つことがある
 
-Codex と GitHub Copilot CLI では、commit する前に、commit していない差分（staged・unstaged・追跡されていないファイル）を対象にして、上のコマンドでレビューする。
+Codex・GitHub Copilot CLI・Antigravity CLI では、commit する前に、commit していない差分（staged・unstaged・追跡されていないファイル）を対象にして、上のコマンドでレビューする。
 レビューの直後に、レビューした差分だけを commit する。検証の修正や整形の書き換えは、その後の別の commit にする。
 Claude Code では、変更を commit してから、`<base との merge-base>..<HEAD の完全な SHA>` を範囲に渡す。
 HEAD は後の commit で動くので、名前のまま渡さず、レビューの前に `git rev-parse HEAD` で SHA にする。
 merge-base は、取得し直した remote の base branch（`git fetch` の後の `origin/<base>`）と HEAD から `git merge-base` で求める。
 再開した Issue のように、ローカルレビューを始める時点で base branch に入っていない commit が残っていることがある。
-そのとき Codex と Copilot CLI では、上のレビューに加えて、base branch との差分を対象にするレビューも行う。
+そのとき Codex・Copilot CLI・Antigravity CLI では、上のレビューに加えて、base branch との差分を対象にするレビューも行う。
 Claude Code では、それらの commit は merge-base からの範囲に入っているので、別のレビューは要らない。
 base branch に入っていない commit が残っているかの判定は、ローカルレビューを始める時点で 1 回だけ行う。レビューの修正や Kaizen の記録をその後に commit しても、やり直さない。
-base branch との差分は、Codex と Copilot CLI では次の方法でレビューする。
+base branch との差分は、Codex・Copilot CLI・Antigravity CLI では次の方法でレビューする。
 
 - Codex: `codex review --base origin/<base>`（`--help` の「Review changes against the given base branch」）。`git fetch` で取得し直した remote の base branch を渡す。ローカルの base branch は古いことがある。
   codex v0.153.4 は、`--base origin/main` を「changes against 'origin/main'」として受け付けた（実測）
@@ -342,6 +354,12 @@ base branch との差分は、Codex と Copilot CLI では次の方法でレビ�
   copilot -p '/review the changes on this branch compared to origin/<base>. Focus on bugs and security issues. List the files you reviewed.' -s --allow-tool='shell(git:*)'
   ```
 
+- Antigravity CLI: 次のコマンドを使う。
+
+  ```bash
+  agy --print-timeout=15m --disable-slash-commands -p 'Review the changes on this branch compared to origin/<base>. Inspect the diff with git diff origin/<base>...HEAD and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. Output a Files Reviewed section listing every file you reviewed and a Findings section reporting each finding with file path, line number, and concrete reason.'
+  ```
+
 レビューが指定した対象に当たったことは、次の方法で確かめる。
 
 - Claude Code: `/code-review` の出力の本文は、レビューした範囲を示さない。
@@ -349,11 +367,21 @@ base branch との差分は、Codex と Copilot CLI では次の方法でレビ�
   その記録に、渡した範囲と同じ commit の組を指す `git diff` の実行があることを確かめる（短い SHA で書いた形も、同じ commit を指せば当たる）。
   出力ファイルが無いか、そうした実行が無いときは、範囲を確かめられないとして扱う。
 - GitHub Copilot CLI: 対象を文で渡すだけで、指定する構文を持たないので、指示で挙げさせたレビューしたファイルを見る。
+- Antigravity CLI: 次の 4 つをすべて確かめる。1 つでも欠けていれば、レビューが完了していないとして扱う。
+  1. 終了コードが 0 である。時間切れを含む失敗は 0 以外で終わる（[Headless mode](https://antigravity.google/docs/cli/headless)。agy 1.5.27 では `--print-timeout` の時間切れが終了コード 3 だった）。
+  2. 出力に、レビューしたファイルの一覧と指摘の節がそろっており、対象のファイル（未コミット差分では追跡されていないファイルも含む）が一覧に入っている。
+  3. stderr に `git` やファイル読み取りの許可拒否が出ていない。ヘッドレスモードでは、許可の無いツール呼び出しが拒否されても終了コード 0 で終わり、stderr に通知を出す（[Headless mode](https://antigravity.google/docs/cli/headless)）。
+  4. レビューの前後で、`git status --porcelain`・`git diff HEAD` の内容・HEAD の SHA が変わっていない。
+     未コミット差分のレビューでは、`git ls-files --others --exclude-standard -z` で挙げたファイルの内容のハッシュ（`sha256sum` など）も前後で比べる。
+     Hook が `.gitignore` に載っていない決まったパスのファイルを残したときは、Hook の設定（`.agents/hooks.json` など）に照らして Hook の出力だと確かめる。
+     そのうえで、Hook が定める手順（kaizen なら上の Antigravity CLI の手順）で解消し、それ以外の変化が無いことを確かめる。
+     変わっていれば、レビュー中の編集が混在しているのでレビューとして数えない。
+     なお、この確認は作業ツリーと HEAD の変化だけを確かめるので、外部への送信や作業ツリー外への書き込みは上の権限の制限で防ぐ。
 
 指摘の有無ではなく範囲で、指定した対象に当たっていることを確かめる。指摘が 0 件の出力でも、範囲はこの方法で確かめられる。
 範囲を確かめられないか対象に当たっていないときと、base branch との差分をレビューできないエージェントでは、その Issue を BLOCKED にする。
 レビューした変更を含む commit の SHA を、manifest の `reviewed_through_sha` に記録する。前の run から再開した Issue（BLOCKED・FAILED・途中の状態で残ったもの）では、前の run の値を使わず、ローカルレビューを最初から行う（上限の回数の数え方は下）。「ローカルレビューの後に生じた変更」のレビューの範囲の起点にする。
-Claude Code では、渡した範囲の終わり（`<to>`）の SHA である。Codex と Copilot CLI では、レビューした差分だけを commit した直後の HEAD の SHA である。レビューの後に足した変更は、その commit に入れない。
+Claude Code では、渡した範囲の終わり（`<to>`）の SHA である。Codex・Copilot CLI・Antigravity CLI では、レビューした差分だけを commit した直後の HEAD の SHA である。レビューの後に足した変更は、その commit に入れない。
 レビューした変更より前の commit を記録すると、レビュー済みの commit が次の範囲に入り、同じ変更をもう一度レビューすることになる。
 
 利用者の指示で省いたときは、manifest の `self_decisions` の `unfollowed_rules`（「判断の扱い」の守っていない規約の欄）に、その指示を添えて記録する。
@@ -430,6 +458,12 @@ exit 0 にならず値を読めなかったときは、handoff でも同じ設�
 
   ```bash
   copilot -p '/review the changes in the commit range <from>..<to>. Focus on bugs and security issues. List the files you reviewed.' -s --allow-tool='shell(git:*)'
+  ```
+
+- Antigravity CLI: 次のコマンドで範囲を文で渡し、レビューしたファイルと指摘の節を挙げさせる。
+
+  ```bash
+  agy --print-timeout=15m --disable-slash-commands -p 'Review only the changes in the commit range <from>..<to>. Inspect the diff with git diff <from>..<to> and read related files as needed. Focus on bugs, security issues, and missing edge cases. Do not edit files, commit, push, or post to GitHub. Output a Files Reviewed section listing every file you reviewed and a Findings section reporting each finding with file path, line number, and concrete reason.'
   ```
 
 範囲の確かめ方・指摘の扱い・BLOCKED の条件は、上のローカルレビューと同じにする。Codex では、除いた commit 以外のすべての SHA で実行したことを確かめる。
