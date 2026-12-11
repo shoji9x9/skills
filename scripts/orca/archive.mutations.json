@@ -18,11 +18,22 @@
       "id": "ARCHIVE-HEAD-NAME",
       "why": "名前が前方一致する別のブランチの PR が merge 済みなら、今のブランチを消す",
       "file": "scripts/orca/archive.sh",
-      "find": "select(.headRefName == $b)",
-      "replace": "select(true)",
+      "find": "select(.headRefName == $b and ",
+      "replace": "select(true and ",
       "occurrences": 1,
       "expect_failing": [
         "merge 済みの PR は名前が前方一致する別のブランチ なら、local と remote のブランチを残して 0 で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-FORK",
+      "why": "fork の同じ名前のブランチの PR が merge 済みなら、今のブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": " and .isCrossRepository == false)",
+      "replace": ")",
+      "occurrences": 1,
+      "expect_failing": [
+        "merge 済みの PR は fork の同じ名前のブランチ なら、local と remote のブランチを残して 0 で終わる"
       ]
     },
     {

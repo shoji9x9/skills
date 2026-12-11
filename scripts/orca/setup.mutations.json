@@ -44,6 +44,19 @@
       "expect_failing": [
         "Issue が紐付いていても、upstream を持たずに origin へ push したブランチ なら残す"
       ]
+    },
+    {
+      "id": "SETUP-CREATED-TIME",
+      "why": "ワークスペースより前からあるローカルのブランチでワークスペースを作っても、そのブランチを消す",
+      "file": "scripts/orca/setup.sh",
+      "find": "elif [ \"$created_by_orca\" != true ]; then",
+      "replace": "elif false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "Issue が紐付いていても、作った後に動かしたブランチ なら残す",
+        "Issue が紐付いていても、ワークスペースより 5 分以上前に作られたブランチ なら残す",
+        "Issue が紐付いていても、ワークスペースを作った時刻が無い なら残す"
+      ]
     }
   ]
 }

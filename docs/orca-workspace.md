@@ -26,6 +26,7 @@ Orca を使わないときの手順は、`issue-start` スキルと `git-worktre
 1. `mise trust`・`mise install`・`pnpm install --frozen-lockfile` を実行する。
 2. ワークスペースに GitHub の Issue が紐付いていれば（`orca reference list` で確かめる）、Orca が作ったブランチを消し、同じ commit の detached HEAD にする。
    upstream を持つブランチ、origin に同じ名前のブランチがあるブランチ、remote に無い commit を持つブランチは、既存のブランチで作業するので残す。
+   ブランチの reflog が作った記録の 1 件だけでないとき、作った時刻がワークスペースを作った時刻の 5 分前より前のとき、ワークスペースを作った時刻を取得できないときも、既存のローカルのブランチとして残す。
 3. 紐付いた Issue を、`orca tab create` で内蔵ブラウザのタブに開く。
 
 1 か 2 が失敗すると、セットアップは失敗する。
@@ -46,11 +47,13 @@ Orca は、ワークスペースの名前から作ったブランチ（`<利用�
 Orca の画面で、ワークスペースの「ワークツリーを削除」を選ぶ。
 削除の前に `scripts/orca/archive.sh` が、`feature/` で始まる今のブランチを、次の 3 つをすべて満たすときに消す。
 
-- 名前が同じ PR が merge 済みである。
-- 名前が同じ open の PR が無い。
+- このリポジトリの同じ名前のブランチの PR が merge 済みである。fork の PR は数えない。
+- このリポジトリの同じ名前のブランチの open の PR が無い。
 - ブランチの commit が、すべて PR のベースに取り込まれている。
 
-満たさなければ、ブランチを残して 0 で終わる。消すときは、local を消してから remote を消す。
+満たさなければ、ブランチを残して 0 で終わる。
+PR を squash merge か rebase merge で取り込むと、ブランチの commit が PR のベースの祖先にならないので、ブランチを残す。このリポジトリの PR は merge commit で取り込む。
+消すときは、remote を消してから local を消す。remote を消せなければ、local も残してスクリプトが失敗する。
 remote のブランチが local と違う commit を指すときは、別の場所から push した commit が取り込まれたかを確かめていないので、remote のブランチを残す。
 Orca のドキュメントには、画面から削除したときに local のブランチを消すかが書かれていないので、local もこのスクリプトが消す。PR の状態を確かめてから消すのは、`git-worktree` スキルの `references/cleanup.md` と同じ取り決めである。
 
@@ -59,6 +62,7 @@ Orca のドキュメントには、画面から削除したときに local の�
 - PR の一覧を `gh` で取得できない。
 - PR のベースを fetch できず、取り込まれたかを判定できない。
 - PR は merge 済みだが、commit していない変更が残っている。
+- remote のブランチを消せない。
 
 失敗の理由はスクリプトの出力にある。理由を取り除いてから、もう一度削除する。
 merge していないワークスペースを削除するときは、スクリプトはブランチを残して 0 で終わり、Orca がワークスペースだけを削除する。

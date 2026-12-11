@@ -54,8 +54,11 @@ function makeRepo() {
 
 type Repo = ReturnType<typeof makeRepo>;
 
-function refs(...items: { provider: string; type: string; url: string }[]) {
-  return JSON.stringify({ ok: true, result: { references: items } });
+type Ref = { provider: string; type: string; url: string };
+
+// createdAt は Orca がワークスペースを作った時刻（ミリ秒）。デフォルトは今で、ブランチを作った直後に当たる。
+function refs(items: Ref[], createdAt: number | null = Date.now()) {
+  return JSON.stringify({ ok: true, result: { worktree: { createdAt }, references: items } });
 }
 
 function run(fx: Repo, env: NodeJS.ProcessEnv = {}) {
@@ -69,7 +72,7 @@ function run(fx: Repo, env: NodeJS.ProcessEnv = {}) {
       ORCA_WORKTREE_PATH: fx.repo,
       ORCA_CLI_COMMAND: join(fx.bin, "orca"),
       FAKE_LOG: fx.log,
-      FAKE_REFS: refs({ provider: "github", type: "issue", url: ISSUE_URL }),
+      FAKE_REFS: refs([{ provider: "github", type: "issue", url: ISSUE_URL }]),
       ...env,
     },
   });
@@ -93,6 +96,7 @@ test("Issue が紐付いていれば、Orca のブランチを消して detached
   const res = run(fx);
   expect(res.status, res.out).toBe(0);
   expect(res.calls).toContain("mise trust");
+  expect(res.calls).toContain("mise install");
   expect(res.calls).toContain("mise exec -- pnpm install --frozen-lockfile");
   expect(branches(fx)).toEqual([]);
   expect(current(fx)).toBe("");
@@ -103,7 +107,7 @@ test("Issue が紐付いていれば、Orca のブランチを消して detached
 test("GitHub の Issue が無く PR だけが紐付いていれば、ブランチを残し、タブを開かない", () => {
   const fx = makeRepo();
   const res = run(fx, {
-    FAKE_REFS: refs({ provider: "github", type: "pr", url: "https://github.com/o/r/pull/3" }),
+    FAKE_REFS: refs([{ provider: "github", type: "pr", url: "https://github.com/o/r/pull/3" }]),
   });
   expect(res.status, res.out).toBe(0);
   expect(current(fx)).toBe("orca/initial");
@@ -113,10 +117,10 @@ test("GitHub の Issue が無く PR だけが紐付いていれば、ブラン�
 test("Issue が複数紐付いていれば、最初の Issue だけを開く", () => {
   const fx = makeRepo();
   const res = run(fx, {
-    FAKE_REFS: refs(
+    FAKE_REFS: refs([
       { provider: "github", type: "issue", url: ISSUE_URL },
       { provider: "github", type: "issue", url: "https://github.com/o/r/issues/13" },
-    ),
+    ]),
   });
   expect(res.status, res.out).toBe(0);
   expect(res.calls.match(/tab create/g)).toHaveLength(1);
@@ -152,7 +156,19 @@ test("タブを開けなくても、ブランチは消し、警告を出して 0
 test.each([
   [
     "remote に無い commit を持つブランチ",
-    (fx: Repo) => git(fx.repo, "commit", "--quiet", "--allow-empty", "-m", "local"),
+    // reflog が 1 件のブランチにして、remote に無い commit の判定だけで残ることを確かめる。
+    (fx: Repo) => {
+      git(fx.repo, "commit", "--quiet", "--allow-empty", "-m", "local");
+      git(fx.repo, "checkout", "--quiet", "-b", "local-work");
+    },
+  ],
+  [
+    "作った後に動かしたブランチ",
+    // reflog が 3 件になる。remote に無い commit は残らない。
+    (fx: Repo) => {
+      git(fx.repo, "commit", "--quiet", "--allow-empty", "-m", "moved");
+      git(fx.repo, "reset", "--quiet", "--hard", "HEAD~1");
+    },
   ],
   [
     "upstream を持たずに origin へ push したブランチ",
@@ -174,6 +190,19 @@ test.each([
   expect(res.status, res.out).toBe(0);
   expect(current(fx)).toBe(before);
   expect(branches(fx)).toContain(before);
+});
+
+test.each([
+  ["ワークスペースより 5 分以上前に作られたブランチ", Date.now() + 3600_000],
+  ["ワークスペースを作った時刻が無い", null],
+])("Issue が紐付いていても、%s なら残す", (_name, createdAt) => {
+  const fx = makeRepo();
+  const res = run(fx, {
+    FAKE_REFS: refs([{ provider: "github", type: "issue", url: ISSUE_URL }], createdAt),
+  });
+  expect(res.status, res.out).toBe(0);
+  expect(current(fx)).toBe("orca/initial");
+  expect(res.calls).toContain("tab create");
 });
 
 test("detached HEAD で作られていれば、ブランチを消さずに Issue を開く", () => {

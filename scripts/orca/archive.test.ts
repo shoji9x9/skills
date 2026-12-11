@@ -69,7 +69,7 @@ function mergeIntoOriginMain(fx: Repo) {
 }
 
 function pr(state: string, headRefName = BRANCH, number = 7) {
-  return { number, state, headRefName, baseRefName: "main" };
+  return { number, state, headRefName, baseRefName: "main", isCrossRepository: false };
 }
 
 function run(fx: Repo, prs: unknown[], env: NodeJS.ProcessEnv = {}) {
@@ -140,6 +140,7 @@ test.each([
   ["closed の PR だけ", [pr("CLOSED")]],
   ["merge 済みと open の PR がある", [pr("MERGED"), pr("OPEN", BRANCH, 8)]],
   ["merge 済みの PR は名前が前方一致する別のブランチ", [pr("MERGED", `${BRANCH}-2`)]],
+  ["merge 済みの PR は fork の同じ名前のブランチ", [{ ...pr("MERGED"), isCrossRepository: true }]],
 ])("%s なら、local と remote のブランチを残して 0 で終わる", (_name, prs) => {
   const fx = makeRepo();
   mergeIntoOriginMain(fx);
@@ -165,6 +166,15 @@ test("merge 済みでも、commit していない変更があれば、何も消�
   const res = run(fx, [pr("MERGED")]);
   expect(res.status, res.out).toBe(1);
   expect(res.out).toContain("commit していない変更");
+  expectKept(fx);
+});
+
+test("remote のブランチを消せなければ、local のブランチも残して 0 以外で終わる", () => {
+  const fx = makeRepo();
+  mergeIntoOriginMain(fx);
+  git(fx.origin, "config", "receive.denyDeletes", "true");
+  const res = run(fx, [pr("MERGED")]);
+  expect(res.status, res.out).not.toBe(0);
   expectKept(fx);
 });
 

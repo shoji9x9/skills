@@ -17,13 +17,13 @@ feature/*) ;;
 esac
 
 rc=0
-prs="$(gh pr list --head "$branch" --state all --json number,state,headRefName,baseRefName)" || rc=$?
+prs="$(gh pr list --head "$branch" --state all --json number,state,headRefName,baseRefName,isCrossRepository)" || rc=$?
 if [ "$rc" != 0 ]; then
 	echo "エラー: $branch の PR を取得できないので、merge 済みかを判定できない" >&2
 	exit 1
 fi
-# --head は fork のブランチにも一致するので、名前が同じ PR だけを見る。open の PR があれば、まだ使うブランチである。
-merged="$(printf '%s' "$prs" | jq -r --arg b "$branch" '[.[] | select(.headRefName == $b)]
+# --head は fork の同じ名前のブランチにも一致するので、このリポジトリのブランチの PR だけを見る。open の PR があれば、まだ使うブランチである。
+merged="$(printf '%s' "$prs" | jq -r --arg b "$branch" '[.[] | select(.headRefName == $b and .isCrossRepository == false)]
 	| if any(.state == "OPEN") then empty else first(.[] | select(.state == "MERGED") | "\(.number) \(.baseRefName)") end')"
 if [ -z "$merged" ]; then
 	echo "$branch には merge 済みの PR が無いか、open の PR があるので、ブランチを残す"
@@ -45,6 +45,7 @@ if [ "$rc" != 0 ]; then
 	exit 1
 fi
 # merge の後に commit を足していれば、その commit は PR に入っていないので消さない。
+# squash merge と rebase merge では HEAD が base の祖先にならないので、ブランチを残す（このリポジトリの PR は merge commit で取り込む）。
 rc=0
 git merge-base --is-ancestor HEAD "refs/remotes/origin/$base" || rc=$?
 if [ "$rc" = 1 ]; then
@@ -55,7 +56,7 @@ elif [ "$rc" != 0 ]; then
 	exit 1
 fi
 
-# remote のブランチは、local を消す前に確かめる。local を消した後に失敗すると、再実行では feature/ のブランチが無いので remote を消せない。
+# remote のブランチを local より先に消す。local を消した後に remote の削除が失敗すると、再実行では feature/ のブランチが無いので remote を消せない。
 head="$(git rev-parse HEAD)"
 rc=0
 remote_line="$(git ls-remote --exit-code --heads origin "refs/heads/$branch")" || rc=$?
@@ -64,11 +65,6 @@ if [ "$rc" != 0 ] && [ "$rc" != 2 ]; then
 	exit 1
 fi
 remote_sha="${remote_line%%[[:space:]]*}"
-
-# checkout しているブランチは消せないので、同じ commit で detached HEAD にしてから消す。
-git checkout --quiet --detach
-git branch -d "$branch"
-echo "local のブランチ $branch を消した（PR #$pr_number は merge 済み）"
 
 if [ "$rc" = 2 ]; then
 	echo "remote のブランチ $branch は既に無い"
@@ -80,3 +76,8 @@ else
 	git push --quiet --force-with-lease="refs/heads/$branch:$head" origin --delete "$branch"
 	echo "remote のブランチ $branch を消した"
 fi
+
+# checkout しているブランチは消せないので、同じ commit で detached HEAD にしてから消す。
+git checkout --quiet --detach
+git branch -d "$branch"
+echo "local のブランチ $branch を消した（PR #$pr_number は merge 済み）"
