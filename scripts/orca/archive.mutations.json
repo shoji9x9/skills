@@ -14,10 +14,10 @@
       "occurrences": 1,
       "expect_failing": [
         "運んだファイルが primary checkout と違えば、ワークスペースを削除させずに 0 以外で終わる",
-        "運んだファイルをワークスペースで消していれば、ワークスペースを削除させずに 0 以外で終わる",
         "ワークスペースの .worktreeinclude を消していても、primary checkout の一覧で運んだファイルを確かめる",
         "最初に確かめた後に運んだファイルが変えられれば、ブランチを消さずに 0 以外で終わる",
-        "ORCA_ROOT_PATH があれば、git の main worktree ではなく、そのフォルダと比べる"
+        "ORCA_ROOT_PATH があれば、git の main worktree ではなく、そのフォルダと比べる",
+        "運んだファイルがワークスペースにだけあれば、ワークスペースを削除させずに 0 以外で終わる"
       ]
     },
     {
@@ -39,18 +39,19 @@
       "replace": "\tdone <.worktreeinclude",
       "occurrences": 1,
       "expect_failing": [
-        "ワークスペースの .worktreeinclude を消していても、primary checkout の一覧で運んだファイルを確かめる"
+        "ワークスペースの .worktreeinclude を消していても、primary checkout の一覧で運んだファイルを確かめる",
+        "運んだファイルがワークスペースにだけあれば、ワークスペースを削除させずに 0 以外で終わる"
       ]
     },
     {
       "id": "ARCHIVE-INCLUDE-MISSING",
-      "why": ".worktreeinclude で運んだファイルをワークスペースで消していても、ワークスペースの削除を止めない",
+      "why": "ワークスペースに無いファイルも違いとして扱い、何も失わないワークスペースの削除を止める",
       "file": "scripts/orca/archive.sh",
-      "find": "{ [ -e \"$path\" ] || [ -e \"$primary/$path\" ]; }",
-      "replace": "[ -e \"$path\" ]",
+      "find": "if [ -e \"$path\" ] && ! cmp -s",
+      "replace": "if ! cmp -s",
       "occurrences": 1,
       "expect_failing": [
-        "運んだファイルをワークスペースで消していれば、ワークスペースを削除させずに 0 以外で終わる"
+        "運んだファイルがワークスペースに無ければ、何も失わないので、削除を止めない"
       ]
     },
     {

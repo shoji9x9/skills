@@ -7,7 +7,8 @@ set -euo pipefail
 cd "${ORCA_WORKTREE_PATH:-$PWD}"
 
 # primary checkout の .worktreeinclude で運んだファイルは git が無視するので、git worktree remove は変更があっても消す。
-# primary checkout のファイルと内容が違うか、片方にだけあれば、変更を失わないように削除を止める。
+# ワークスペースのファイルが primary checkout のファイルと違うか、ワークスペースにだけあれば、変更を失わないように削除を止める。
+# ワークスペースに無いファイルは、削除しても何も失わないので止めない（.worktreeinclude を足す前に作ったワークスペースなど）。
 # 確かめた後にエージェントが変えることがあるので、最初とブランチを消す直前の 2 回確かめる。
 # primary checkout は Orca に登録したフォルダ（ORCA_ROOT_PATH）である。無ければ git の main worktree を使う。
 primary="${ORCA_ROOT_PATH:-}"
@@ -21,7 +22,7 @@ check_included_files() {
 	local path changed=""
 	while IFS= read -r path || [ -n "$path" ]; do
 		case "$path" in "" | "#"*) continue ;; esac
-		if { [ -e "$path" ] || [ -e "$primary/$path" ]; } && ! cmp -s "$path" "$primary/$path"; then
+		if [ -e "$path" ] && ! cmp -s "$path" "$primary/$path"; then
 			changed="$changed $path"
 		fi
 	done <"$primary/.worktreeinclude"
