@@ -18,7 +18,10 @@ Orca を使わないときの手順は、`issue-start` スキルと `git-worktre
 設定の項目と書き方は、Orca のドキュメント（<https://orca.dev/docs/model/orca-yaml>）にある。
 
 コマンドの出所（`orca.yaml` とローカルの設定のどちらのスクリプトを実行するか）は、`orca.yaml` には書けず、Orca の設定で決める。
-設定の Settings → Repository の「Command source & orca.yaml」で「orca.yaml only」を選ぶ。
+設定の「Project Settings」でプロジェクト（`skills`）を開き、「Hooks & cleanup」の「詳細設定」の「コマンドソース」で「orca.yaml のみ」を選ぶ。
+Orca のドキュメントは、この項目を Settings → Repository の「Command source & orca.yaml」、選択肢を「orca.yaml only」と書いている。
+同じ画面の「セットアップが完了するまで待ってから Agent を開始してください」もオンにする。
+`orca.yaml` の `setupAgentStartupPolicy` とこの画面のスイッチのどちらが優先されるかは Orca のドキュメントに書かれていないので、両方をそろえる。
 選んでいなければ、Orca はローカルの設定の setup が空でないときにローカルのほうを実行し、`orca.yaml` の setup を実行しない。
 
 `scripts/orca/setup.sh` は、次の 3 つを行う。
