@@ -1,6 +1,7 @@
 // setup.sh が、依存を入れ、Issue が紐付いていれば Orca が作ったブランチを消して Issue を内蔵ブラウザのタブで開くこと（Issue #1278）。
 //
-// mise と orca は偽の CLI に差し替え、呼ばれた引数をログに残す。git は本物を使い、使い捨てのリポジトリで実行する。
+// mise と orca と gh は偽の CLI に差し替え、呼ばれた引数をログに残す。
+// orca reference list の偽物は、Orca 1.4.302 の実際の出力の形（Issue の number を持ち、url を持たない）に合わせる。git は本物を使い、使い捨てのリポジトリで実行する。
 // Issue を開く処理は画面の補助なので、取得や表示に失敗しても 0 で終わることを確かめる。
 import { expect, test } from "vitest";
 import { spawnSync } from "node:child_process";
@@ -9,6 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeTempDir } from "../lib/testing/test-tmpdir.ts";
 import { CHILD_TIMEOUT_MS } from "../lib/testing/child-timeout.ts";
+import { pathWithout } from "../skills/kaizen/kaizen-config-env.ts";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "setup.sh");
 const ISSUE_URL = "https://github.com/o/r/issues/12";
@@ -49,12 +51,40 @@ function makeRepo() {
     "orca",
     'case "$1 $2" in\n  "reference list") printf \'%s\' "$FAKE_REFS"; exit "${FAKE_REFS_RC:-0}" ;;\n  "tab create") exit "${FAKE_TAB_RC:-0}" ;;\nesac',
   );
+  // gh issue view <番号> --json url --jq .url は、番号から作った URL を出し、FAKE_GH_RC で終わる。
+  fakeCli(
+    bin,
+    "gh",
+    '[ "${FAKE_GH_RC:-0}" = 0 ] || exit "$FAKE_GH_RC"\nprintf \'https://github.com/o/r/issues/%s\\n\' "$3"',
+  );
   return { root, repo, bin, log: join(root, "calls.log") };
 }
 
 type Repo = ReturnType<typeof makeRepo>;
 
-type Ref = { provider: string; type: string; url: string };
+type Ref = {
+  provider: string;
+  type: string;
+  number: number;
+  title: string;
+  key: string;
+  selected: boolean;
+  url?: string;
+};
+
+/** Orca 1.4.302 の reference list が返す形の参照。url は、Orca が返す場合を試すときだけ付ける。 */
+function ref(type: string, number: number, url?: string): Ref {
+  const key = JSON.stringify(["legacy", "github", type, number, "", "", "", "", ""]);
+  return {
+    provider: "github",
+    type,
+    number,
+    title: `t${number}`,
+    key,
+    selected: true,
+    ...(url === undefined ? {} : { url }),
+  };
+}
 
 // createdAt は Orca がワークスペースを作った時刻（ミリ秒）。デフォルトは今で、ブランチを作った直後に当たる。
 function refs(items: Ref[], createdAt: number | null = Date.now()) {
@@ -72,7 +102,7 @@ function run(fx: Repo, env: NodeJS.ProcessEnv = {}) {
       ORCA_WORKTREE_PATH: fx.repo,
       ORCA_CLI_COMMAND: join(fx.bin, "orca"),
       FAKE_LOG: fx.log,
-      FAKE_REFS: refs([{ provider: "github", type: "issue", url: ISSUE_URL }]),
+      FAKE_REFS: refs([ref("issue", 12)]),
       ...env,
     },
   });
@@ -101,13 +131,32 @@ test("Issue が紐付いていれば、Orca のブランチを消して detached
   expect(branches(fx)).toEqual([]);
   expect(current(fx)).toBe("");
   expect(git(fx.repo, "rev-parse", "HEAD")).toBe(head);
+  expect(res.calls).toContain("gh issue view 12 --json url --jq .url");
   expect(res.calls).toContain(`orca tab create --url ${ISSUE_URL} --worktree path:${fx.repo}`);
+});
+
+test("Orca が Issue の URL を返せば、gh を呼ばずにその URL を開く", () => {
+  const fx = makeRepo();
+  const url = "https://github.example.com/o/r/issues/12";
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12, url)]) });
+  expect(res.status, res.out).toBe(0);
+  expect(res.calls).not.toContain("gh ");
+  expect(res.calls).toContain(`orca tab create --url ${url} --worktree path:${fx.repo}`);
+});
+
+test("Issue の URL を gh で取得できなくても、ブランチは消し、警告を出して 0 で終わる", () => {
+  const fx = makeRepo();
+  const res = run(fx, { FAKE_GH_RC: "1" });
+  expect(res.status, res.out).toBe(0);
+  expect(res.stderr).toContain("警告");
+  expect(branches(fx)).toEqual([]);
+  expect(res.calls).not.toContain("tab create");
 });
 
 test("GitHub の Issue が無く PR だけが紐付いていれば、ブランチを残し、タブを開かない", () => {
   const fx = makeRepo();
   const res = run(fx, {
-    FAKE_REFS: refs([{ provider: "github", type: "pr", url: "https://github.com/o/r/pull/3" }]),
+    FAKE_REFS: refs([ref("pr", 3)]),
   });
   expect(res.status, res.out).toBe(0);
   expect(current(fx)).toBe("orca/initial");
@@ -117,10 +166,7 @@ test("GitHub の Issue が無く PR だけが紐付いていれば、ブラン�
 test("Issue が複数紐付いていれば、最初の Issue だけを開く", () => {
   const fx = makeRepo();
   const res = run(fx, {
-    FAKE_REFS: refs([
-      { provider: "github", type: "issue", url: ISSUE_URL },
-      { provider: "github", type: "issue", url: "https://github.com/o/r/issues/13" },
-    ]),
+    FAKE_REFS: refs([ref("issue", 12), ref("issue", 13)]),
   });
   expect(res.status, res.out).toBe(0);
   expect(res.calls.match(/tab create/g)).toHaveLength(1);
@@ -198,7 +244,7 @@ test.each([
 ])("Issue が紐付いていても、%s なら残す", (_name, createdAt) => {
   const fx = makeRepo();
   const res = run(fx, {
-    FAKE_REFS: refs([{ provider: "github", type: "issue", url: ISSUE_URL }], createdAt),
+    FAKE_REFS: refs([ref("issue", 12)], createdAt),
   });
   expect(res.status, res.out).toBe(0);
   expect(current(fx)).toBe("orca/initial");
@@ -220,4 +266,15 @@ test("依存を入れられなければ、0 以外で終わり、ブランチを
   expect(res.status, res.out).not.toBe(0);
   expect(current(fx)).toBe("orca/initial");
   expect(res.calls).not.toContain("orca");
+});
+
+test("jq が無ければ、依存を入れずに 0 以外で終わり、ブランチを残し、タブを開かない", () => {
+  const fx = makeRepo();
+  const res = run(fx, {
+    PATH: `${fx.bin}:${pathWithout(fx.root, ["jq"], process.env.PATH ?? "")}`,
+  });
+  expect(res.status, res.out).toBe(1);
+  expect(res.out).toContain("jq が無い");
+  expect(current(fx)).toBe("orca/initial");
+  expect(res.calls).toBe("");
 });

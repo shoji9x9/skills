@@ -10,6 +10,3 @@ scripts:
     bash "${ORCA_ROOT_PATH:-$(git worktree list --porcelain | sed -n '1s/^worktree //p')}/scripts/orca/archive.sh"
 setupAgentStartupPolicy: wait-for-setup
 issueCommand: "/issue-start {{artifact_url}}"
-defaultTabs:
-  - title: Agent
-  - title: Terminal

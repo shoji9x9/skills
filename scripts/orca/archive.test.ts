@@ -7,13 +7,16 @@
 // - commit していない変更の有無
 // - base への取り込み（済み・未・fetch の失敗）
 // - remote のブランチの有無
+// ほかに、同じブランチを checkout する別の worktree の有無、jq の有無、gh の出力の形（空・配列でない JSON）、
+// .worktreeinclude の改行（LF・CRLF）を個別のテストで扱う。
 import { expect, test } from "vitest";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeTempDir } from "../lib/testing/test-tmpdir.ts";
 import { CHILD_TIMEOUT_MS } from "../lib/testing/child-timeout.ts";
+import { pathWithout } from "../skills/kaizen/kaizen-config-env.ts";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "archive.sh");
 const BRANCH = "feature/12-sample";
@@ -201,7 +204,7 @@ test.each([["merge-base"], ["ls-remote"]])(
   },
 );
 
-test("最初に確かめた後に運んだファイルが変えられれば、ブランチを消さずに 0 以外で終わる", () => {
+test("fetch の後に運んだファイルが変えられれば、ブランチを消さずに 0 以外で終わる", () => {
   const fx = makeRepo();
   const wt = makeWorktree(fx, "original\n");
   git(fx.repo, "push", "--quiet", "origin", "main");
@@ -267,8 +270,11 @@ test("運んだファイルがワークスペースにだけあれば、ワー�
   const wt = makeWorktree(fx, "original\n");
   writeFileSync(join(fx.repo, ".worktreeinclude"), "local.json\nonly-wt.json\n");
   writeFileSync(join(wt, "only-wt.json"), "x\n");
+  // git が無視するファイルにして、commit していない変更の確認ではなく、運んだファイルの確認で止まることを確かめる。
+  appendFileSync(join(fx.repo, ".git", "info", "exclude"), "only-wt.json\n");
   const res = run(fx, [], { ORCA_WORKTREE_PATH: wt });
   expect(res.status, res.out).toBe(1);
+  expect(res.out).toContain("primary checkout");
   expect(res.out).toContain("only-wt.json");
 });
 
@@ -322,4 +328,99 @@ test.each([
   expect(res.status, res.out).toBe(0);
   expectKept(fx);
   expect(existsSync(join(fx.root, "gh.log")), "gh を呼んだ").toBe(false);
+});
+
+test("同じブランチを別の worktree も checkout していれば、local と remote のブランチを残して 0 で終わる", () => {
+  const fx = makeRepo();
+  mergeIntoOriginMain(fx);
+  const other = join(fx.root, "other-wt");
+  git(fx.repo, "worktree", "add", "--quiet", "--force", other, BRANCH);
+  const res = run(fx, [pr("MERGED")]);
+  expect(res.status, res.out).toBe(0);
+  expect(res.out).toContain("ほかの worktree");
+  expectKept(fx);
+  expect(git(other, "branch", "--show-current").trim()).toBe(BRANCH);
+});
+
+test("jq が無ければ、PR を確かめずに何も消さず、0 以外で終わる", () => {
+  const fx = makeRepo();
+  const res = run(fx, [pr("MERGED")], {
+    PATH: `${fx.bin}:${pathWithout(fx.root, ["jq"], process.env.PATH ?? "")}`,
+  });
+  expect(res.status, res.out).toBe(1);
+  expect(res.out).toContain("jq が無い");
+  expectKept(fx);
+  expect(existsSync(join(fx.root, "gh.log")), "gh を呼んだ").toBe(false);
+});
+
+test.each([
+  ["空", ""],
+  ["配列でない JSON", "{}"],
+])(
+  "gh が 0 で終わっても出力が%sなら、PR の一覧を読めないとして何も消さず、0 以外で終わる",
+  (_name, output) => {
+    const fx = makeRepo();
+    const res = run(fx, [], { FAKE_GH_PRS: output });
+    expect(res.status, res.out).toBe(1);
+    expect(res.out).toContain("PR の一覧を読めない");
+    expectKept(fx);
+  },
+);
+
+test("fetch の後に tracked なファイルが変えられれば、ブランチを消さずに 0 以外で終わる", () => {
+  const fx = makeRepo();
+  mergeIntoOriginMain(fx);
+  wrapGit(fx, "fetch", `printf 'late\\n' >"${join(fx.repo, "a.txt")}"`);
+  const res = run(fx, [pr("MERGED")]);
+  expect(res.status, res.out).toBe(1);
+  expect(res.out).toContain("commit していない変更");
+  expectKept(fx);
+});
+
+test("CRLF で保存した .worktreeinclude でも、運んだファイルが primary checkout と違えば 0 以外で終わる", () => {
+  const fx = makeRepo();
+  const wt = makeWorktree(fx, "changed\n");
+  writeFileSync(join(fx.repo, ".worktreeinclude"), "# comment\r\n\r\nlocal.json\r\n");
+  const res = run(fx, [], { ORCA_WORKTREE_PATH: wt });
+  expect(res.status, res.out).toBe(1);
+  expect(res.out).toContain("local.json");
+});
+
+// ブランチを残すときも Orca はワークスペースを削除するので、commit していない変更があれば、どの分岐でも削除を止める。
+test.each([
+  [
+    "feature/ で始まらないブランチ",
+    (fx: Repo) => git(fx.repo, "checkout", "--quiet", "-b", "other"),
+    [pr("MERGED")],
+  ],
+  ["detached HEAD", (fx: Repo) => git(fx.repo, "checkout", "--quiet", "--detach"), [pr("MERGED")]],
+  ["merge 済みの PR が無い", () => "", []],
+  ["merge の後に足した commit がある", (fx: Repo) => commitFile(fx.repo, "c.txt"), [pr("MERGED")]],
+  [
+    "同じブランチを別の worktree も checkout している",
+    (fx: Repo) =>
+      git(fx.repo, "worktree", "add", "--quiet", "--force", join(fx.root, "other-wt"), BRANCH),
+    [pr("MERGED")],
+  ],
+])(
+  "%s ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる",
+  (_name, setup, prs) => {
+    const fx = makeRepo();
+    mergeIntoOriginMain(fx);
+    setup(fx);
+    writeFileSync(join(fx.repo, "a.txt"), "changed\n");
+    const res = run(fx, prs);
+    expect(res.status, res.out).toBe(1);
+    expect(res.out).toContain("commit していない変更");
+    expect(remoteHas(fx, BRANCH)).toBe(true);
+  },
+);
+
+test("ブランチを残すときも、untracked のファイルがあれば 0 以外で終わる", () => {
+  const fx = makeRepo();
+  writeFileSync(join(fx.repo, "new.txt"), "new\n");
+  const res = run(fx, []);
+  expect(res.status, res.out).toBe(1);
+  expect(res.out).toContain("new.txt");
+  expectKept(fx);
 });

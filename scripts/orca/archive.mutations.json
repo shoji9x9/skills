@@ -15,9 +15,10 @@
       "expect_failing": [
         "運んだファイルが primary checkout と違えば、ワークスペースを削除させずに 0 以外で終わる",
         "ワークスペースの .worktreeinclude を消していても、primary checkout の一覧で運んだファイルを確かめる",
-        "最初に確かめた後に運んだファイルが変えられれば、ブランチを消さずに 0 以外で終わる",
+        "fetch の後に運んだファイルが変えられれば、ブランチを消さずに 0 以外で終わる",
         "ORCA_ROOT_PATH があれば、git の main worktree ではなく、そのフォルダと比べる",
-        "運んだファイルがワークスペースにだけあれば、ワークスペースを削除させずに 0 以外で終わる"
+        "運んだファイルがワークスペースにだけあれば、ワークスペースを削除させずに 0 以外で終わる",
+        "CRLF で保存した .worktreeinclude でも、運んだファイルが primary checkout と違えば 0 以外で終わる"
       ]
     },
     {
@@ -55,14 +56,16 @@
       ]
     },
     {
-      "id": "ARCHIVE-INCLUDE-RECHECK",
-      "why": "最初に確かめた後に運んだファイルが変えられても、ブランチを消し、ワークスペースの削除を止めない",
+      "id": "ARCHIVE-DELETE-CHECK",
+      "why": "ブランチを消す直前に、運んだファイルの変更と commit していない変更を確かめず、ブランチを消し、ワークスペースの削除を止めない",
       "file": "scripts/orca/archive.sh",
-      "find": "check_included_files\nrc=0\nremote_line",
+      "find": "check_nothing_lost\nrc=0\nremote_line",
       "replace": "rc=0\nremote_line",
       "occurrences": 1,
       "expect_failing": [
-        "最初に確かめた後に運んだファイルが変えられれば、ブランチを消さずに 0 以外で終わる"
+        "fetch の後に運んだファイルが変えられれば、ブランチを消さずに 0 以外で終わる",
+        "fetch の後に tracked なファイルが変えられれば、ブランチを消さずに 0 以外で終わる",
+        "merge 済みでも、commit していない変更があれば、何も消さずに 0 以外で終わる"
       ]
     },
     {
@@ -81,10 +84,13 @@
       "id": "ARCHIVE-ANCESTOR",
       "why": "merge の後に足した commit があっても、ブランチを消す",
       "file": "scripts/orca/archive.sh",
-      "find": "if [ \"$rc\" = 1 ]; then\n\techo \"$branch に origin/$base へ取り込まれていない commit があるので、ブランチを残す\"",
-      "replace": "if false; then\n\techo \"$branch に origin/$base へ取り込まれていない commit があるので、ブランチを残す\"",
+      "find": "if [ \"$rc\" = 1 ]; then\n\tkeep \"$branch に origin/$base へ取り込まれていない commit があるので、ブランチを残す\"",
+      "replace": "if false; then\n\tkeep \"$branch に origin/$base へ取り込まれていない commit があるので、ブランチを残す\"",
       "occurrences": 1,
-      "expect_failing": ["merge 済みでも、merge の後に足した commit があれば、ブランチを残す"]
+      "expect_failing": [
+        "merge 済みでも、merge の後に足した commit があれば、ブランチを残す",
+        "merge の後に足した commit がある ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる"
+      ]
     },
     {
       "id": "ARCHIVE-HEAD-NAME",
@@ -127,7 +133,57 @@
       "replace": "if false; then",
       "occurrences": 1,
       "expect_failing": [
-        "merge 済みでも、commit していない変更があれば、何も消さずに 0 以外で終わる"
+        "merge 済みでも、commit していない変更があれば、何も消さずに 0 以外で終わる",
+        "fetch の後に tracked なファイルが変えられれば、ブランチを消さずに 0 以外で終わる",
+        "feature/ で始まらないブランチ ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる",
+        "detached HEAD ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる",
+        "merge 済みの PR が無い ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる",
+        "merge の後に足した commit がある ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる",
+        "同じブランチを別の worktree も checkout している ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる",
+        "ブランチを残すときも、untracked のファイルがあれば 0 以外で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-WORKTREE-USERS",
+      "why": "同じブランチを別の worktree も checkout していても、local と remote のブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": "if [ \"$users\" != 1 ]; then",
+      "replace": "if false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "同じブランチを別の worktree も checkout していれば、local と remote のブランチを残して 0 で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-KEEP-CLEAN",
+      "why": "ブランチを残して 0 で終わるときに、commit していない変更を確かめず、Orca にワークスペースごと消させる",
+      "file": "scripts/orca/archive.sh",
+      "find": "\tcheck_nothing_lost\n\techo \"$1\"",
+      "replace": "\techo \"$1\"",
+      "occurrences": 1,
+      "expect_failing": [
+        "feature/ で始まらないブランチ ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる",
+        "detached HEAD ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる",
+        "merge 済みの PR が無い ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる",
+        "ブランチを残すときも、untracked のファイルがあれば 0 以外で終わる",
+        "CRLF で保存した .worktreeinclude でも、運んだファイルが primary checkout と違えば 0 以外で終わる",
+        "ORCA_ROOT_PATH があれば、git の main worktree ではなく、そのフォルダと比べる",
+        "merge の後に足した commit がある ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる",
+        "ワークスペースの .worktreeinclude を消していても、primary checkout の一覧で運んだファイルを確かめる",
+        "同じブランチを別の worktree も checkout している ためにブランチを残すときも、commit していない変更があれば 0 以外で終わる",
+        "運んだファイルが primary checkout と違えば、ワークスペースを削除させずに 0 以外で終わる",
+        "運んだファイルがワークスペースにだけあれば、ワークスペースを削除させずに 0 以外で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-INCLUDE-CRLF",
+      "why": "CRLF で保存した .worktreeinclude では、運んだファイルを変えていても、ワークスペースの削除を止めない",
+      "file": "scripts/orca/archive.sh",
+      "find": "\t\tpath=\"${path%$'\\r'}\"\n",
+      "replace": "",
+      "occurrences": 1,
+      "expect_failing": [
+        "CRLF で保存した .worktreeinclude でも、運んだファイルが primary checkout と違えば 0 以外で終わる"
       ]
     },
     {
