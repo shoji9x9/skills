@@ -10,3 +10,4 @@ ci:48725757759:1,ci,2026-12-11T06:26:22.846Z,p-cdee4961,github-actions,,,,2026-1
 ci:48725757700:1,ci,2026-12-11T06:26:22.846Z,p-cdee4961,github-actions,,,,2026-12-11T06:06:56.000Z,2026-12-11T06:09:10.000Z,Asia/Tokyo,feature/1278-orca-settings-location,1278,,,,,,,,,,CodeQL;pull_request;success,
 ci:48725757591:1,ci,2026-12-11T06:26:22.846Z,p-cdee4961,github-actions,,,,2026-12-11T06:06:56.000Z,2026-12-11T06:11:57.000Z,Asia/Tokyo,feature/1278-orca-settings-location,1278,,,,,,,,,,CI;pull_request;success,
 coverage:github:2026-12-10T06:06:03.960Z:2026-12-11T06:26:22.846Z,coverage,2026-12-11T06:26:22.846Z,p-cdee4961,,,,,2026-12-10T06:06:03.960Z,2026-12-11T06:26:22.846Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2026-12-10T06:26:22.846Z:2026-12-11T06:29:37.216Z,coverage,2026-12-11T06:29:37.216Z,p-cdee4961,,,,,2026-12-10T06:26:22.846Z,2026-12-11T06:29:37.216Z,Asia/Tokyo,,,,,,,,,,,,ok,
