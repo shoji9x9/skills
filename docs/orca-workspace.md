@@ -49,7 +49,7 @@ Orca の画面で、ワークスペースの「ワークツリーを削除」を
 Orca は、primary checkout の `orca.yaml` の archive を、ワークスペースを作業ディレクトリにして実行する。
 `orca.yaml` は、ブランチで変えたスクリプトで削除を判定しないように、primary checkout の `scripts/orca/archive.sh` を指す。primary checkout にこのスクリプトが無ければ、archive が失敗し、Orca はワークスペースを削除しない。
 
-primary checkout の `.worktreeinclude` で運んだファイルが primary checkout のファイルと違うか、片方にだけあれば、archive.sh はブランチを確かめる前に失敗し、Orca はワークスペースを削除しない。
+primary checkout の `.worktreeinclude` で運んだファイルが primary checkout のファイルと違うか、片方にだけあれば、archive.sh は失敗し、Orca はワークスペースを削除しない。archive.sh は、ブランチを確かめる前と、ブランチを消す直前の 2 回比べる。
 これらのファイルは git が無視するので、git はワークスペースを消すときに変更を確かめないからである。
 削除の前に `scripts/orca/archive.sh` が、`feature/` で始まる今のブランチを、次の 3 つをすべて満たすときに消す。
 

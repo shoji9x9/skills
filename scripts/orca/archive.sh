@@ -8,9 +8,13 @@ cd "${ORCA_WORKTREE_PATH:-$PWD}"
 
 # primary checkout の .worktreeinclude で運んだファイルは git が無視するので、git worktree remove は変更があっても消す。
 # primary checkout のファイルと内容が違うか、片方にだけあれば、変更を失わないように削除を止める。
+# 確かめた後にエージェントが変えることがあるので、最初とブランチを消す直前の 2 回確かめる。
 primary="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
-if [ -n "$primary" ] && [ -f "$primary/.worktreeinclude" ] && [ "$primary" != "$(git rev-parse --show-toplevel)" ]; then
-	changed=""
+check_included_files() {
+	if [ -z "$primary" ] || [ ! -f "$primary/.worktreeinclude" ] || [ "$primary" = "$(git rev-parse --show-toplevel)" ]; then
+		return 0
+	fi
+	local path changed=""
 	while IFS= read -r path || [ -n "$path" ]; do
 		case "$path" in "" | "#"*) continue ;; esac
 		if { [ -e "$path" ] || [ -e "$primary/$path" ]; } && ! cmp -s "$path" "$primary/$path"; then
@@ -21,7 +25,8 @@ if [ -n "$primary" ] && [ -f "$primary/.worktreeinclude" ] && [ "$primary" != "$
 		echo "エラー: 次のファイルが primary checkout（$primary）と違うので、ワークスペースを削除しない。残すなら primary checkout へコピーし、要らなければ消してから削除する:$changed" >&2
 		exit 1
 	fi
-fi
+}
+check_included_files
 
 branch="$(git branch --show-current)"
 
@@ -48,6 +53,8 @@ if [ -z "$merged" ]; then
 fi
 read -r pr_number base <<<"$merged"
 
+# 確かめる commit を先に決める。確かめた後に commit されると、ブランチを消すときの update-ref が拒否する。
+head="$(git rev-parse HEAD)"
 dirty="$(git status --porcelain)"
 if [ -n "$dirty" ]; then
 	echo "エラー: PR #$pr_number は merge 済みだが、commit していない変更があるので、ブランチを消さない" >&2
@@ -64,7 +71,7 @@ fi
 # merge の後に commit を足していれば、その commit は PR に入っていないので消さない。
 # squash merge と rebase merge では HEAD が base の祖先にならないので、ブランチを残す（このリポジトリの PR は merge commit で取り込む）。
 rc=0
-git merge-base --is-ancestor HEAD "refs/remotes/origin/$base" || rc=$?
+git merge-base --is-ancestor "$head" "refs/remotes/origin/$base" || rc=$?
 if [ "$rc" = 1 ]; then
 	echo "$branch に origin/$base へ取り込まれていない commit があるので、ブランチを残す"
 	exit 0
@@ -74,7 +81,7 @@ elif [ "$rc" != 0 ]; then
 fi
 
 # remote のブランチを local より先に消す。local を消した後に remote の削除が失敗すると、再実行では feature/ のブランチが無いので remote を消せない。
-head="$(git rev-parse HEAD)"
+check_included_files
 rc=0
 remote_line="$(git ls-remote --exit-code --heads origin "refs/heads/$branch")" || rc=$?
 if [ "$rc" != 0 ] && [ "$rc" != 2 ]; then

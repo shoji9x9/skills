@@ -169,23 +169,47 @@ test("merge 済みでも、commit していない変更があれば、何も消�
   expectKept(fx);
 });
 
-test("確かめた後にブランチへ commit されていれば、local のブランチを消さずに 0 以外で終わる", () => {
-  const fx = makeRepo();
-  mergeIntoOriginMain(fx);
-  // remote のブランチを確かめる ls-remote の後に、エージェントが commit したのと同じ状態を作る。
+/** git を包み、サブコマンドが trigger のときに、実行の後で action（シェルの文）を実行する。エージェントが途中で変えた状態を作る。 */
+function wrapGit(fx: Repo, trigger: string, action: string) {
   const realGit = spawnSync("sh", ["-c", "command -v git"], {
     timeout: CHILD_TIMEOUT_MS,
     encoding: "utf8",
   }).stdout.trim();
   writeFileSync(
     join(fx.bin, "git"),
-    `#!/bin/sh\n"${realGit}" "$@"\nrc=$?\nif [ "$1" = ls-remote ]; then "${realGit}" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m late; fi\nexit $rc\n`,
+    `#!/bin/sh\n"${realGit}" "$@"\nrc=$?\nif [ "$1" = ${trigger} ]; then ${action.replaceAll("GIT", `"${realGit}"`)}; fi\nexit $rc\n`,
   );
   chmodSync(join(fx.bin, "git"), 0o755);
-  const res = run(fx, [pr("MERGED")]);
-  expect(res.status, res.out).not.toBe(0);
-  expect(localBranches(fx.repo)).toContain(BRANCH);
-  expect(git(fx.repo, "log", "-1", "--format=%s", BRANCH).trim()).toBe("late");
+}
+
+test.each([["merge-base"], ["ls-remote"]])(
+  "%s の後にブランチへ commit されていれば、local のブランチを消さずに 0 以外で終わる",
+  (trigger) => {
+    const fx = makeRepo();
+    mergeIntoOriginMain(fx);
+    wrapGit(
+      fx,
+      trigger,
+      "GIT -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m late",
+    );
+    const res = run(fx, [pr("MERGED")]);
+    expect(res.status, res.out).not.toBe(0);
+    expect(localBranches(fx.repo)).toContain(BRANCH);
+    expect(git(fx.repo, "log", "-1", "--format=%s", BRANCH).trim()).toBe("late");
+  },
+);
+
+test("最初に確かめた後に運んだファイルが変えられれば、ブランチを消さずに 0 以外で終わる", () => {
+  const fx = makeRepo();
+  const wt = makeWorktree(fx, "original\n");
+  git(fx.repo, "push", "--quiet", "origin", "main");
+  wrapGit(fx, "fetch", `printf 'late\\n' >"${join(wt, "local.json")}"`);
+  const res = run(fx, [{ ...pr("MERGED"), headRefName: "feature/13-wt" }], {
+    ORCA_WORKTREE_PATH: wt,
+  });
+  expect(res.status, res.out).toBe(1);
+  expect(res.out).toContain("local.json");
+  expect(localBranches(fx.repo)).toContain("feature/13-wt");
 });
 
 test("remote のブランチを消せなければ、local のブランチも残して 0 以外で終わる", () => {
