@@ -344,6 +344,39 @@ test("CLI: --noise の metadata.json に noise_baseline が無ければ、基準
   );
 });
 
+test("CLI: noise_baseline の行が撮影時刻を持っても持たなくても、同じように読んで基準値を当てる（Issue #1282）", () => {
+  // 撮影時刻（captured_at・capture_interval_seconds）は記録するだけで、判定には使わない。
+  // 時刻を記録する前に測った行（欄を持たない）も、エラーや警告にせずに読む。
+  const legacyRow = {
+    page: "main",
+    state: "default",
+    viewport: "1280x800",
+    pixel_diff: 0,
+    trait_diffs: 1,
+  };
+  const timedRow = {
+    ...legacyRow,
+    captured_at: { pass1: "2026-12-11T09:00:00.000Z", pass2: "2026-12-11T09:12:30.500Z" },
+    capture_interval_seconds: 750.5,
+  };
+  const runRow = (row: unknown) => {
+    const dir = makeTempDir("diff-normalize-noise-");
+    const path = join(dir, "metadata.json");
+    writeFileSync(path, JSON.stringify({ noise_baseline: [row] }));
+    return runRaw(emptyRegistries, [diff("unrelated", "2px")], [...CTX_ARGS, "--noise", path]);
+  };
+  const legacy = runRow(legacyRow);
+  const timed = runRow(timedRow);
+  for (const r of [legacy, timed]) {
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stderr).not.toContain("noise_baseline");
+    expect(parseJsonAs<Classified[]>(r.stdout).map((d) => d.classification)).toEqual([
+      "noise_candidate",
+    ]);
+  }
+  expect(timed.stdout).toBe(legacy.stdout);
+});
+
 test.each([
   ["オブジェクト", '{"noise_baseline": {"x": 1}}', "object"],
   ["文字列", '{"noise_baseline": "x"}', "string"],

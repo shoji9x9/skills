@@ -311,6 +311,73 @@ test("noise_baseline に同じ組が 2 行あれば落ちる（Set が警告な�
   expect(codesOf(metadata)).toContain("noise-entry-duplicated");
 });
 
+test("誤検知しないことの確認: noise_baseline の行が撮影時刻と間隔を持っていても通る（Issue #1282）", () => {
+  const metadata = metadataOf({
+    noise: [
+      {
+        page: "list",
+        state: "default",
+        viewport: "desktop",
+        pixel_diff: 0,
+        captured_at: { pass1: "2026-12-11T09:00:00.000Z", pass2: "2026-12-11T18:12:30.500+09:00" },
+        capture_interval_seconds: 750.5,
+      },
+      // 時刻を記録する前に測った行（欄を持たない）は、同じ成果物に含まれていても欠けとして扱わない
+      { page: "list", state: "hover", viewport: "desktop", pixel_diff: 0 },
+    ],
+  });
+  expect(checkCaptureScope(metadata).findings).toEqual([]);
+});
+
+test("noise_baseline の行の撮影時刻が誤っていれば落ちる（Issue #1282）", () => {
+  const metadata = metadataOf({
+    noise: [
+      {
+        page: "list",
+        state: "default",
+        viewport: "desktop",
+        pixel_diff: 0,
+        captured_at: { pass1: "2026-12-11T09:00:00Z", pass2: "2026-12-11T09:10:00Z" },
+        capture_interval_seconds: 10,
+      },
+      { page: "list", state: "hover", viewport: "desktop", pixel_diff: 0 },
+    ],
+  });
+  const { findings } = checkCaptureScope(metadata);
+  expect(findings).toEqual([
+    {
+      code: "noise-entry-capture-times",
+      message:
+        "noise_baseline の list|default|desktop: capture_interval_seconds（10）が 2 つの時刻から求めた 600 と合わない",
+    },
+  ]);
+});
+
+test("同梱テンプレートのプレースホルダのままの撮影時刻は落とす（Issue #1282）", async () => {
+  const { readFileSync } = await import("node:fs");
+  const template = parseJsonAs<{ noise_baseline: Record<string, unknown>[] }>(
+    readFileSync(
+      new URL("../../../../skills/parity-suite/assets/metadata-template.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const { captured_at, capture_interval_seconds } = template.noise_baseline[0];
+  const metadata = metadataOf({
+    noise: [
+      {
+        page: "list",
+        state: "default",
+        viewport: "desktop",
+        pixel_diff: 0,
+        captured_at,
+        capture_interval_seconds,
+      },
+      { page: "list", state: "hover", viewport: "desktop", pixel_diff: 0 },
+    ],
+  });
+  expect(codesOf(metadata)).toEqual(["noise-entry-capture-times", "noise-entry-capture-times"]);
+});
+
 test("撮っていない組の実測が含まれていれば落ちる", () => {
   const metadata = metadataOf({
     states: ["default"],
