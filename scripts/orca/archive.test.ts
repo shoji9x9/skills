@@ -254,13 +254,22 @@ test("ワークスペースの .worktreeinclude を消していても、primary 
   expect(res.out).toContain("local.json");
 });
 
-test("運んだファイルをワークスペースで消していれば、ワークスペースを削除させずに 0 以外で終わる", () => {
+test("運んだファイルがワークスペースに無ければ、何も失わないので、削除を止めない", () => {
   const fx = makeRepo();
   const wt = makeWorktree(fx, "original\n");
   rmSync(join(wt, "local.json"));
   const res = run(fx, [], { ORCA_WORKTREE_PATH: wt });
+  expect(res.status, res.out).toBe(0);
+});
+
+test("運んだファイルがワークスペースにだけあれば、ワークスペースを削除させずに 0 以外で終わる", () => {
+  const fx = makeRepo();
+  const wt = makeWorktree(fx, "original\n");
+  writeFileSync(join(fx.repo, ".worktreeinclude"), "local.json\nonly-wt.json\n");
+  writeFileSync(join(wt, "only-wt.json"), "x\n");
+  const res = run(fx, [], { ORCA_WORKTREE_PATH: wt });
   expect(res.status, res.out).toBe(1);
-  expect(res.out).toContain("local.json");
+  expect(res.out).toContain("only-wt.json");
 });
 
 test("ORCA_ROOT_PATH があれば、git の main worktree ではなく、そのフォルダと比べる", () => {
