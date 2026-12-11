@@ -81,6 +81,8 @@ function run(fx: Repo, prs: unknown[], env: NodeJS.ProcessEnv = {}) {
       ...process.env,
       PATH: `${fx.bin}:${process.env.PATH}`,
       ORCA_WORKTREE_PATH: fx.repo,
+      // Orca の中でテストを実行しても、Orca の primary checkout と比べないようにする。
+      ORCA_ROOT_PATH: "",
       FAKE_GH_PRS: JSON.stringify(prs),
       FAKE_GH_LOG: join(fx.root, "gh.log"),
       ...env,
@@ -257,6 +259,18 @@ test("運んだファイルをワークスペースで消していれば、ワ�
   const wt = makeWorktree(fx, "original\n");
   rmSync(join(wt, "local.json"));
   const res = run(fx, [], { ORCA_WORKTREE_PATH: wt });
+  expect(res.status, res.out).toBe(1);
+  expect(res.out).toContain("local.json");
+});
+
+test("ORCA_ROOT_PATH があれば、git の main worktree ではなく、そのフォルダと比べる", () => {
+  const fx = makeRepo();
+  const wt = makeWorktree(fx, "original\n");
+  const registered = join(fx.root, "registered");
+  mkdirSync(registered);
+  writeFileSync(join(registered, ".worktreeinclude"), "local.json\n");
+  writeFileSync(join(registered, "local.json"), "registered\n");
+  const res = run(fx, [], { ORCA_WORKTREE_PATH: wt, ORCA_ROOT_PATH: registered });
   expect(res.status, res.out).toBe(1);
   expect(res.out).toContain("local.json");
 });

@@ -9,7 +9,11 @@ cd "${ORCA_WORKTREE_PATH:-$PWD}"
 # primary checkout の .worktreeinclude で運んだファイルは git が無視するので、git worktree remove は変更があっても消す。
 # primary checkout のファイルと内容が違うか、片方にだけあれば、変更を失わないように削除を止める。
 # 確かめた後にエージェントが変えることがあるので、最初とブランチを消す直前の 2 回確かめる。
-primary="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+# primary checkout は Orca に登録したフォルダ（ORCA_ROOT_PATH）である。無ければ git の main worktree を使う。
+primary="${ORCA_ROOT_PATH:-}"
+if [ -z "$primary" ]; then
+	primary="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+fi
 check_included_files() {
 	if [ -z "$primary" ] || [ ! -f "$primary/.worktreeinclude" ] || [ "$primary" = "$(git rev-parse --show-toplevel)" ]; then
 		return 0
