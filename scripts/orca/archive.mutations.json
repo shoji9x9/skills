@@ -1,0 +1,62 @@
+{
+  "$comment": [
+    "archive.test.ts の検出能力を示す変異の一覧（Issue #1278）。",
+    "どの変異も、merge していないブランチや、消すと作業を失うブランチを消す側に archive.sh の判定を広げる。"
+  ],
+  "test_file": "scripts/orca/archive.test.ts",
+  "mutations": [
+    {
+      "id": "ARCHIVE-ANCESTOR",
+      "why": "merge の後に足した commit があっても、ブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": "if [ \"$rc\" = 1 ]; then\n\techo \"$branch に origin/$base へ取り込まれていない commit があるので、ブランチを残す\"",
+      "replace": "if false; then\n\techo \"$branch に origin/$base へ取り込まれていない commit があるので、ブランチを残す\"",
+      "occurrences": 1,
+      "expect_failing": ["merge 済みでも、merge の後に足した commit があれば、ブランチを残す"]
+    },
+    {
+      "id": "ARCHIVE-HEAD-NAME",
+      "why": "名前が前方一致する別のブランチの PR が merge 済みなら、今のブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": "select(.headRefName == $b)",
+      "replace": "select(true)",
+      "occurrences": 1,
+      "expect_failing": [
+        "merge 済みの PR は名前が前方一致する別のブランチ なら、local と remote のブランチを残して 0 で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-OPEN-PR",
+      "why": "open の PR が残っていても、merge 済みの PR があればブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": "if any(.state == \"OPEN\") then empty else ",
+      "replace": "if false then empty else ",
+      "occurrences": 1,
+      "expect_failing": [
+        "merge 済みと open の PR がある なら、local と remote のブランチを残して 0 で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-DIRTY",
+      "why": "commit していない変更があっても、ブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": "if [ -n \"$dirty\" ]; then",
+      "replace": "if false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "merge 済みでも、commit していない変更があれば、何も消さずに 0 以外で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-REMOTE-SHA",
+      "why": "remote のブランチに別の場所から push した commit があっても、remote のブランチを消そうとする",
+      "file": "scripts/orca/archive.sh",
+      "find": "elif [ \"$remote_sha\" != \"$head\" ]; then",
+      "replace": "elif false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "merge 済みでも、remote のブランチが local と違う commit を指せば、remote のブランチを残す"
+      ]
+    }
+  ]
+}

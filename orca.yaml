@@ -1,0 +1,12 @@
+# Orca がこのリポジトリのワークスペースを作るときと削除するときに読む設定。
+# 使い方は docs/orca-workspace.md にある。
+scripts:
+  setup: |
+    bash scripts/orca/setup.sh
+  archive: |
+    bash scripts/orca/archive.sh
+setupAgentStartupPolicy: wait-for-setup
+issueCommand: "/issue-start {{artifact_url}}"
+defaultTabs:
+  - title: Agent
+  - title: Terminal

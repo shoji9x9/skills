@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Orca がワークスペースを削除する前に、そのワークスペースで実行する（orca.yaml の scripts.archive）。
+# 消す条件と、失敗したときの扱いは docs/orca-workspace.md にある。
+# Orca は、このスクリプトが失敗するとワークスペースを削除しない。
+set -euo pipefail
+
+cd "${ORCA_WORKTREE_PATH:-$PWD}"
+
+branch="$(git branch --show-current)"
+
+case "$branch" in
+feature/*) ;;
+*)
+	echo "ブランチ ${branch:-（detached HEAD）} は feature/ で始まらないので、ブランチを消さない"
+	exit 0
+	;;
+esac
+
+rc=0
+prs="$(gh pr list --head "$branch" --state all --json number,state,headRefName,baseRefName)" || rc=$?
+if [ "$rc" != 0 ]; then
+	echo "エラー: $branch の PR を取得できないので、merge 済みかを判定できない" >&2
+	exit 1
+fi
+# --head は fork のブランチにも一致するので、名前が同じ PR だけを見る。open の PR があれば、まだ使うブランチである。
+merged="$(printf '%s' "$prs" | jq -r --arg b "$branch" '[.[] | select(.headRefName == $b)]
+	| if any(.state == "OPEN") then empty else first(.[] | select(.state == "MERGED") | "\(.number) \(.baseRefName)") end')"
+if [ -z "$merged" ]; then
+	echo "$branch には merge 済みの PR が無いか、open の PR があるので、ブランチを残す"
+	exit 0
+fi
+read -r pr_number base <<<"$merged"
+
+dirty="$(git status --porcelain)"
+if [ -n "$dirty" ]; then
+	echo "エラー: PR #$pr_number は merge 済みだが、commit していない変更があるので、ブランチを消さない" >&2
+	printf '%s\n' "$dirty" >&2
+	exit 1
+fi
+
+rc=0
+git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" || rc=$?
+if [ "$rc" != 0 ]; then
+	echo "エラー: origin の $base を取得できないので、$branch が取り込まれたかを判定できない" >&2
+	exit 1
+fi
+# merge の後に commit を足していれば、その commit は PR に入っていないので消さない。
+rc=0
+git merge-base --is-ancestor HEAD "refs/remotes/origin/$base" || rc=$?
+if [ "$rc" = 1 ]; then
+	echo "$branch に origin/$base へ取り込まれていない commit があるので、ブランチを残す"
+	exit 0
+elif [ "$rc" != 0 ]; then
+	echo "エラー: $branch が origin/$base に取り込まれたかを判定できない" >&2
+	exit 1
+fi
+
+# remote のブランチは、local を消す前に確かめる。local を消した後に失敗すると、再実行では feature/ のブランチが無いので remote を消せない。
+head="$(git rev-parse HEAD)"
+rc=0
+remote_line="$(git ls-remote --exit-code --heads origin "refs/heads/$branch")" || rc=$?
+if [ "$rc" != 0 ] && [ "$rc" != 2 ]; then
+	echo "エラー: remote のブランチ $branch があるかを確かめられない" >&2
+	exit 1
+fi
+remote_sha="${remote_line%%[[:space:]]*}"
+
+# checkout しているブランチは消せないので、同じ commit で detached HEAD にしてから消す。
+git checkout --quiet --detach
+git branch -d "$branch"
+echo "local のブランチ $branch を消した（PR #$pr_number は merge 済み）"
+
+if [ "$rc" = 2 ]; then
+	echo "remote のブランチ $branch は既に無い"
+elif [ "$remote_sha" != "$head" ]; then
+	# 別の場所から push した commit は、取り込まれたかを確かめていないので消さない。
+	echo "remote のブランチ $branch は local と違う commit を指すので、remote のブランチを残す"
+else
+	# 確かめた後に push されていれば、--force-with-lease が削除を拒否する。
+	git push --quiet --force-with-lease="refs/heads/$branch:$head" origin --delete "$branch"
+	echo "remote のブランチ $branch を消した"
+fi
