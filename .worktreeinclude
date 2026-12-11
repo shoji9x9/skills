@@ -1,0 +1,4 @@
+# Orca が新しいワークスペースにコピーする、git が無視するファイル（1 行に 1 つのパス。glob は使えない）。
+# .config/skills/shoji9x9/git-worktree.jsonc の carry_in の glob に当たるファイルを挙げる。*.local.jsonc を足したら、ここにも足す。
+.claude/settings.local.json
+.config/skills/shoji9x9/common.local.jsonc

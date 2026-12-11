@@ -1,0 +1,144 @@
+{
+  "$comment": [
+    "archive.test.ts の検出能力を示す変異の一覧（Issue #1278）。",
+    "どの変異も、merge していないブランチや、消すと作業を失うブランチを消す側に archive.sh の判定を広げる。"
+  ],
+  "test_file": "scripts/orca/archive.test.ts",
+  "mutations": [
+    {
+      "id": "ARCHIVE-INCLUDE",
+      "why": ".worktreeinclude で運んだファイルを変えていても、ワークスペースの削除を止めない",
+      "file": "scripts/orca/archive.sh",
+      "find": "if [ -n \"$changed\" ]; then",
+      "replace": "if false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "運んだファイルが primary checkout と違えば、ワークスペースを削除させずに 0 以外で終わる",
+        "運んだファイルをワークスペースで消していれば、ワークスペースを削除させずに 0 以外で終わる",
+        "ワークスペースの .worktreeinclude を消していても、primary checkout の一覧で運んだファイルを確かめる",
+        "最初に確かめた後に運んだファイルが変えられれば、ブランチを消さずに 0 以外で終わる",
+        "ORCA_ROOT_PATH があれば、git の main worktree ではなく、そのフォルダと比べる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-ROOT-PATH",
+      "why": "Orca に登録したフォルダではなく git の main worktree と比べ、登録したフォルダから運んだファイルの変更を見逃す",
+      "file": "scripts/orca/archive.sh",
+      "find": "primary=\"${ORCA_ROOT_PATH:-}\"",
+      "replace": "primary=\"\"",
+      "occurrences": 1,
+      "expect_failing": [
+        "ORCA_ROOT_PATH があれば、git の main worktree ではなく、そのフォルダと比べる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-INCLUDE-PRIMARY",
+      "why": "ブランチで .worktreeinclude から外したファイルを変えていても、ワークスペースの削除を止めない",
+      "file": "scripts/orca/archive.sh",
+      "find": "\tdone <\"$primary/.worktreeinclude\"",
+      "replace": "\tdone <.worktreeinclude",
+      "occurrences": 1,
+      "expect_failing": [
+        "ワークスペースの .worktreeinclude を消していても、primary checkout の一覧で運んだファイルを確かめる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-INCLUDE-MISSING",
+      "why": ".worktreeinclude で運んだファイルをワークスペースで消していても、ワークスペースの削除を止めない",
+      "file": "scripts/orca/archive.sh",
+      "find": "{ [ -e \"$path\" ] || [ -e \"$primary/$path\" ]; }",
+      "replace": "[ -e \"$path\" ]",
+      "occurrences": 1,
+      "expect_failing": [
+        "運んだファイルをワークスペースで消していれば、ワークスペースを削除させずに 0 以外で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-INCLUDE-RECHECK",
+      "why": "最初に確かめた後に運んだファイルが変えられても、ブランチを消し、ワークスペースの削除を止めない",
+      "file": "scripts/orca/archive.sh",
+      "find": "check_included_files\nrc=0\nremote_line",
+      "replace": "rc=0\nremote_line",
+      "occurrences": 1,
+      "expect_failing": [
+        "最初に確かめた後に運んだファイルが変えられれば、ブランチを消さずに 0 以外で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-LEASE",
+      "why": "確かめた後にブランチへ commit されていても、local のブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": "git update-ref -d \"refs/heads/$branch\" \"$head\"",
+      "replace": "git update-ref -d \"refs/heads/$branch\"",
+      "occurrences": 1,
+      "expect_failing": [
+        "merge-base の後にブランチへ commit されていれば、local のブランチを消さずに 0 以外で終わる",
+        "ls-remote の後にブランチへ commit されていれば、local のブランチを消さずに 0 以外で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-ANCESTOR",
+      "why": "merge の後に足した commit があっても、ブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": "if [ \"$rc\" = 1 ]; then\n\techo \"$branch に origin/$base へ取り込まれていない commit があるので、ブランチを残す\"",
+      "replace": "if false; then\n\techo \"$branch に origin/$base へ取り込まれていない commit があるので、ブランチを残す\"",
+      "occurrences": 1,
+      "expect_failing": ["merge 済みでも、merge の後に足した commit があれば、ブランチを残す"]
+    },
+    {
+      "id": "ARCHIVE-HEAD-NAME",
+      "why": "名前が前方一致する別のブランチの PR が merge 済みなら、今のブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": "select(.headRefName == $b and ",
+      "replace": "select(true and ",
+      "occurrences": 1,
+      "expect_failing": [
+        "merge 済みの PR は名前が前方一致する別のブランチ なら、local と remote のブランチを残して 0 で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-FORK",
+      "why": "fork の同じ名前のブランチの PR が merge 済みなら、今のブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": " and .isCrossRepository == false)",
+      "replace": ")",
+      "occurrences": 1,
+      "expect_failing": [
+        "merge 済みの PR は fork の同じ名前のブランチ なら、local と remote のブランチを残して 0 で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-OPEN-PR",
+      "why": "open の PR が残っていても、merge 済みの PR があればブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": "if any(.state == \"OPEN\") then empty else ",
+      "replace": "if false then empty else ",
+      "occurrences": 1,
+      "expect_failing": [
+        "merge 済みと open の PR がある なら、local と remote のブランチを残して 0 で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-DIRTY",
+      "why": "commit していない変更があっても、ブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": "if [ -n \"$dirty\" ]; then",
+      "replace": "if false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "merge 済みでも、commit していない変更があれば、何も消さずに 0 以外で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-REMOTE-SHA",
+      "why": "remote のブランチに別の場所から push した commit があっても、remote のブランチを消そうとする",
+      "file": "scripts/orca/archive.sh",
+      "find": "elif [ \"$remote_sha\" != \"$head\" ]; then",
+      "replace": "elif false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "merge 済みでも、remote のブランチが local と違う commit を指せば、remote のブランチを残す"
+      ]
+    }
+  ]
+}

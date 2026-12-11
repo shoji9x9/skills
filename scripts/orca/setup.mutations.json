@@ -1,0 +1,62 @@
+{
+  "$comment": [
+    "setup.test.ts の検出能力を示す変異の一覧（Issue #1278）。",
+    "どの変異も、作業に使うブランチを消す側に setup.sh の判定を広げる。"
+  ],
+  "test_file": "scripts/orca/setup.test.ts",
+  "mutations": [
+    {
+      "id": "SETUP-ISSUE-LINKED",
+      "why": "GitHub の Issue が紐付いていなくても、Orca のブランチを消す",
+      "file": "scripts/orca/setup.sh",
+      "find": "if [ -z \"$url\" ]; then",
+      "replace": "if false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "GitHub の Issue が無く PR だけが紐付いていれば、ブランチを残し、タブを開かない"
+      ]
+    },
+    {
+      "id": "SETUP-LOCAL-COMMITS",
+      "why": "remote に無い commit を持つブランチからワークスペースを作っても、そのブランチを消そうとする",
+      "file": "scripts/orca/setup.sh",
+      "find": " ||\n\t[ \"$(git rev-list --count HEAD --not --remotes)\" != 0 ]",
+      "replace": "",
+      "occurrences": 1,
+      "expect_failing": ["Issue が紐付いていても、remote に無い commit を持つブランチ なら残す"]
+    },
+    {
+      "id": "SETUP-UPSTREAM",
+      "why": "upstream を持つブランチからワークスペースを作っても、そのブランチを消す",
+      "file": "scripts/orca/setup.sh",
+      "find": "git rev-parse --verify --quiet \"$branch@{upstream}\" >/dev/null ||\n\t",
+      "replace": "",
+      "occurrences": 1,
+      "expect_failing": ["Issue が紐付いていても、upstream を持つブランチ なら残す"]
+    },
+    {
+      "id": "SETUP-REMOTE-BRANCH",
+      "why": "upstream を持たずに origin へ push したブランチからワークスペースを作っても、そのブランチを消す",
+      "file": "scripts/orca/setup.sh",
+      "find": "git rev-parse --verify --quiet \"refs/remotes/origin/$branch\" >/dev/null ||\n\t",
+      "replace": "",
+      "occurrences": 1,
+      "expect_failing": [
+        "Issue が紐付いていても、upstream を持たずに origin へ push したブランチ なら残す"
+      ]
+    },
+    {
+      "id": "SETUP-CREATED-TIME",
+      "why": "ワークスペースより前からあるローカルのブランチでワークスペースを作っても、そのブランチを消す",
+      "file": "scripts/orca/setup.sh",
+      "find": "elif [ \"$created_by_orca\" != true ]; then",
+      "replace": "elif false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "Issue が紐付いていても、作った後に動かしたブランチ なら残す",
+        "Issue が紐付いていても、ワークスペースより 5 分以上前に作られたブランチ なら残す",
+        "Issue が紐付いていても、ワークスペースを作った時刻が無い なら残す"
+      ]
+    }
+  ]
+}
