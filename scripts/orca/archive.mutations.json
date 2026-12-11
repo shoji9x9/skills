@@ -13,7 +13,30 @@
       "replace": "if false; then",
       "occurrences": 1,
       "expect_failing": [
-        "運んだファイルが primary checkout と違えば、ワークスペースを削除させずに 0 以外で終わる"
+        "運んだファイルが primary checkout と違えば、ワークスペースを削除させずに 0 以外で終わる",
+        "運んだファイルをワークスペースで消していれば、ワークスペースを削除させずに 0 以外で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-INCLUDE-MISSING",
+      "why": ".worktreeinclude で運んだファイルをワークスペースで消していても、ワークスペースの削除を止めない",
+      "file": "scripts/orca/archive.sh",
+      "find": "{ [ -e \"$path\" ] || [ -e \"$primary/$path\" ]; }",
+      "replace": "[ -e \"$path\" ]",
+      "occurrences": 1,
+      "expect_failing": [
+        "運んだファイルをワークスペースで消していれば、ワークスペースを削除させずに 0 以外で終わる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-LEASE",
+      "why": "確かめた後にブランチへ commit されていても、local のブランチを消す",
+      "file": "scripts/orca/archive.sh",
+      "find": "git update-ref -d \"refs/heads/$branch\" \"$head\"",
+      "replace": "git update-ref -d \"refs/heads/$branch\"",
+      "occurrences": 1,
+      "expect_failing": [
+        "確かめた後にブランチへ commit されていれば、local のブランチを消さずに 0 以外で終わる"
       ]
     },
     {

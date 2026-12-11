@@ -7,13 +7,13 @@ set -euo pipefail
 cd "${ORCA_WORKTREE_PATH:-$PWD}"
 
 # .worktreeinclude で運んだファイルは git が無視するので、git worktree remove は変更があっても消す。
-# primary checkout のファイルと内容が違えば、変更を失わないように削除を止める。
+# primary checkout のファイルと内容が違うか、片方にだけあれば、変更を失わないように削除を止める。
 primary="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
 if [ -f .worktreeinclude ] && [ -n "$primary" ] && [ "$primary" != "$(git rev-parse --show-toplevel)" ]; then
 	changed=""
 	while IFS= read -r path || [ -n "$path" ]; do
 		case "$path" in "" | "#"*) continue ;; esac
-		if [ -e "$path" ] && ! cmp -s "$path" "$primary/$path"; then
+		if { [ -e "$path" ] || [ -e "$primary/$path" ]; } && ! cmp -s "$path" "$primary/$path"; then
 			changed="$changed $path"
 		fi
 	done <.worktreeinclude
@@ -94,7 +94,8 @@ else
 	echo "remote のブランチ $branch を消した"
 fi
 
-# checkout しているブランチは消せないので、同じ commit で detached HEAD にしてから消す。
-git checkout --quiet --detach
-git branch -d "$branch"
+# checkout しているブランチは消せないので、確かめた commit で detached HEAD にしてから消す。
+# 確かめた後にエージェントが commit していれば、ブランチが確かめた commit を指さないので、update-ref が削除を拒否して失敗する。
+git checkout --quiet --detach "$head"
+git update-ref -d "refs/heads/$branch" "$head"
 echo "local のブランチ $branch を消した（PR #$pr_number は merge 済み）"

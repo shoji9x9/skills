@@ -90,7 +90,7 @@
     "scripts/skills/agent-usage/archive.mutations.json": 2.9,
     "scripts/skills/agent-usage/worktree-branches.mutations.json": 2,
     "scripts/hooks/stop-marker.mutations.json": 0.5,
-    "scripts/orca/archive.mutations.json": 5.2,
+    "scripts/orca/archive.mutations.json": 5.7,
     "scripts/orca/setup.mutations.json": 3.5,
     "scripts/coverage/check-coverage.mutations.json": 0.8,
     "scripts/skills/kaizen/schedule/kaizen-schedule-report.mutations.json": 5.2,

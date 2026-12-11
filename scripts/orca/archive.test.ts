@@ -9,7 +9,7 @@
 // - remote のブランチの有無
 import { expect, test } from "vitest";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeTempDir } from "../lib/testing/test-tmpdir.ts";
@@ -169,6 +169,25 @@ test("merge 済みでも、commit していない変更があれば、何も消�
   expectKept(fx);
 });
 
+test("確かめた後にブランチへ commit されていれば、local のブランチを消さずに 0 以外で終わる", () => {
+  const fx = makeRepo();
+  mergeIntoOriginMain(fx);
+  // remote のブランチを確かめる ls-remote の後に、エージェントが commit したのと同じ状態を作る。
+  const realGit = spawnSync("sh", ["-c", "command -v git"], {
+    timeout: CHILD_TIMEOUT_MS,
+    encoding: "utf8",
+  }).stdout.trim();
+  writeFileSync(
+    join(fx.bin, "git"),
+    `#!/bin/sh\n"${realGit}" "$@"\nrc=$?\nif [ "$1" = ls-remote ]; then "${realGit}" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m late; fi\nexit $rc\n`,
+  );
+  chmodSync(join(fx.bin, "git"), 0o755);
+  const res = run(fx, [pr("MERGED")]);
+  expect(res.status, res.out).not.toBe(0);
+  expect(localBranches(fx.repo)).toContain(BRANCH);
+  expect(git(fx.repo, "log", "-1", "--format=%s", BRANCH).trim()).toBe("late");
+});
+
 test("remote のブランチを消せなければ、local のブランチも残して 0 以外で終わる", () => {
   const fx = makeRepo();
   mergeIntoOriginMain(fx);
@@ -195,6 +214,15 @@ function makeWorktree(fx: Repo, copied: string) {
 test("運んだファイルが primary checkout と違えば、ワークスペースを削除させずに 0 以外で終わる", () => {
   const fx = makeRepo();
   const wt = makeWorktree(fx, "changed\n");
+  const res = run(fx, [], { ORCA_WORKTREE_PATH: wt });
+  expect(res.status, res.out).toBe(1);
+  expect(res.out).toContain("local.json");
+});
+
+test("運んだファイルをワークスペースで消していれば、ワークスペースを削除させずに 0 以外で終わる", () => {
+  const fx = makeRepo();
+  const wt = makeWorktree(fx, "original\n");
+  rmSync(join(wt, "local.json"));
   const res = run(fx, [], { ORCA_WORKTREE_PATH: wt });
   expect(res.status, res.out).toBe(1);
   expect(res.out).toContain("local.json");

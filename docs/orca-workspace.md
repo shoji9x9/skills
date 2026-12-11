@@ -49,7 +49,7 @@ Orca の画面で、ワークスペースの「ワークツリーを削除」を
 Orca は、primary checkout の `orca.yaml` の archive を、ワークスペースを作業ディレクトリにして実行する。
 `orca.yaml` は、ブランチで変えたスクリプトで削除を判定しないように、primary checkout の `scripts/orca/archive.sh` を指す。primary checkout にこのスクリプトが無ければ、archive が失敗し、Orca はワークスペースを削除しない。
 
-`.worktreeinclude` で運んだファイルが primary checkout のファイルと違えば、archive.sh はブランチを確かめる前に失敗し、Orca はワークスペースを削除しない。
+`.worktreeinclude` で運んだファイルが primary checkout のファイルと違うか、片方にだけあれば、archive.sh はブランチを確かめる前に失敗し、Orca はワークスペースを削除しない。
 これらのファイルは git が無視するので、git はワークスペースを消すときに変更を確かめないからである。
 削除の前に `scripts/orca/archive.sh` が、`feature/` で始まる今のブランチを、次の 3 つをすべて満たすときに消す。
 
@@ -60,6 +60,7 @@ Orca は、primary checkout の `orca.yaml` の archive を、ワークスペー
 満たさなければ、ブランチを残して 0 で終わる。
 PR を squash merge か rebase merge で取り込むと、ブランチの commit が PR のベースの祖先にならないので、ブランチを残す。このリポジトリの PR は merge commit で取り込む。
 消すときは、remote を消してから local を消す。remote を消せなければ、local も残してスクリプトが失敗する。
+確かめた後に local のブランチへ commit されていれば、local のブランチを消さずにスクリプトが失敗する。
 remote のブランチが local と違う commit を指すときは、別の場所から push した commit が取り込まれたかを確かめていないので、remote のブランチを残す。
 Orca のドキュメントには、画面から削除したときに local のブランチを消すかが書かれていないので、local もこのスクリプトが消す。PR の状態を確かめてから消すのは、`git-worktree` スキルの `references/cleanup.md` と同じ取り決めである。
 
