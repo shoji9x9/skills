@@ -6,6 +6,17 @@
   "test_file": "scripts/orca/archive.test.ts",
   "mutations": [
     {
+      "id": "ARCHIVE-INCLUDE",
+      "why": ".worktreeinclude で運んだファイルを変えていても、ワークスペースの削除を止めない",
+      "file": "scripts/orca/archive.sh",
+      "find": "if [ -n \"$changed\" ]; then",
+      "replace": "if false; then",
+      "occurrences": 1,
+      "expect_failing": [
+        "運んだファイルが primary checkout と違えば、ワークスペースを削除させずに 0 以外で終わる"
+      ]
+    },
+    {
       "id": "ARCHIVE-ANCESTOR",
       "why": "merge の後に足した commit があっても、ブランチを消す",
       "file": "scripts/orca/archive.sh",

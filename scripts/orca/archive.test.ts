@@ -178,6 +178,35 @@ test("remote のブランチを消せなければ、local のブランチも残�
   expectKept(fx);
 });
 
+/** fx.repo を primary checkout にし、.worktreeinclude で local.json を運んだワークスペースを作る。 */
+function makeWorktree(fx: Repo, copied: string) {
+  git(fx.repo, "checkout", "--quiet", "main");
+  writeFileSync(join(fx.repo, ".gitignore"), "local.json\n");
+  writeFileSync(join(fx.repo, ".worktreeinclude"), "# comment\nlocal.json\n");
+  git(fx.repo, "add", ".gitignore", ".worktreeinclude");
+  git(fx.repo, "commit", "--quiet", "-m", "include");
+  writeFileSync(join(fx.repo, "local.json"), "original\n");
+  const wt = join(fx.root, "wt");
+  git(fx.repo, "worktree", "add", "--quiet", "-b", "feature/13-wt", wt);
+  writeFileSync(join(wt, "local.json"), copied);
+  return wt;
+}
+
+test("運んだファイルが primary checkout と違えば、ワークスペースを削除させずに 0 以外で終わる", () => {
+  const fx = makeRepo();
+  const wt = makeWorktree(fx, "changed\n");
+  const res = run(fx, [], { ORCA_WORKTREE_PATH: wt });
+  expect(res.status, res.out).toBe(1);
+  expect(res.out).toContain("local.json");
+});
+
+test("運んだファイルが primary checkout と同じなら、削除を止めない", () => {
+  const fx = makeRepo();
+  const wt = makeWorktree(fx, "original\n");
+  const res = run(fx, [], { ORCA_WORKTREE_PATH: wt });
+  expect(res.status, res.out).toBe(0);
+});
+
 test("PR の一覧を取得できなければ、何も消さずに 0 以外で終わる", () => {
   const fx = makeRepo();
   mergeIntoOriginMain(fx);

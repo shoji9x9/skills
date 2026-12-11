@@ -9,9 +9,9 @@ Orca を使わないときの手順は、`issue-start` スキルと `git-worktre
 | ファイル | 設定 | 役割 |
 | --- | --- | --- |
 | `orca.yaml` | `scripts.setup` | ワークスペースを作った後に `scripts/orca/setup.sh` を実行する |
-| `orca.yaml` | `scripts.archive` | ワークスペースを削除する前に `scripts/orca/archive.sh` を実行する |
+| `orca.yaml` | `scripts.archive` | ワークスペースを削除する前に、primary checkout の `scripts/orca/archive.sh` を実行する |
 | `orca.yaml` | `setupAgentStartupPolicy` | `wait-for-setup` にして、依存のインストールが終わってからエージェントを起動する |
-| `orca.yaml` | `issueCommand` | Issue から作る画面で、エージェントに渡す最初の指示を `/issue-start <Issue の URL>` にする |
+| `orca.yaml` | `issueCommand` | Issue から作る画面で、エージェントに渡す最初の指示を `/issue-start <Issue の URL>`（Claude Code の書き方）にする |
 | `orca.yaml` | `defaultTabs` | エージェントのタブ（Agent）とターミナルのタブ（Terminal）を開く |
 | `.worktreeinclude` | — | git が無視するファイルのうち、新しいワークスペースにコピーするもの（`git-worktree` の `carry_in` と同じ） |
 
@@ -37,6 +37,7 @@ Orca を使わないときの手順は、`issue-start` スキルと `git-worktre
 1. Orca の画面で、Issue からワークスペースを作る画面を開き、対象の Issue を選ぶ。
 2. エージェント（Claude Code など）を選び、作成する。
 3. エージェントの入力欄に `/issue-start <Issue の URL>` が入っていれば、そのまま送る。
+   Orca の `issueCommand` はエージェントごとに分けられないので、Codex を選んだときは `$issue-start <Issue の URL>` に直して送る。
 
 Orca は、ワークスペースの名前から作ったブランチ（`<利用者名>/<名前>` の形）を checkout する。
 画面から Issue に紐付けて作るときは、このブランチの名前を決められないので、`scripts/orca/setup.sh` が消す。
@@ -45,6 +46,11 @@ Orca は、ワークスペースの名前から作ったブランチ（`<利用�
 ## 削除する
 
 Orca の画面で、ワークスペースの「ワークツリーを削除」を選ぶ。
+Orca は、primary checkout の `orca.yaml` の archive を、ワークスペースを作業ディレクトリにして実行する。
+`orca.yaml` は、ブランチで変えたスクリプトで削除を判定しないように、primary checkout の `scripts/orca/archive.sh` を指す。primary checkout にこのスクリプトが無ければ、archive が失敗し、Orca はワークスペースを削除しない。
+
+`.worktreeinclude` で運んだファイルが primary checkout のファイルと違えば、archive.sh はブランチを確かめる前に失敗し、Orca はワークスペースを削除しない。
+これらのファイルは git が無視するので、git はワークスペースを消すときに変更を確かめないからである。
 削除の前に `scripts/orca/archive.sh` が、`feature/` で始まる今のブランチを、次の 3 つをすべて満たすときに消す。
 
 - このリポジトリの同じ名前のブランチの PR が merge 済みである。fork の PR は数えない。
