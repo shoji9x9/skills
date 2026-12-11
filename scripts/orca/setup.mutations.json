@@ -9,7 +9,7 @@
       "id": "SETUP-ISSUE-LINKED",
       "why": "GitHub の Issue が紐付いていなくても、Orca のブランチを消す",
       "file": "scripts/orca/setup.sh",
-      "find": "if [ -z \"$url\" ]; then",
+      "find": "if [ -z \"$issue\" ]; then",
       "replace": "if false; then",
       "occurrences": 1,
       "expect_failing": [
