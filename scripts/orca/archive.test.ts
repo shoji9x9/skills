@@ -219,6 +219,15 @@ test("運んだファイルが primary checkout と違えば、ワークスペ�
   expect(res.out).toContain("local.json");
 });
 
+test("ワークスペースの .worktreeinclude を消していても、primary checkout の一覧で運んだファイルを確かめる", () => {
+  const fx = makeRepo();
+  const wt = makeWorktree(fx, "changed\n");
+  rmSync(join(wt, ".worktreeinclude"));
+  const res = run(fx, [], { ORCA_WORKTREE_PATH: wt });
+  expect(res.status, res.out).toBe(1);
+  expect(res.out).toContain("local.json");
+});
+
 test("運んだファイルをワークスペースで消していれば、ワークスペースを削除させずに 0 以外で終わる", () => {
   const fx = makeRepo();
   const wt = makeWorktree(fx, "original\n");

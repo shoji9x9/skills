@@ -6,17 +6,17 @@ set -euo pipefail
 
 cd "${ORCA_WORKTREE_PATH:-$PWD}"
 
-# .worktreeinclude で運んだファイルは git が無視するので、git worktree remove は変更があっても消す。
+# primary checkout の .worktreeinclude で運んだファイルは git が無視するので、git worktree remove は変更があっても消す。
 # primary checkout のファイルと内容が違うか、片方にだけあれば、変更を失わないように削除を止める。
 primary="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
-if [ -f .worktreeinclude ] && [ -n "$primary" ] && [ "$primary" != "$(git rev-parse --show-toplevel)" ]; then
+if [ -n "$primary" ] && [ -f "$primary/.worktreeinclude" ] && [ "$primary" != "$(git rev-parse --show-toplevel)" ]; then
 	changed=""
 	while IFS= read -r path || [ -n "$path" ]; do
 		case "$path" in "" | "#"*) continue ;; esac
 		if { [ -e "$path" ] || [ -e "$primary/$path" ]; } && ! cmp -s "$path" "$primary/$path"; then
 			changed="$changed $path"
 		fi
-	done <.worktreeinclude
+	done <"$primary/.worktreeinclude"
 	if [ -n "$changed" ]; then
 		echo "エラー: 次のファイルが primary checkout（$primary）と違うので、ワークスペースを削除しない。残すなら primary checkout へコピーし、要らなければ消してから削除する:$changed" >&2
 		exit 1

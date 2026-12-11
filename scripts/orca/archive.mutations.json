@@ -14,7 +14,19 @@
       "occurrences": 1,
       "expect_failing": [
         "運んだファイルが primary checkout と違えば、ワークスペースを削除させずに 0 以外で終わる",
-        "運んだファイルをワークスペースで消していれば、ワークスペースを削除させずに 0 以外で終わる"
+        "運んだファイルをワークスペースで消していれば、ワークスペースを削除させずに 0 以外で終わる",
+        "ワークスペースの .worktreeinclude を消していても、primary checkout の一覧で運んだファイルを確かめる"
+      ]
+    },
+    {
+      "id": "ARCHIVE-INCLUDE-PRIMARY",
+      "why": "ブランチで .worktreeinclude から外したファイルを変えていても、ワークスペースの削除を止めない",
+      "file": "scripts/orca/archive.sh",
+      "find": "\tdone <\"$primary/.worktreeinclude\"",
+      "replace": "\tdone <.worktreeinclude",
+      "occurrences": 1,
+      "expect_failing": [
+        "ワークスペースの .worktreeinclude を消していても、primary checkout の一覧で運んだファイルを確かめる"
       ]
     },
     {
