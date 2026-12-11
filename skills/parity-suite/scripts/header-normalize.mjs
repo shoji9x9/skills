@@ -765,6 +765,7 @@ function writeNormalized(path, list, io) {
 // 実パスに解決するので、別の名前のシンボリックリンクから起動しても main() が呼ばれる。
 const CLI_FILE_NAME = "header-normalize.mjs";
 
+// cli-entry-by-name-js:begin
 /**
  * CLI として起動されたか。
  * @returns {boolean}
@@ -779,6 +780,7 @@ function isCliEntry() {
     return basename(entry) === CLI_FILE_NAME;
   }
 }
+// cli-entry-by-name-js:end
 
 if (isCliEntry()) {
   process.exit(main(process.argv.slice(2)));

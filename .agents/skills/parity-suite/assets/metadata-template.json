@@ -390,6 +390,12 @@
       "pixel_diff_strict": 0,
       "pixel_diff_strict_only": 0,
       "trait_diffs": 0,
+      "captured_at": {
+        "_note": "2 回撮りの各回の撮影時刻（タイムゾーン付きの ISO 8601）。capture_interval_seconds と組で、同梱の scripts/noise-times.mjs の fields が出した値を転記する。記録するだけで判定には使わない。原本は parity-suite の references/baseline.md「2 回撮りの撮影時刻を記録する」。",
+        "pass1": "<1 回目の撮影時刻（例 2026-01-02T03:04:05.000Z）>",
+        "pass2": "<2 回目の撮影時刻>"
+      },
+      "capture_interval_seconds": "<2 回目の時刻から 1 回目の時刻を引いた秒数>",
       "mask_candidates": {
         "_note": "2 回撮りで差が出た領域を覆う要素（マスクの候補）。2 回目を撮った直後に同梱の scripts/noise-masks.mjs（プロジェクト側コピー）の suggestNoiseMasks が書いた mask-candidates.json から、status・candidates・unlocated・omitted_regions を転記する。候補は報告するもので、恒久マスクには自動で入れない。原本は parity-suite の references/baseline.md「揺れた要素からマスクの候補を出す」。",
         "status": "<ok | size-mismatch（1 回目と 2 回目の寸法が違い、比べられなかった）>",

@@ -52,6 +52,7 @@ export function assertPageVersion(pageVersion) {
 /** seed に使える最大の値（32 ビットの符号なし整数）。 */
 const MAX_SEED = 0xffffffff;
 
+// fixed-time-parse-js:begin
 /** 時刻の書式。タイムゾーンを省いた形は、撮る環境のタイムゾーンで解釈が変わるので受け付けない。 */
 const FIXED_TIME_PATTERN =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|([+-])(\d{2}):(\d{2}))$/;
@@ -60,7 +61,7 @@ const FIXED_TIME_PATTERN =
  * 時刻の文字列を UTC のミリ秒にする。暦に無い日時（2 月 31 日・24 時など）とオフセットは null にする。
  * `Date.parse` は暦に無い日付を次の月へ繰り越して有限の値を返す（`2026-02-31` は `2026-03-03` になる）ので、
  * 年月日と時分秒を組み立て直して、入力と同じになるかで確かめる。
- * @param {string} value - FIXED_TIME_PATTERN に一致した文字列
+ * @param {string} value - 時刻の文字列（FIXED_TIME_PATTERN に一致しなければ null を返す）
  * @returns {number | null}
  */
 function parseFixedTime(value) {
@@ -101,6 +102,7 @@ function parseFixedTime(value) {
       : (sign === "-" ? -1 : 1) * (Number(offsetHour) * 60 + Number(offsetMinute));
   return local - offset * 60000;
 }
+// fixed-time-parse-js:end
 
 /**
  * 撮影に当てる時刻と乱数の条件。

@@ -39,6 +39,7 @@
 
 import { resolve } from "node:path";
 import { readDeterminism } from "./determinism.mjs";
+import { checkCaptureTimes } from "./noise-times.mjs";
 import { isArray } from "./lib/is-array.mjs";
 import { cliIo, usageFailer, writeCheckResult } from "./lib/check-cli.mjs";
 import { parseFlags } from "./lib/flags.mjs";
@@ -56,9 +57,10 @@ import {
 /**
  * ツールのバージョン（原本）。判定規則・出力形状を変えたら上げる。
  * 6: 時刻と乱数の扱い（capture_conditions.determinism）を検査する。
+ * 7: noise_baseline の行が撮影時刻（captured_at・capture_interval_seconds）を持つときに、その形と間隔を検査する。
  * @type {string}
  */
-export const VERSION = "6";
+export const VERSION = "7";
 
 /** `metadata.json` の `mode` の語彙（原本は parity-suite の SKILL.md）。視覚採取物を持つのは `feature` だけ。 */
 export const MODES = ["feature", "api-resource", "batch"];
@@ -2146,6 +2148,14 @@ function indexNoiseBaseline(noiseBaseline, findings) {
       continue;
     }
     shot.add(noiseKey);
+    // 撮影時刻は判定に使わない記録だが、書いた値が誤っていると、誤分類の原因を後から切り分けるときに誤った間隔を読む。
+    // 欄を持たない行（時刻を記録する前に測った行）は checkCaptureTimes が通す。
+    for (const problem of checkCaptureTimes(entry)) {
+      findings.push({
+        code: "noise-entry-capture-times",
+        message: `noise_baseline の ${noiseKey}: ${problem}`,
+      });
+    }
   }
   return shot;
 }

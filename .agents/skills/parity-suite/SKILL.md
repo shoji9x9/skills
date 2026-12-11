@@ -381,6 +381,8 @@ parity-suite [--feature <slug>] [--target <name>] [--autonomous] [--from <区切
 - 撮る前に、時刻を固定するかと乱数を seed 付きにするかを決めて `capture_conditions.determinism` に書き、1 回目と 2 回目の両方で同じ値を当てる。
   2 回撮りで差が出た組は、差の領域を覆う要素をマスクの候補として `noise_baseline[].mask_candidates` に書き、利用者に報告する
   （[`references/baseline.md`](references/baseline.md)「時刻と乱数を固定する」「揺れた要素からマスクの候補を出す」）
+- 2 回撮りの各回の撮影時刻と間隔を、`noise_baseline[].captured_at` と `capture_interval_seconds` に書く。記録するだけで、判定には使わない
+  （[`references/baseline.md`](references/baseline.md)「2 回撮りの撮影時刻を記録する」）
 
 - 続けて、寸法の決まり方を測る。`traits.elements` のすべての論理名を、撮影したビューポートを含み、幅と高さを別々に動かした 4 つ以上の窓で読む。
   `dimension/` の測定のスペックを `PARITY_DIMENSION_CAPTURE=1` を付けて `current` で実行し、`dimension-samples.json` を書く。
@@ -558,6 +560,7 @@ parity-suite [--feature <slug>] [--target <name>] [--autonomous] [--from <区切
   [`scripts/trait-capture.mjs`](scripts/trait-capture.mjs) / [`scripts/trait-compare.mjs`](scripts/trait-compare.mjs) / 要素単位の撮影を使う場合は [`scripts/element-shot.mjs`](scripts/element-shot.mjs) /
   応答ヘッダーを録画する場合は [`scripts/header-normalize.mjs`](scripts/header-normalize.mjs) である。
   feature モードでは、撮る前に時刻と乱数を固定する [`scripts/determinism.mjs`](scripts/determinism.mjs) と、2 回撮りで揺れた要素からマスクの候補を出す [`scripts/noise-masks.mjs`](scripts/noise-masks.mjs) も使う（[`references/baseline.md`](references/baseline.md)「時刻と乱数を固定する」「揺れた要素からマスクの候補を出す」）。
+  2 回撮りの撮影時刻を書く [`scripts/noise-times.mjs`](scripts/noise-times.mjs) も使う（[`references/baseline.md`](references/baseline.md)「2 回撮りの撮影時刻を記録する」）。
   全画面で撮るなら、撮る前に末尾までスクロールして遅延読み込みの内容を読み込ませる [`scripts/scroll-settle.mjs`](scripts/scroll-settle.mjs) も使う（[`references/baseline.md`](references/baseline.md)「全画面を撮る前に末尾までスクロールする」）。
   `parity-diff` の新側の採取の雛形は、撮り方に関わらず scroll-settle.mjs を import するので、feature モードでは全画面で撮らない機能でもコピーする。
   実行するときは、プロジェクトの側の `<parity_suite_dir>/parity/lib/tools/vendor/`（デフォルト）にコピーして使い、コピー先のディレクトリを `metadata.json` の `suite.tools` に記録する。

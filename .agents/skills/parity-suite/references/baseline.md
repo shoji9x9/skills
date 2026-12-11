@@ -1159,6 +1159,46 @@ if (capturing) {
     切り替えないと、`coverage-expand.mjs --metadata` が「`states` に無い状態名」として失敗にする。切り替えれば、「撮れない状態」として理由が残る。
     `states` に残すと、`parity-diff` の事前の確認が `noise_baseline` の欠けで止まり、新側の採取もその状態の `applyState` で例外になる。
 
+### 2 回撮りの撮影時刻を記録する
+
+2 回目はスイートを最初から実行し直して撮るので、2 回の間はスイート 1 回分の実行時間だけ空く。
+ページが読む時刻と乱数は固定できるが、サーバーが決める値（サーバーの時刻、他の利用者やテストが更新したデータ、キャッシュの状態）は、間隔が長いほど 2 回の間で変わりやすい。
+間隔が短すぎると、後の日に撮る新側との比較で起きる揺れより小さなノイズしか記録しない。
+`parity-diff` が差分を「環境ノイズ」と誤って分類したときに、間隔が原因かを後から切り分けられるように、各回の撮影時刻と間隔を `noise_baseline` の各行に記録する。
+
+記録する欄は次の 2 つである（形の原本は [`../assets/metadata-template.json`](../assets/metadata-template.json) の `noise_baseline`）。
+
+- `captured_at`: 1 回目（`pass1`）と 2 回目（`pass2`）の撮影時刻。タイムゾーン付きの ISO 8601 の日時（`2026-12-11T09:00:00.000Z` や `+09:00` のオフセット付き）で書く。
+- `capture_interval_seconds`: 2 回目の時刻から 1 回目の時刻を引いた秒数。丸めずに、ミリ秒の差を 1000 で割った値を書く。
+
+この 2 つは記録するだけで、判定と分類には使わない。`parity-diff` の吸収の判定も、強度のチェックも、間隔の長さで結果を変えない。
+
+時刻は、同梱の [`../scripts/noise-times.mjs`](../scripts/noise-times.mjs) で書く。
+採取のスペックが import するので、noise-masks.mjs と同じくプロジェクトの `vendor/` へコピーして使う。Node.js の組み込みのモジュールのほかを import しないので、1 つだけコピーすればよい。
+CLI として起動されたかをファイルの名前で判定するので、コピーは名前を変えずに置く。
+
+```ts
+// 1 回目（baseline/）と 2 回目（noise-pass2/）のどちらも、撮影（page.screenshot）の直後に呼ぶ。
+// 書き出し先は、どちらの回も 2 回目の組のディレクトリ（noise-pass2/<組>/）にする。
+stampCaptureTime(pass2Dir, pass); // pass は 1 か 2
+```
+
+- 1 回目の時刻も `noise-pass2/<組>/` に書く（`pass1-captured-at.json`）。`baseline/` に置くと採取物が増え、`artifact_health` の宣言も要る。
+  そのため、2 回目のスペックが撮る前に組のディレクトリを空にすると、1 回目の時刻が消える。空にするなら、`pass1-captured-at.json` を残す。
+- 基準値を `metadata.json.noise_baseline` に書くときに、組ごとに次の CLI を実行し、出た 2 つの欄をその行に転記する。スキルのディレクトリから直接実行してよい。
+
+  ```text
+  node <スキルディレクトリ>/scripts/noise-times.mjs fields <noise-pass2 の組のディレクトリ>
+  ```
+
+  終了コードは、0 が欄を出した、2 が引数の誤りである。
+  1 は、時刻のファイルが無いか読めないか、2 回目の時刻が 1 回目より後でないことを表す。
+  1 で終わった組は、時刻を推測で埋めずに撮り直す。2 回目だけを測り直して 1 で終わった組は、下の「2 回目の採取物は基準値を記録したら削除する」に従う。
+- `capture-scope-check.mjs` は、欄を持つ行について 3 つを確かめ、満たさなければ `noise-entry-capture-times` で落とす。
+  時刻がタイムゾーン付きであること、2 回目が 1 回目より後であること、間隔が 2 つの時刻から求めた値と合うことである。
+- 欄を 2 つとも持たない行（時刻を記録する前に測った行）は、そのまま読む。`capture-scope-check.mjs` も `parity-diff` も、記録が無いことを欠けとして扱わず、`gaps.md` にも記録しない。
+  片方だけを持つ行は、書き忘れとして落とす。
+
 ### 揺れた要素からマスクの候補を出す
 
 2 回撮りで差が出ても、差の量しか記録しないと、どの要素が揺れたかが分からない。マスクを当てる場所を、人が差分の画像から探すことになる。
@@ -1198,11 +1238,14 @@ writeFileSync(join(outDir, "mask-candidates.json"), `${JSON.stringify(suggestion
 記録した後の `noise-pass2/` は、どの工程も読まない。
 
 - 削除は測定の手順の一部である。`metadata.json.noise_baseline` に書いた直後に `noise-pass2/` を削除し、そこまで済ませて測定を完了とする。
+  `noise-pass2/` に書いた撮影時刻のファイル（`pass1-captured-at.json`・`pass2-captured-at.json`）も、行に転記した後は一緒に消す。
 - コミットしない。「テキスト成果物は Git」の区分（下の「保存先」）が対象にするのは 1 回目の `baseline/` で、2 回目には当てない。
   特性の JSON と aria はテキストなので、区分をそのまま当てると、`baseline/` と同じ量の重複がリポジトリに入る。
 - 無いことは欠けではない。後の工程は `noise-pass2/` の実体を求めず（`parity-diff` の前提の確認を含む）、不足として `gaps.md` にも記録しない。
   中断で残っていた場合も入力ではないので、捨ててよい。
 - 測り直しはいつでもできる。撮影条件は `capture_conditions` に記録してあるので、基準値を検算したくなったら、同じ条件で撮り直す（次の測定も同じ場所に書く）。
+  `baseline/` を撮り直さずに 2 回目だけを撮ると、1 回目の時刻のファイル（`pass1-captured-at.json`）は前の測定の後に消してあるので、`noise-times.mjs fields` は 1 で終わる。
+  その行は、前の測定の `captured_at` と `capture_interval_seconds` を残さず、2 つとも消す。残すと、新しい基準値に前の測定の間隔が付く。
 - `artifacts` の設定（`retention` / `storage`）の対象ではない。`retention` はバージョン（撮り直した過去のバージョンを残すか）の設定で、`storage` は残す大きなバイナリの保存先の設定である。
   2 回目は同じバージョンの一時的な作業物で、どちらの軸にも当たらない。
 - 新側も同じ扱いにする（`parity-diff` が測る自己ノイズの 2 回目。原本は `parity-diff` の `references/capture-new.md`）。
