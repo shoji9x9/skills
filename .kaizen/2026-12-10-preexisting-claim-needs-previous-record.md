@@ -3,8 +3,11 @@ date: 2026-12-10
 type: doc
 priority: medium
 confidence: medium
-status: pending
-applied-to: []
+status: applied
+applied-to:
+  - docs/agent-principles.md
+  - docs/agent-workflow.md
+  - "#1276"
 session: claude-code
 ---
 
@@ -39,6 +42,11 @@ KEDB 照合（「前からある」「check-pricing-drift」、「既存の」�
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 規則を破る
+- 理由: 回帰の側の規約は読んでいたが、「前からある」を確かめる対象の主張だと認識せず、自分の差分に無いことを言い訳にして比べなかった
 
 ## 提案
 
