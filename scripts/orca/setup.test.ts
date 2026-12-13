@@ -211,6 +211,17 @@ test("timeout が無ければ、警告を出して上限なしでエージェン
   expect(res.calls).toContain("agent launch --agent claude");
 });
 
+test("timeout が無いときに orca が 124 で終われば、上限で切ったとは表示せず、終了コードを示す", () => {
+  const fx = makeRepo();
+  const res = run(fx, {
+    PATH: `${fx.bin}:${pathWithout(fx.root, ["timeout"], process.env.PATH ?? "")}`,
+    FAKE_LAUNCH_RC: "124",
+  });
+  expect(res.status, res.out).toBe(0);
+  expect(res.stderr).toContain("終了コード 124");
+  expect(res.stderr).not.toContain("秒待っても終わらない");
+});
+
 test("Orca が Issue の URL を返せば、gh を呼ばずにその URL を開く", () => {
   const fx = makeRepo();
   const url = "https://github.example.com/o/r/issues/12";
