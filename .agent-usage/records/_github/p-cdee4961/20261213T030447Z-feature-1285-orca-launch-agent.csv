@@ -29,3 +29,5 @@ review-artifact:16653717871:claude-haiku-5-5,review,2026-12-13T03:22:00.513Z,p-c
 review-artifact:16653717871:claude-sonnet-5-5,review,2026-12-13T03:22:00.513Z,p-cdee4961,claude-code-action,,,claude-sonnet-5-5,2026-12-13T03:21:19.000Z,2026-12-13T03:21:19.000Z,Asia/Tokyo,feature/1285-orca-launch-agent,1285,10,104265,52922,5065,,,0.272784,log,,pr=1286;source=artifact;run=49060989738,
 coverage:github:2026-12-12T03:13:12.571Z:2026-12-13T03:22:00.513Z,coverage,2026-12-13T03:22:00.513Z,p-cdee4961,,,,,2026-12-12T03:13:12.571Z,2026-12-13T03:22:00.513Z,Asia/Tokyo,,,,,,,,,,,,ok,
 coverage:github:2026-12-12T03:22:00.513Z:2026-12-13T03:22:43.224Z,coverage,2026-12-13T03:22:43.224Z,p-cdee4961,,,,,2026-12-12T03:22:00.513Z,2026-12-13T03:22:43.224Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2026-12-12T03:22:43.224Z:2026-12-13T03:23:45.626Z,coverage,2026-12-13T03:23:45.626Z,p-cdee4961,,,,,2026-12-12T03:22:43.224Z,2026-12-13T03:23:45.626Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2026-12-12T03:23:45.626Z:2026-12-13T03:24:21.079Z,coverage,2026-12-13T03:24:21.079Z,p-cdee4961,,,,,2026-12-12T03:23:45.626Z,2026-12-13T03:24:21.079Z,Asia/Tokyo,,,,,,,,,,,,ok,
