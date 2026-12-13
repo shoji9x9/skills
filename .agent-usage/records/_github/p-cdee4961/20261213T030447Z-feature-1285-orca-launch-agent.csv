@@ -13,3 +13,4 @@ ci:48771684130:1,ci,2026-12-13T03:04:47.182Z,p-cdee4961,github-actions,,,,2026-1
 ci:48771684292:1,ci,2026-12-13T03:04:47.182Z,p-cdee4961,github-actions,,,,2026-12-11T11:17:29.000Z,2026-12-11T11:17:36.000Z,Asia/Tokyo,feature/1282-noise-baseline-capture-times,1282,,,,,,,,,,Dependency Review;pull_request;success,
 ci:48771684127:1,ci,2026-12-13T03:04:47.182Z,p-cdee4961,github-actions,,,,2026-12-11T11:17:28.000Z,2026-12-11T11:22:59.000Z,Asia/Tokyo,feature/1282-noise-baseline-capture-times,1282,,,,,,,,,,CI;pull_request;success,
 coverage:github:2026-12-10T11:12:24.342Z:2026-12-13T03:04:47.182Z,coverage,2026-12-13T03:04:47.182Z,p-cdee4961,,,,,2026-12-10T11:12:24.342Z,2026-12-13T03:04:47.182Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2026-12-12T03:04:47.182Z:2026-12-13T03:06:07.269Z,coverage,2026-12-13T03:06:07.269Z,p-cdee4961,,,,,2026-12-12T03:04:47.182Z,2026-12-13T03:06:07.269Z,Asia/Tokyo,,,,,,,,,,,,ok,

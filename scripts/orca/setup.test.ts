@@ -213,6 +213,16 @@ test("起動が上限の時間までに終わらなければ、待つのをや�
   expect(res.stderr).toContain("1 秒待っても終わらない");
 });
 
+test("timeout が無ければ、警告を出して上限なしでエージェントを起動する", () => {
+  const fx = makeRepo();
+  const res = run(fx, {
+    PATH: `${fx.bin}:${pathWithout(fx.root, ["timeout"], process.env.PATH ?? "")}`,
+  });
+  expect(res.status, res.out).toBe(0);
+  expect(res.stderr).toContain("timeout が無い");
+  expect(res.calls).toContain("agent launch --agent claude");
+});
+
 test("Orca が Issue の URL を返せば、gh を呼ばずにその URL を開く", () => {
   const fx = makeRepo();
   const url = "https://github.example.com/o/r/issues/12";
