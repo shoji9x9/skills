@@ -36,6 +36,10 @@ if [ "$rc" = 0 ]; then
 	# ワークスペースを作った時刻（ミリ秒）。無ければ空にし、ブランチを残す。
 	created_ms="$(printf '%s' "$refs" | jq -r '.result.worktree.createdAt // empty | numbers | floor')" || rc=$?
 fi
+if [ "$rc" = 0 ]; then
+	# 作成の画面で選んだエージェント。選ばなければ空にし、エージェントを起動しない。
+	agent="$(printf '%s' "$refs" | jq -r '.result.worktree.createdWithAgent | strings')" || rc=$?
+fi
 if [ "$rc" != 0 ]; then
 	echo "警告: ワークスペースに紐付いた Issue を取得できないので、ブランチを残し、内蔵ブラウザのタブを開かず、issue-start を始めるエージェントも起動しない: $(cat "$err_file") $refs" >&2
 	exit 0
@@ -97,16 +101,7 @@ fi
 # Issue の一覧から作ると、Orca はエージェントのチャットの入力欄に Issue の URL を入れるだけで送らず、orca.yaml の issueCommand も使わない。
 # そのチャットは、最初のメッセージを送るまでエージェントのセッションにならず（orca agent list に出ない）、orca agent send で送れない。
 # そのため、同じエージェントを orca agent launch で別に起動する（shoji9x9/quipcam#224 で、Orca 1.4.302 で確かめた）。
-# 選んだエージェントは、Orca がワークスペースに記録する createdWithAgent で決める。
-rc=0
-worktree_json="$("$orca_cli" worktree show --worktree "path:$worktree" --json 2>"$err_file")" || rc=$?
-if [ "$rc" = 0 ]; then
-	agent="$(printf '%s' "$worktree_json" | jq -r '.result.worktree.createdWithAgent | strings' 2>"$err_file")" || rc=$?
-fi
-if [ "$rc" != 0 ]; then
-	echo "警告: ワークスペースを作ったエージェントを取得できないので、issue-start を始めるエージェントを起動しない: $(cat "$err_file")" >&2
-	exit 0
-fi
+# 選んだエージェントは、Orca がワークスペースに記録する createdWithAgent（reference list の出力にもある）で決める。
 case "$agent" in
 claude) prompt="/issue-start $url" ;;
 codex) prompt="\$issue-start $url" ;;
@@ -121,7 +116,8 @@ codex) prompt="\$issue-start $url" ;;
 esac
 
 # --surface を付けないので、エージェントを Chat と CLI のどちらで起動するかは、Orca の設定に従う。
-# launch がセットアップの終わりを待つと、セットアップが launch を待って止まるので、上限を置く（セットアップの中から呼んだ launch が待つかは、確かめていない）。
+# セットアップの中から呼んだ launch は、セットアップの終わりを待たずに終わった（shoji9x9/quipcam#217 で、Orca 1.4.302 で確かめた）。
+# Orca が変わって launch がセットアップの終わりを待つようになると、セットアップが launch を待って止まるので、上限を置く。
 # 上限は coreutils の timeout で切る。timeout が無い環境（coreutils を入れていない macOS など）では、上限なしで起動する。
 launch_timeout="${ORCA_SETUP_LAUNCH_TIMEOUT:-60}"
 launch=("$orca_cli" agent launch --agent "$agent" --worktree "path:$worktree" --prompt "$prompt" --json)
@@ -132,12 +128,9 @@ else
 fi
 rc=0
 "${launch[@]}" >/dev/null || rc=$?
+reason="終了コード $rc"
+[ "$rc" != 124 ] || reason="$launch_timeout 秒待っても終わらない"
 if [ "$rc" != 0 ]; then
-	if [ "$rc" = 124 ]; then
-		reason="$launch_timeout 秒待っても終わらない"
-	else
-		reason="終了コード $rc"
-	fi
 	echo "警告: $agent を起動できなかった（$reason）。エージェントが起動していないことを確かめてから、issue-start を手で送る: $prompt" >&2
 	exit 0
 fi

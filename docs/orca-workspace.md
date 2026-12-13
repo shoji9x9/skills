@@ -39,10 +39,11 @@ Orca のドキュメントは、この項目を Settings → Repository の「Co
 3. 紐付いた Issue を、`orca tab create` で内蔵ブラウザのタブに開く。
    `orca reference list` が Issue の番号だけを返して URL を返さないときは、`gh issue view <番号>` で URL を取得する。
 4. 作成の画面で選んだエージェントを、`issue-start` を始める指示を付けて `orca agent launch` で起動する。
-   選んだエージェントは、Orca がワークスペースに記録する `createdWithAgent`（`orca worktree show` で読む）で決める。
+   選んだエージェントは、Orca がワークスペースに記録する `createdWithAgent`（2 と同じ `orca reference list` の出力で読む）で決める。
    指示は、Claude Code なら `/issue-start <Issue の URL>`、Codex なら `$issue-start <Issue の URL>` にする。
    Chat と CLI のどちらで起動するかは、Orca のエージェントの設定に従う。
-   セットアップの中から呼んだ `orca agent launch` がセットアップの終わりを待つと、セットアップが止まるので、起動を待つ時間に上限を置く。
+   セットアップの中から呼んだ `orca agent launch` は、セットアップの終わりを待たずに終わる（Orca 1.4.302 で確かめた。shoji9x9/quipcam#217）。
+   Orca が変わって launch がセットアップの終わりを待つようになると、セットアップが止まるので、起動を待つ時間に上限を置く。
    上限は環境変数 `ORCA_SETUP_LAUNCH_TIMEOUT`（秒。デフォルトは 60）で変えられ、`timeout`（GNU coreutils）で切る。
    `timeout` が無い環境（coreutils を入れていない macOS など）では、警告を出して上限なしで起動する。そのとき launch が終わらなければ、セットアップも終わらない。
 
@@ -52,7 +53,7 @@ Orca のドキュメントは、この項目を Settings → Repository の「Co
 そのときは、作成の画面が開いたチャットで、URL の前に Claude Code なら `/issue-start`、Codex なら `$issue-start` を付けて送る。
 
 - 紐付きを取得できない。紐付いた Issue の URL を決められない（3 で警告を出し、4 も行わない）。
-- エージェントを選ばずに作った（ブランクターミナルなど）。選んだエージェントを取得できない。
+- エージェントを選ばずに作った（ブランクターミナルなど）。
 - Claude Code と Codex のほかのエージェントを選んだ。
 - エージェントを起動できなかった。`orca agent launch` が上限（デフォルトは 60 秒）までに終わらないときも含む。そのときは、エージェントが起動していないことを確かめてから送る。
 

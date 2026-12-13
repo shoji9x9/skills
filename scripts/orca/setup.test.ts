@@ -47,7 +47,6 @@ function makeRepo() {
   git(repo, "fetch", "--quiet", "origin");
   fakeCli(bin, "mise", 'exit "${FAKE_MISE_RC:-0}"');
   // reference list は FAKE_REFS を出し、tab create は FAKE_TAB_RC で終わる。
-  // worktree show は FAKE_WORKTREE を出して FAKE_WORKTREE_RC で終わる。
   // agent launch は FAKE_LAUNCH_SLEEP 秒待ってから FAKE_LAUNCH_RC で終わる。timeout が sleep を止められるよう、exec で置き換える。
   fakeCli(
     bin,
@@ -56,7 +55,6 @@ function makeRepo() {
       'case "$1 $2" in',
       '  "reference list") printf \'%s\' "$FAKE_REFS"; exit "${FAKE_REFS_RC:-0}" ;;',
       '  "tab create") exit "${FAKE_TAB_RC:-0}" ;;',
-      '  "worktree show") printf \'%s\' "$FAKE_WORKTREE"; exit "${FAKE_WORKTREE_RC:-0}" ;;',
       '  "agent launch") [ -z "$FAKE_LAUNCH_SLEEP" ] || exec sleep "$FAKE_LAUNCH_SLEEP"; exit "${FAKE_LAUNCH_RC:-0}" ;;',
       "esac",
     ].join("\n"),
@@ -97,16 +95,14 @@ function ref(type: string, number: number, url?: string): Ref {
 }
 
 // createdAt は Orca がワークスペースを作った時刻（ミリ秒）。デフォルトは今で、ブランチを作った直後に当たる。
-function refs(items: Ref[], createdAt: number | null = Date.now()) {
-  return JSON.stringify({ ok: true, result: { worktree: { createdAt }, references: items } });
-}
-
-/** orca worktree show が返す形。createdWithAgent は、作成の画面で選んだエージェント（Orca 1.4.302 では "claude" を確かめた）。 */
-function worktree(createdWithAgent?: string) {
-  return JSON.stringify({
-    ok: true,
-    result: { worktree: createdWithAgent === undefined ? {} : { createdWithAgent } },
-  });
+// createdWithAgent は作成の画面で選んだエージェント（Orca 1.4.302 では "claude" を確かめた）。null なら持たない。
+function refs(
+  items: Ref[],
+  createdAt: number | null = Date.now(),
+  createdWithAgent: unknown = "claude",
+) {
+  const worktree = createdWithAgent === null ? { createdAt } : { createdAt, createdWithAgent };
+  return JSON.stringify({ ok: true, result: { worktree, references: items } });
 }
 
 function run(fx: Repo, env: NodeJS.ProcessEnv = {}) {
@@ -121,7 +117,6 @@ function run(fx: Repo, env: NodeJS.ProcessEnv = {}) {
       ORCA_CLI_COMMAND: join(fx.bin, "orca"),
       FAKE_LOG: fx.log,
       FAKE_REFS: refs([ref("issue", 12)]),
-      FAKE_WORKTREE: worktree("claude"),
       ...env,
     },
   });
@@ -159,7 +154,7 @@ test("Issue が紐付いていれば、Orca のブランチを消して detached
 
 test("Codex を選んで作れば、$issue-start の指示で Codex を起動する", () => {
   const fx = makeRepo();
-  const res = run(fx, { FAKE_WORKTREE: worktree("codex") });
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), "codex") });
   expect(res.status, res.out).toBe(0);
   expect(res.calls).toContain(
     `orca agent launch --agent codex --worktree path:${fx.repo} --prompt $issue-start ${ISSUE_URL} --json`,
@@ -168,7 +163,7 @@ test("Codex を選んで作れば、$issue-start の指示で Codex を起動す
 
 test("エージェントを選ばずに作れば、エージェントを起動せずに 0 で終わる", () => {
   const fx = makeRepo();
-  const res = run(fx, { FAKE_WORKTREE: worktree() });
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), null) });
   expect(res.status, res.out).toBe(0);
   expect(res.stderr).not.toContain("警告");
   expect(res.calls).toContain("tab create");
@@ -177,26 +172,19 @@ test("エージェントを選ばずに作れば、エージェントを起動�
 
 test("Claude Code と Codex のほかのエージェントを選べば、起動せずに警告を出して 0 で終わる", () => {
   const fx = makeRepo();
-  const res = run(fx, { FAKE_WORKTREE: worktree("gemini") });
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), "gemini") });
   expect(res.status, res.out).toBe(0);
   expect(res.stderr).toContain("警告");
   expect(res.calls).not.toContain("agent launch");
 });
 
-test.each([
-  ["worktree show が失敗する", { FAKE_WORKTREE_RC: "1" }],
-  ["worktree show の出力を JSON として読めない", { FAKE_WORKTREE: "not json" }],
-])(
-  "選んだエージェントを取得できなければ（%s）、起動せずに警告を出して 0 で終わる",
-  (_name, env) => {
-    const fx = makeRepo();
-    const res = run(fx, env);
-    expect(res.status, res.out).toBe(0);
-    expect(res.stderr).toContain("警告");
-    expect(branches(fx)).toEqual([]);
-    expect(res.calls).not.toContain("agent launch");
-  },
-);
+test("選んだエージェントの値が文字列でなければ、選ばれていないとみなし、起動せずに 0 で終わる", () => {
+  const fx = makeRepo();
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), 1) });
+  expect(res.status, res.out).toBe(0);
+  expect(branches(fx)).toEqual([]);
+  expect(res.calls).not.toContain("agent launch");
+});
 
 test("エージェントを起動できなければ、指示を手で送る案内を警告に出して 0 で終わる", () => {
   const fx = makeRepo();
@@ -208,9 +196,9 @@ test("エージェントを起動できなければ、指示を手で送る案�
 
 test("起動が上限の時間までに終わらなければ、待つのをやめて警告を出し、0 で終わる", () => {
   const fx = makeRepo();
-  const res = run(fx, { FAKE_LAUNCH_SLEEP: "30", ORCA_SETUP_LAUNCH_TIMEOUT: "1" });
+  const res = run(fx, { FAKE_LAUNCH_SLEEP: "30", ORCA_SETUP_LAUNCH_TIMEOUT: "0.1" });
   expect(res.status, res.out).toBe(0);
-  expect(res.stderr).toContain("1 秒待っても終わらない");
+  expect(res.stderr).toContain("0.1 秒待っても終わらない");
 });
 
 test("timeout が無ければ、警告を出して上限なしでエージェントを起動する", () => {
