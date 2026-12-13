@@ -121,15 +121,18 @@ esac
 # 上限は coreutils の timeout で切る。timeout が無い環境（coreutils を入れていない macOS など）では、上限なしで起動する。
 launch_timeout="${ORCA_SETUP_LAUNCH_TIMEOUT:-60}"
 launch=("$orca_cli" agent launch --agent "$agent" --worktree "path:$worktree" --prompt "$prompt" --json)
+timed=false
 if command -v timeout >/dev/null; then
 	launch=(timeout "$launch_timeout" "${launch[@]}")
+	timed=true
 else
 	echo "警告: timeout が無いので、上限を置かずに $agent を起動する" >&2
 fi
 rc=0
 "${launch[@]}" >/dev/null || rc=$?
 reason="終了コード $rc"
-[ "$rc" != 124 ] || reason="$launch_timeout 秒待っても終わらない"
+# 124 を上限で切ったと読むのは、timeout で起動したときだけにする。orca 自身が 124 で終わることもある。
+[ "$timed" != true ] || [ "$rc" != 124 ] || reason="$launch_timeout 秒待っても終わらない"
 if [ "$rc" != 0 ]; then
 	echo "警告: $agent を起動できなかった（$reason）。エージェントが起動していないことを確かめてから、issue-start を手で送る: $prompt" >&2
 	exit 0
