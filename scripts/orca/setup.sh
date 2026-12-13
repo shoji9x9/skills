@@ -36,12 +36,16 @@ if [ "$rc" = 0 ]; then
 	# ワークスペースを作った時刻（ミリ秒）。無ければ空にし、ブランチを残す。
 	created_ms="$(printf '%s' "$refs" | jq -r '.result.worktree.createdAt // empty | numbers | floor')" || rc=$?
 fi
+if [ "$rc" = 0 ]; then
+	# 作成の画面で選んだエージェント。選ばなければ空にし、エージェントを起動しない。
+	agent="$(printf '%s' "$refs" | jq -r '.result.worktree.createdWithAgent | strings')" || rc=$?
+fi
 if [ "$rc" != 0 ]; then
-	echo "警告: ワークスペースに紐付いた Issue を取得できないので、ブランチを残し、内蔵ブラウザのタブを開かない: $(cat "$err_file") $refs" >&2
+	echo "警告: ワークスペースに紐付いた Issue を取得できないので、ブランチを残し、内蔵ブラウザのタブを開かず、issue-start を始めるエージェントも起動しない: $(cat "$err_file") $refs" >&2
 	exit 0
 fi
 if [ -z "$issue" ]; then
-	echo "ワークスペースに GitHub の Issue が紐付いていないので、ブランチを残し、内蔵ブラウザのタブを開かない"
+	echo "ワークスペースに GitHub の Issue が紐付いていないので、ブランチを残し、内蔵ブラウザのタブを開かず、issue-start を始めるエージェントも起動しない"
 	exit 0
 fi
 
@@ -83,14 +87,54 @@ if [ -z "$url" ] && [ -n "$number" ]; then
 	url="$(gh issue view "$number" --json url --jq .url)" || url=""
 fi
 if [ -z "$url" ]; then
-	echo "警告: 紐付いた Issue（番号: ${number:-不明}）の URL を決められないので、内蔵ブラウザのタブを開かない" >&2
+	echo "警告: 紐付いた Issue（番号: ${number:-不明}）の URL を決められないので、内蔵ブラウザのタブを開かず、issue-start を始めるエージェントも起動しない" >&2
 	exit 0
 fi
 
-rc=0
-"$orca_cli" tab create --url "$url" --worktree "path:$worktree" --json >/dev/null || rc=$?
-if [ "$rc" != 0 ]; then
+if "$orca_cli" tab create --url "$url" --worktree "path:$worktree" --json >/dev/null; then
+	echo "内蔵ブラウザのタブで Issue を開いた: $url"
+else
 	echo "警告: 内蔵ブラウザのタブで Issue を開けなかった: $url" >&2
+fi
+
+# 作成の画面で選んだエージェントを、issue-start を始める指示を付けて起動する。
+# Issue の一覧から作ると、Orca はエージェントのチャットの入力欄に Issue の URL を入れるだけで送らず、orca.yaml の issueCommand も使わない。
+# そのチャットは、最初のメッセージを送るまでエージェントのセッションにならず（orca agent list に出ない）、orca agent send で送れない。
+# そのため、同じエージェントを orca agent launch で別に起動する（shoji9x9/quipcam#224 で、Orca 1.4.302 で確かめた）。
+# 選んだエージェントは、Orca がワークスペースに記録する createdWithAgent（reference list の出力にもある）で決める。
+case "$agent" in
+claude) prompt="/issue-start $url" ;;
+codex) prompt="\$issue-start $url" ;;
+"")
+	echo "ワークスペースを作るときにエージェントが選ばれていないので、issue-start を始めるエージェントを起動しない"
+	exit 0
+	;;
+*)
+	echo "警告: エージェント $agent では issue-start の呼び出し方が決まっていないので、エージェントを起動しない" >&2
+	exit 0
+	;;
+esac
+
+# --surface を付けないので、エージェントを Chat と CLI のどちらで起動するかは、Orca の設定に従う。
+# セットアップの中から呼んだ launch は、セットアップの終わりを待たずに終わった（shoji9x9/quipcam#217 で、Orca 1.4.302 で確かめた）。
+# Orca が変わって launch がセットアップの終わりを待つようになると、セットアップが launch を待って止まるので、上限を置く。
+# 上限は coreutils の timeout で切る。timeout が無い環境（coreutils を入れていない macOS など）では、上限なしで起動する。
+launch_timeout="${ORCA_SETUP_LAUNCH_TIMEOUT:-60}"
+launch=("$orca_cli" agent launch --agent "$agent" --worktree "path:$worktree" --prompt "$prompt" --json)
+timed=false
+if command -v timeout >/dev/null; then
+	launch=(timeout "$launch_timeout" "${launch[@]}")
+	timed=true
+else
+	echo "警告: timeout が無いので、上限を置かずに $agent を起動する" >&2
+fi
+rc=0
+"${launch[@]}" >/dev/null || rc=$?
+reason="終了コード $rc"
+# 124 を上限で切ったと読むのは、timeout で起動したときだけにする。orca 自身が 124 で終わることもある。
+[ "$timed" != true ] || [ "$rc" != 124 ] || reason="$launch_timeout 秒待っても終わらない"
+if [ "$rc" != 0 ]; then
+	echo "警告: $agent を起動できなかった（$reason）。エージェントが起動していないことを確かめてから、issue-start を手で送る: $prompt" >&2
 	exit 0
 fi
-echo "内蔵ブラウザのタブで Issue を開いた: $url"
+echo "$agent を起動し、issue-start を始める指示を送った: $prompt"

@@ -8,5 +8,7 @@ scripts:
   # primary checkout は Orca に登録したフォルダ（ORCA_ROOT_PATH）で、無ければ git の main worktree を使う。
   archive: |
     bash "${ORCA_ROOT_PATH:-$(git worktree list --porcelain | sed -n '1s/^worktree //p')}/scripts/orca/archive.sh"
+# 作成の画面のエージェントは、セットアップが終わってから起動する（Issue の URL を入力欄に入れるだけで送らない）。
+# issue-start は、setup.sh が同じエージェントを指示付きで起動して始める。
+# issueCommand は、Issue の一覧から作るときに使われないので書かない。
 setupAgentStartupPolicy: wait-for-setup
-issueCommand: "/issue-start {{artifact_url}}"

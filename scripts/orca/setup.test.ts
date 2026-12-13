@@ -1,4 +1,5 @@
 // setup.sh が、依存を入れ、Issue が紐付いていれば Orca が作ったブランチを消して Issue を内蔵ブラウザのタブで開くこと（Issue #1278）。
+// 続けて、作成の画面で選んだエージェントを issue-start の指示付きで起動すること（Issue #1285）。
 //
 // mise と orca と gh は偽の CLI に差し替え、呼ばれた引数をログに残す。
 // orca reference list の偽物は、Orca 1.4.302 の実際の出力の形（Issue の number を持ち、url を持たない）に合わせる。git は本物を使い、使い捨てのリポジトリで実行する。
@@ -46,10 +47,17 @@ function makeRepo() {
   git(repo, "fetch", "--quiet", "origin");
   fakeCli(bin, "mise", 'exit "${FAKE_MISE_RC:-0}"');
   // reference list は FAKE_REFS を出し、tab create は FAKE_TAB_RC で終わる。
+  // agent launch は FAKE_LAUNCH_SLEEP 秒待ってから FAKE_LAUNCH_RC で終わる。timeout が sleep を止められるよう、exec で置き換える。
   fakeCli(
     bin,
     "orca",
-    'case "$1 $2" in\n  "reference list") printf \'%s\' "$FAKE_REFS"; exit "${FAKE_REFS_RC:-0}" ;;\n  "tab create") exit "${FAKE_TAB_RC:-0}" ;;\nesac',
+    [
+      'case "$1 $2" in',
+      '  "reference list") printf \'%s\' "$FAKE_REFS"; exit "${FAKE_REFS_RC:-0}" ;;',
+      '  "tab create") exit "${FAKE_TAB_RC:-0}" ;;',
+      '  "agent launch") [ -z "$FAKE_LAUNCH_SLEEP" ] || exec sleep "$FAKE_LAUNCH_SLEEP"; exit "${FAKE_LAUNCH_RC:-0}" ;;',
+      "esac",
+    ].join("\n"),
   );
   // gh issue view <番号> --json url --jq .url は、番号から作った URL を出し、FAKE_GH_RC で終わる。
   fakeCli(
@@ -87,8 +95,14 @@ function ref(type: string, number: number, url?: string): Ref {
 }
 
 // createdAt は Orca がワークスペースを作った時刻（ミリ秒）。デフォルトは今で、ブランチを作った直後に当たる。
-function refs(items: Ref[], createdAt: number | null = Date.now()) {
-  return JSON.stringify({ ok: true, result: { worktree: { createdAt }, references: items } });
+// createdWithAgent は作成の画面で選んだエージェント（Orca 1.4.302 では "claude" を確かめた）。null なら持たない。
+function refs(
+  items: Ref[],
+  createdAt: number | null = Date.now(),
+  createdWithAgent: unknown = "claude",
+) {
+  const worktree = createdWithAgent === null ? { createdAt } : { createdAt, createdWithAgent };
+  return JSON.stringify({ ok: true, result: { worktree, references: items } });
 }
 
 function run(fx: Repo, env: NodeJS.ProcessEnv = {}) {
@@ -133,6 +147,79 @@ test("Issue が紐付いていれば、Orca のブランチを消して detached
   expect(git(fx.repo, "rev-parse", "HEAD")).toBe(head);
   expect(res.calls).toContain("gh issue view 12 --json url --jq .url");
   expect(res.calls).toContain(`orca tab create --url ${ISSUE_URL} --worktree path:${fx.repo}`);
+  expect(res.calls).toContain(
+    `orca agent launch --agent claude --worktree path:${fx.repo} --prompt /issue-start ${ISSUE_URL} --json`,
+  );
+});
+
+test("Codex を選んで作れば、$issue-start の指示で Codex を起動する", () => {
+  const fx = makeRepo();
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), "codex") });
+  expect(res.status, res.out).toBe(0);
+  expect(res.calls).toContain(
+    `orca agent launch --agent codex --worktree path:${fx.repo} --prompt $issue-start ${ISSUE_URL} --json`,
+  );
+});
+
+test("エージェントを選ばずに作れば、エージェントを起動せずに 0 で終わる", () => {
+  const fx = makeRepo();
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), null) });
+  expect(res.status, res.out).toBe(0);
+  expect(res.stderr).not.toContain("警告");
+  expect(res.calls).toContain("tab create");
+  expect(res.calls).not.toContain("agent launch");
+});
+
+test("Claude Code と Codex のほかのエージェントを選べば、起動せずに警告を出して 0 で終わる", () => {
+  const fx = makeRepo();
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), "gemini") });
+  expect(res.status, res.out).toBe(0);
+  expect(res.stderr).toContain("警告");
+  expect(res.calls).not.toContain("agent launch");
+});
+
+test("選んだエージェントの値が文字列でなければ、選ばれていないとみなし、起動せずに 0 で終わる", () => {
+  const fx = makeRepo();
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), 1) });
+  expect(res.status, res.out).toBe(0);
+  expect(branches(fx)).toEqual([]);
+  expect(res.calls).not.toContain("agent launch");
+});
+
+test("エージェントを起動できなければ、指示を手で送る案内を警告に出して 0 で終わる", () => {
+  const fx = makeRepo();
+  const res = run(fx, { FAKE_LAUNCH_RC: "1" });
+  expect(res.status, res.out).toBe(0);
+  expect(res.stderr).toContain("終了コード 1");
+  expect(res.stderr).toContain(`/issue-start ${ISSUE_URL}`);
+});
+
+test("起動が上限の時間までに終わらなければ、待つのをやめて警告を出し、0 で終わる", () => {
+  const fx = makeRepo();
+  const res = run(fx, { FAKE_LAUNCH_SLEEP: "30", ORCA_SETUP_LAUNCH_TIMEOUT: "0.1" });
+  expect(res.status, res.out).toBe(0);
+  expect(res.stderr).toContain("0.1 秒待っても終わらない");
+});
+
+test("timeout が無ければ、警告を出して上限なしでエージェントを起動する", () => {
+  const fx = makeRepo();
+  const res = run(fx, {
+    PATH: `${fx.bin}:${pathWithout(fx.root, ["timeout"], process.env.PATH ?? "")}`,
+  });
+  expect(res.status, res.out).toBe(0);
+  expect(res.stderr).toContain("timeout が無い");
+  expect(res.calls).toContain("agent launch --agent claude");
+});
+
+test("timeout が無いときに orca が 124 で終われば、上限で切ったとは表示せず、終了コードを示す", () => {
+  const fx = makeRepo();
+  const res = run(fx, {
+    PATH: `${fx.bin}:${pathWithout(fx.root, ["timeout"], process.env.PATH ?? "")}`,
+    FAKE_LAUNCH_RC: "124",
+  });
+  expect(res.status, res.out).toBe(0);
+  expect(res.stderr).toContain("終了コード 124");
+  expect(res.stderr).not.toContain("秒待っても終わらない");
 });
 
 test("Orca が Issue の URL を返せば、gh を呼ばずにその URL を開く", () => {
@@ -151,6 +238,7 @@ test("Issue の URL を gh で取得できなくても、ブランチは消し�
   expect(res.stderr).toContain("警告");
   expect(branches(fx)).toEqual([]);
   expect(res.calls).not.toContain("tab create");
+  expect(res.calls).not.toContain("agent launch");
 });
 
 test("GitHub の Issue が無く PR だけが紐付いていれば、ブランチを残し、タブを開かない", () => {
@@ -161,6 +249,7 @@ test("GitHub の Issue が無く PR だけが紐付いていれば、ブラン�
   expect(res.status, res.out).toBe(0);
   expect(current(fx)).toBe("orca/initial");
   expect(res.calls).not.toContain("tab create");
+  expect(res.calls).not.toContain("agent launch");
 });
 
 test("Issue が複数紐付いていれば、最初の Issue だけを開く", () => {
@@ -180,6 +269,7 @@ test("紐付きを取得できなければ、ブランチを残し、警告を�
   expect(res.stderr).toContain("警告");
   expect(current(fx)).toBe("orca/initial");
   expect(res.calls).not.toContain("tab create");
+  expect(res.calls).not.toContain("agent launch");
 });
 
 test("紐付きの出力を JSON として読めなければ、ブランチを残し、警告を出して 0 で終わる", () => {
@@ -189,14 +279,16 @@ test("紐付きの出力を JSON として読めなければ、ブランチを�
   expect(res.stderr).toContain("警告");
   expect(current(fx)).toBe("orca/initial");
   expect(res.calls).not.toContain("tab create");
+  expect(res.calls).not.toContain("agent launch");
 });
 
-test("タブを開けなくても、ブランチは消し、警告を出して 0 で終わる", () => {
+test("タブを開けなくても、ブランチを消し、エージェントを起動し、警告を出して 0 で終わる", () => {
   const fx = makeRepo();
   const res = run(fx, { FAKE_TAB_RC: "1" });
   expect(res.status, res.out).toBe(0);
   expect(res.stderr).toContain("警告");
   expect(branches(fx)).toEqual([]);
+  expect(res.calls).toContain("agent launch");
 });
 
 test.each([

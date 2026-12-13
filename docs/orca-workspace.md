@@ -10,9 +10,13 @@ Orca を使わないときの手順は、`issue-start` スキルと `git-worktre
 | --- | --- | --- |
 | `orca.yaml` | `scripts.setup` | ワークスペースを作った後に `scripts/orca/setup.sh` を実行する |
 | `orca.yaml` | `scripts.archive` | ワークスペースを削除する前に、primary checkout の `scripts/orca/archive.sh` を実行する |
-| `orca.yaml` | `setupAgentStartupPolicy` | `wait-for-setup` にして、依存のインストールが終わってからエージェントを起動する |
-| `orca.yaml` | `issueCommand` | Issue から作る画面で、エージェントに渡す最初の指示を `/issue-start <Issue の URL>`（Claude Code の書き方）にする |
+| `orca.yaml` | `setupAgentStartupPolicy` | `wait-for-setup` にして、作成の画面のエージェントをセットアップが終わってから起動する |
 | `.worktreeinclude` | — | git が無視するファイルのうち、新しいワークスペースにコピーするもの（`git-worktree` の `carry_in` と同じ） |
+
+`issueCommand`（Issue から作るときの最初の指示のテンプレート）は書かない。
+Issue の一覧から作ると、Orca は `issueCommand` を使わず、エージェントのチャットの入力欄に Issue の URL を入れるだけで送らない（Orca 1.4.302 で確かめた。shoji9x9/quipcam#217）。
+URL を入れたチャットは、最初のメッセージを送るまでエージェントのセッションにならないので、外から指示を送ることもできない。
+そのため、`setup.sh` が同じエージェントを `issue-start` の指示付きで別に起動する（下の 4 つ目の処理）。
 
 設定の項目と書き方は、Orca のドキュメント（<https://orca.dev/docs/model/orca-yaml>）にある。
 
@@ -26,7 +30,7 @@ Orca のドキュメントは、この項目を Settings → Repository の「Co
 `scripts/orca/setup.sh` と `scripts/orca/archive.sh` は、mise が入れない `jq` と、認証済みの `gh`（GitHub CLI）を使う。
 `jq` が無ければ、どちらのスクリプトも何もせずに失敗する。セットアップは失敗と表示され、削除は止まる。
 
-`scripts/orca/setup.sh` は、次の 3 つを行う。
+`scripts/orca/setup.sh` は、次の 4 つを行う。
 
 1. `jq` があることを確かめ、`mise trust`・`mise install`・`pnpm install --frozen-lockfile` を実行する。
 2. ワークスペースに GitHub の Issue が紐付いていれば（`orca reference list` で確かめる）、Orca が作ったブランチを消し、同じ commit の detached HEAD にする。
@@ -34,16 +38,36 @@ Orca のドキュメントは、この項目を Settings → Repository の「Co
    ブランチの reflog が作った記録の 1 件だけでないとき、作った時刻がワークスペースを作った時刻の 5 分前より前のとき、ワークスペースを作った時刻を取得できないときも、既存のローカルのブランチとして残す。
 3. 紐付いた Issue を、`orca tab create` で内蔵ブラウザのタブに開く。
    `orca reference list` が Issue の番号だけを返して URL を返さないときは、`gh issue view <番号>` で URL を取得する。
+4. 作成の画面で選んだエージェントを、`issue-start` を始める指示を付けて `orca agent launch` で起動する。
+   選んだエージェントは、Orca がワークスペースに記録する `createdWithAgent`（2 と同じ `orca reference list` の出力で読む）で決める。
+   指示は、Claude Code なら `/issue-start <Issue の URL>`、Codex なら `$issue-start <Issue の URL>` にする。
+   Chat と CLI のどちらで起動するかは、Orca のエージェントの設定に従う。
+   セットアップの中から呼んだ `orca agent launch` は、セットアップの終わりを待たずに終わる（Orca 1.4.302 で確かめた。shoji9x9/quipcam#217）。
+   Orca が変わって launch がセットアップの終わりを待つようになると、セットアップが止まるので、起動を待つ時間に上限を置く。
+   上限は環境変数 `ORCA_SETUP_LAUNCH_TIMEOUT`（秒。デフォルトは 60）で変えられ、`timeout`（GNU coreutils）で切る。
+   `timeout` が無い環境（coreutils を入れていない macOS など）では、警告を出して上限なしで起動する。そのとき launch が終わらなければ、セットアップも終わらない。
 
 1 か 2 が失敗すると、セットアップは失敗する。
-紐付きを取得できないときは、ブランチを残し、警告を出してセットアップを終える。3 は画面の補助なので、失敗しても警告を出してセットアップを終える。
+紐付きを取得できないときは、ブランチを残し、警告を出してセットアップを終える。3 は画面の補助なので、失敗しても警告を出して 4 に進む。
+4 は、次のときはエージェントを起動せずにセットアップを終える。警告を出すかは項目ごとに書く。
+
+- Issue が紐付いていない（PR だけが紐付いているときを含む）。警告は出さない。
+- 紐付きを取得できない。2 の前に警告を出して終わる。
+- 紐付いた Issue の URL を決められない。3 で警告を出し、4 も行わない。
+- エージェントを選ばずに作った（ブランクターミナルなど）。警告は出さない。
+- Claude Code と Codex のほかのエージェントを選んだ。警告を出す。
+- エージェントを起動できなかった。`orca agent launch` が上限（デフォルトは 60 秒）までに終わらないときも含む。警告を出す。
+
+Issue が紐付いていて、エージェントを選んで作ったのに起動しなかったときは、作成の画面が開いたチャットで、URL の前に Claude Code なら `/issue-start`、Codex なら `$issue-start` を付けて送る。
+起動できなかったときは、エージェントが起動していないことを確かめてから送る。
 
 ## 作る
 
 1. Orca の画面で、Issue からワークスペースを作る画面を開き、対象の Issue を選ぶ。
-2. エージェント（Claude Code など）を選び、作成する。
-3. エージェントの入力欄に `/issue-start <Issue の URL>` が入っていれば、そのまま送る。
-   Orca の `issueCommand` はエージェントごとに分けられないので、Codex を選んだときは `$issue-start <Issue の URL>` に直して送る。
+2. エージェント（Claude Code か Codex）を選び、作成する。
+
+セットアップの最後に、`setup.sh` が選んだエージェントをもう 1 つ起動し、そのエージェントが `issue-start` を始める。
+作成の画面が開いた、入力欄に Issue の URL だけが入ったチャットは使わないので、送らずに閉じる。送ると、同じ Issue で 2 つのエージェントが動く。
 
 Orca は、ワークスペースの名前から作ったブランチ（`<利用者名>/<名前>` の形）を checkout する。
 画面から Issue に紐付けて作るときは、このブランチの名前を決められないので、`scripts/orca/setup.sh` が消す。

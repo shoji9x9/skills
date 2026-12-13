@@ -20,6 +20,10 @@ pre-commit の `scripts/mutation/mutations-declaration.test.ts` が、`find` の
 2026-12-11、#1278 で新しく書いた `scripts/orca/archive.sh` の行を `find` に持つ `archive.mutations.json` を、整形の前の字下げ（空白 2 つ）で書いた。
 pre-commit の shfmt が字下げをタブに変え、`mutations-declaration.test.ts` が `ARCHIVE-ANCESTOR` の `find` の出現数 0 で止めた。
 
+2026-12-13、#1285 で、python の置換スクリプトの置換元を、前の自分のスクリプトに書いた字面から取った。
+その間に pre-commit の oxfmt が `scripts/orca/setup.test.ts` の `test.each(...)(...)` を折り返していたので、assert が止めた。
+置換元を `find` と同じく整形の前の字面で書いたことが原因で、`find` に限らず、文字列の一致で編集する置換元にも同じ形が起きる。
+
 ## 根本原因
 
 - なぜ止まったか: 変異の定義の `find` は 1 行の文字列の一致なので、書き換えた行と折り返した行には当たらなくなった。
@@ -39,6 +43,7 @@ pre-commit の shfmt が字下げをタブに変え、`mutations-declaration.tes
   どちらも一括の書き換えの場面で、今回は一括でない書き換えで起きたので、新しい学びにした（`recurrence-of` は付けない）。
 
 - 2026-12-11: 同じ原因（整形の前の字面から `find` を取った）で再発したので、confidence を high にした。
+- 2026-12-13: 同じ原因（整形の前の字面を一致の鍵にした）で、置換スクリプトの置換元でも起きた。assert が止めたので失ったのは 1 往復だけである。
 
 ## 既存の規約
 
