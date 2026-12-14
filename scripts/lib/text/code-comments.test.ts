@@ -251,9 +251,14 @@ describe("シェル", () => {
   test.each([
     ["閉じていない引用", 'x="abc\n# 引用の中\n'],
     ["閉じていない置換", "x=$(echo a\n# 中\n"],
-    ["区切りの行が無い heredoc", "cat <<EOF\n# 本文\n"],
   ])("終わりで %s が残れば例外にする", (_, src) => {
     expect(() => commentMarkdown("a.sh", src)).toThrow("判定できない");
+  });
+
+  // Bash は区切りの行が無い heredoc を、警告を出してファイルの終わりまでの本文として実行する。
+  // shfmt も 3.15.0 から同じに読む（mvdan/sh#1428）ので、本文の `#` はコメントにしない。
+  test("区切りの行が無い heredoc は、ファイルの終わりまでを本文として読み、コメントにしない", () => {
+    expect(paragraphs("a.sh", "# 前の説明。\ncat <<EOF\n# 本文\n")).toEqual(["前の説明。"]);
   });
 
   test.each([
