@@ -384,12 +384,12 @@ function recordCoveredBy(v, { path, chain }, { found, malformed }) {
  * `playwright test --list --reporter=json` の出力から、covered_by に書く名前 → テストの索引を作る。
  * 名前は「スペックのパス › describe の題 › テストの題」（パスは JSON の file そのまま＝Playwright の rootDir からの相対）。
  * 同じ名前に別のテストが 2 つ以上当たるもの（題に区切りを含む等）は曖昧として記録し、解決に使わせない。
- * 形式の出典は、https://playwright.dev/docs/test-reporters#json-reporter と、@playwright/test 1.65.1 の --list の実測である。
+ * 形式の出典は、https://playwright.dev/docs/test-reporters#json-reporter と、@playwright/test 1.65.2 の --list の実測である。
  * 1 つの spec の tests[] に projects ごとの要素が並び、ファイル自体の suite は題がファイルパスになる。題の空の describe は、一覧表示でも題に入らない。
  * spec を projects ごとに別の要素に分けた一覧も、同じ位置と題なら 1 本のテストとして読む。
  * test.skip / test.fixme は tests[].expectedStatus: skipped で残る。test.fail(title, fn) は expectedStatus: passed のままだが、
  * tests[].annotations に type: fail が入る。本文の中で呼ぶ test.skip(cond)・test.fail()・test.fail(cond) は、
- * 1.65.1 の --list では expectedStatus: passed のままで、annotations も空なので区別できない。
+ * 1.65.2 の --list では expectedStatus: passed のままで、annotations も空なので区別できない。
  * @param {unknown} report
  * @returns {Map<string, { keys: Set<string>, projects: Set<string>, file: string, line: number | null }>}
  */

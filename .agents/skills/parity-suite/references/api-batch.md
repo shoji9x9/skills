@@ -61,7 +61,7 @@ API の特性化も、画面と同じ Playwright のランナーで行う。`req
     `VERSION` が `"1"` のコピーは `survey.md` の表を読む古いバージョンで、`--header-list` を受け付けない。録り直す機能では、同梱のバージョンをコピーし直す
   - コピーは `header-normalize.mjs` の名前のまま置く。スクリプトは、CLI として起動されたかをファイルの名前で判定する。
     `package.json` に `"type": "module"` の無いプロジェクトでも、スペックから import できるように、`import.meta` を使わないためである。
-    そのようなプロジェクトでは、Playwright はスペックが import するファイルを CommonJS に変換して読み、`import.meta` があると読み込みに失敗する（`@playwright/test` 1.65.1 で確かめた）。
+    そのようなプロジェクトでは、Playwright はスペックが import するファイルを CommonJS に変換して読み、`import.meta` があると読み込みに失敗する（`@playwright/test` 1.65.2 で確かめた）。
     名前を変えたコピーを CLI として起動すると、何も出力せずに exit 0 で終わる
   - 一覧は `loadHeaderList(<リポジトリのルートから解決した .replace/response-headers.json の絶対パス>)` で読む。
     `.replace/` ごと見つからないパスは、「一覧が無い」ではなく入力の誤りになる。
