@@ -20,3 +20,4 @@ review-artifact:16713200933:claude-haiku-5-5,review,2026-12-14T03:01:58.229Z,p-c
 review-artifact:16713200933:claude-sonnet-5-5,review,2026-12-14T03:01:58.229Z,p-cdee4961,claude-code-action,,,claude-sonnet-5-5,2026-12-14T02:58:09.000Z,2026-12-14T02:58:09.000Z,Asia/Tokyo,feature/1292-bump-mise-tool-versions,1292,14,215538,59719,4573,,,0.306188,log,,pr=1294;source=artifact;run=49201888908,
 coverage:github:2026-12-13T02:47:42.110Z:2026-12-14T03:01:58.229Z,coverage,2026-12-14T03:01:58.229Z,p-cdee4961,,,,,2026-12-13T02:47:42.110Z,2026-12-14T03:01:58.229Z,Asia/Tokyo,,,,,,,,,,,,ok,
 coverage:github:2026-12-13T03:01:58.229Z:2026-12-14T03:04:27.676Z,coverage,2026-12-14T03:04:27.676Z,p-cdee4961,,,,,2026-12-13T03:01:58.229Z,2026-12-14T03:04:27.676Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2026-12-13T03:04:27.676Z:2026-12-14T03:05:27.392Z,coverage,2026-12-14T03:05:27.392Z,p-cdee4961,,,,,2026-12-13T03:04:27.676Z,2026-12-14T03:05:27.392Z,Asia/Tokyo,,,,,,,,,,,,ok,
