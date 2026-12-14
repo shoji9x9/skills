@@ -38,9 +38,9 @@ target_id=$(gh api graphql ${host[@]+"${host[@]}"} --paginate \
 	-f owner="$owner" -f repo="$name" \
 	--jq '(.data.repository.planningStatuses.nodes // [])[] | select(.name == "In progress") | .id' \
 	</dev/null) || {
-	echo "status を設定しなかった: status の API を使えない（planningStatuses が無い GHES・通信の失敗など）" >&2
-	exit 1
-}
+		echo "status を設定しなかった: status の API を使えない（planningStatuses が無い GHES・通信の失敗など）" >&2
+		exit 1
+	}
 target_id=${target_id%%$'\n'*}
 
 # 2. Issue の ID・設定できるか・今の status を取得する
@@ -50,9 +50,9 @@ row=$(gh api graphql ${host[@]+"${host[@]}"} \
 	-f owner="$owner" -f repo="$name" -F number="$number" \
 	--jq '.data.repository.issue as $i | [($i.id // "-"), ($i.viewerCanSetStatus | tostring), ($i.status.name // "-")] | @tsv' \
 	</dev/null) || {
-	echo "status を設定しなかった: Issue の status を取得できない" >&2
-	exit 1
-}
+		echo "status を設定しなかった: Issue の status を取得できない" >&2
+		exit 1
+	}
 IFS=$'\t' read -r issue_id can_set current <<<"$row"
 if [ "$can_set" != true ] || [ -z "$target_id" ]; then
 	echo "status を設定しなかった: このリポジトリでは status を使えない（viewerCanSetStatus=$can_set・In progress の status が無い）" >&2

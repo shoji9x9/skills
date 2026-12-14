@@ -9,8 +9,8 @@
       "id": "timeline-failure-as-none",
       "why": "timeline の取得の失敗を参照元なしとして扱う（割り当てた側の Issue を見ないまま範囲を決める）",
       "file": "skills/issue-start/scripts/cross-references.sh",
-      "find": "\techo \"判定不能: ${repo}#${number} の timeline を取得できない\" >&2\n\texit 1\n",
-      "replace": "\trefs=''\n",
+      "find": "\t\techo \"判定不能: ${repo}#${number} の timeline を取得できない\" >&2\n\t\texit 1\n",
+      "replace": "\t\trefs=''\n",
       "occurrences": 1,
       "expect_failing": ["timeline の取得に失敗したら、参照元なしとして扱わず exit 1"]
     },

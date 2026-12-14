@@ -8,3 +8,4 @@ ci:49196789552:1,ci,2026-12-14T02:46:48.547Z,p-cdee4961,github-actions,,,,2026-1
 ci:49196789554:1,ci,2026-12-14T02:46:48.547Z,p-cdee4961,github-actions,,,,2026-12-14T02:12:11.000Z,2026-12-14T02:12:19.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-db9bcdba6f,,,,,,,,,,,Dependency Review;pull_request;success,
 ci:49196789547:1,ci,2026-12-14T02:46:48.547Z,p-cdee4961,github-actions,,,,2026-12-14T02:12:11.000Z,2026-12-14T02:12:29.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-db9bcdba6f,,,,,,,,,,,Dependabot auto-merge;pull_request;success,
 coverage:github:2026-12-13T02:10:49.349Z:2026-12-14T02:46:48.547Z,coverage,2026-12-14T02:46:48.547Z,p-cdee4961,,,,,2026-12-13T02:10:49.349Z,2026-12-14T02:46:48.547Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2026-12-13T02:46:48.547Z:2026-12-14T02:47:42.110Z,coverage,2026-12-14T02:47:42.110Z,p-cdee4961,,,,,2026-12-13T02:46:48.547Z,2026-12-14T02:47:42.110Z,Asia/Tokyo,,,,,,,,,,,,ok,

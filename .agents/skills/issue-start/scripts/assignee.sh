@@ -63,7 +63,7 @@ others_of() {
 }
 
 has_me() {
-	printf '%s\n' "$1" | grep -qxF -- "$me"
+	grep -qxF -- "$me" <<<"$1"
 }
 
 read_assignees() {

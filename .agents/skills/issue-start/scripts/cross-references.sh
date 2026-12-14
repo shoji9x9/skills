@@ -43,9 +43,9 @@ refs=$(gh api --paginate "repos/${repo}/issues/${number}/timeline" \
 	--jq '.[] | select(.event == "cross-referenced" and .source.issue != null) | .source.issue
     | [.repository.full_name, (.number | tostring), (if .pull_request then "pr" else "issue" end), .state, .html_url] | @tsv' \
 	</dev/null) || {
-	echo "判定不能: ${repo}#${number} の timeline を取得できない" >&2
-	exit 1
-}
+		echo "判定不能: ${repo}#${number} の timeline を取得できない" >&2
+		exit 1
+	}
 
 refs=$(printf '%s\n' "$refs" | sed '/^$/d' | sort -u)
 if [ -z "$refs" ]; then
@@ -61,9 +61,9 @@ while IFS=$'\t' read -r src_repo src_number kind state url; do
 	}
 	comments=$(gh api --paginate "repos/${src_repo}/issues/${src_number}/comments" \
 		--jq ".[] | .html_url as \$u | (.body // \"\") | ${lines_jq} | \"comment \(\$u): \" + ." </dev/null) || {
-		echo "判定不能: ${src_repo}#${src_number} のコメントを取得できない" >&2
-		exit 1
-	}
+			echo "判定不能: ${src_repo}#${src_number} のコメントを取得できない" >&2
+			exit 1
+		}
 	found=$(printf '%s\n%s\n' "$body" "$comments" | sed '/^$/d')
 	if [ -n "$found" ]; then
 		printf '%s\n' "$found"

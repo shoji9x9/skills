@@ -1063,9 +1063,9 @@ probe_out="$(mktemp /tmp/eval-sandbox-probe-XXXXXX)"
 probe_script='if [ -f "$1" ]; then printf "%s\0" "$1"; fi'
 run_bwrap "${args[@]}" --setenv EVAL_SANDBOX_PROBE 1 --chdir / -- /bin/bash -c "${probe_script}" _ "${cli_real}" \
 	>"${probe_out}" </dev/null || {
-	echo "eval-sandbox: the sandbox did not start for the start-up check of the CLI" >&2
-	exit 3
-}
+		echo "eval-sandbox: the sandbox did not start for the start-up check of the CLI" >&2
+		exit 3
+	}
 shown=""
 while IFS= read -r -d '' p; do [ "${p}" != "${cli_real}" ] || shown=1; done <"${probe_out}"
 [ -n "${shown}" ] || {
