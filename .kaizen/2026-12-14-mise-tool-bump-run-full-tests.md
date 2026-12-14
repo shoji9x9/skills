@@ -23,7 +23,8 @@ CI の Unit tests で `scripts/lib/text/code-comments.test.ts` の 1 件が失�
 - なぜ見落としたか: `docs/package-manager.md` のツールを上げる手順は、公開期間のチェックと lock の確かめ方だけを書き、push の前にテストを全件実行することを求めていない。
 - 同じ形の先行の学び（`2026-10-08-cross-file-test-not-run-before-push.md`）と同じく、「検証は目的を果たす最小の範囲で実行する」に従って、変えたファイルから実行するテストを選んだ。
   そのため、変えたファイルの名前からは選ばれないテスト（ここでは、入力がツールの実行ファイルであるテスト）を外した。
-  先行の学びを適用した pre-commit の仕組みは、staged のテストファイルを入力にする横断のテストだけを対象にするので、`mise.lock` の変更では動かない。
+  先行の学びを適用した pre-commit の `cross-file-tests`（`lefthook.yml`）は、glob を付けずに毎回実行するので、`mise.lock` だけの commit でも動く。
+  ただし、実行するのは他のファイルを走査する 3 件のテストに固定されていて、ツールの実行ファイルを入力にするテスト（`code-comments.test.ts` など）は入っていない。
 
 ## 根拠
 
