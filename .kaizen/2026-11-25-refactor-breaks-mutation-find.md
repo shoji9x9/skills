@@ -1,7 +1,7 @@
 ---
 date: 2026-11-25
 type: doc
-priority: high
+priority: medium
 confidence: high
 status: pending
 applied-to: []
@@ -44,6 +44,8 @@ pre-commit の shfmt が字下げをタブに変え、`mutations-declaration.tes
 
 - 2026-12-11: 同じ原因（整形の前の字面から `find` を取った）で再発したので、confidence を high にした。
 - 2026-12-13: 同じ原因（整形の前の字面を一致の鍵にした）で、置換スクリプトの置換元でも起きた。assert が止めたので失ったのは 1 往復だけである。
+- 2026-12-14: Issue #1293 で priority を high から medium に下げた。3 回とも pre-commit の `mutations-declaration.test.ts` か置換スクリプトの assert が commit の前に止め、失ったのは 1 往復ずつだった。
+  置換元の再発は `scripts/hooks/tool-error-guides.json` の案内（`docs/agent-principles.md`「編集」）が扱う。
 
 ## 既存の規約
 
