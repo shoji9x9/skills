@@ -3,8 +3,8 @@ date: 2026-11-02
 type: rule
 priority: high
 confidence: high
-status: pending
-applied-to: []
+status: applied
+applied-to: [.agents/rules/state-space-and-mutation-proof.md]
 session: claude-code
 ---
 
@@ -53,6 +53,13 @@ KEDB 照合では、「環境変数」と「Copilot」、「実測」と「Hook�
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 規則を破る
+- 理由: #1278 では、§4 の「実測した記録から作り直す」を知っていたのに、テストが通ったことを理由に、想定で作った偽物のままにした。
+  #853 の時点では、書く前に実測することを求める規則は無かった。
+  ただし 2 回とも「公式の文書に無い」「テストが通った」を理由に実測を省いたので、表の他の行（出力の形・テンプレートの欄・条件の分岐）には当たらず、禁止の 1 文と言い訳の一覧で書く
 
 ## 提案
 

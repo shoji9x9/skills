@@ -3,8 +3,8 @@ date: 2026-12-08
 type: doc
 priority: high
 confidence: high
-status: pending
-applied-to: []
+status: applied
+applied-to: [docs/agent-principles.md, docs/agent-workflow.md]
 session: claude-code
 ---
 
@@ -43,6 +43,11 @@ Issue #1252 の再発（「再発の記録」）の原因を、この学びの�
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 規則を破る
+- 理由: 選択肢を示す前に公開済みの解を調べる規約（`docs/agent-principles.md`「確かめ方」）は知っていたが、許可の拒否の場面は扱っていなかった。#1252 では、#1246 の後でも、1 回の失敗を理由に許可の仕組みを調べずにできないと述べたので、知っていた後に破った形として扱う
 
 ## 提案
 
