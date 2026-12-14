@@ -40,6 +40,12 @@ if [ "$rc" = 0 ]; then
 	# 作成の画面で選んだエージェント。選ばなければ空にし、エージェントを起動しない。
 	agent="$(printf '%s' "$refs" | jq -r '.result.worktree.createdWithAgent | strings')" || rc=$?
 fi
+if [ "$rc" = 0 ]; then
+	# 作成の画面で入力した注記。無いときと、空白と改行だけのときは、入力しなかったとみなして空にする。
+	# $(...) は末尾の改行を取り除くので、jq が末尾に . を足し、取り出した後に外す。
+	comment="$(printf '%s' "$refs" | jq -j '((.result.worktree.comment | strings | select(test("\\S"))) // "") + "."')" || rc=$?
+	comment="${comment%.}"
+fi
 if [ "$rc" != 0 ]; then
 	echo "警告: ワークスペースに紐付いた Issue を取得できないので、ブランチを残し、内蔵ブラウザのタブを開かず、issue-start を始めるエージェントも起動しない: $(cat "$err_file") $refs" >&2
 	exit 0
@@ -114,6 +120,15 @@ codex) prompt="\$issue-start $url" ;;
 	exit 0
 	;;
 esac
+# 注記は作成の画面が開いたチャットにだけ入り、そのチャットは使わないので、注記を指示に足して作業するエージェントに渡す。
+# 注記は 1 つの引数として渡すので、改行・引用符・$ も元の文字のまま届く。
+if [ -n "$comment" ]; then
+	prompt="$prompt
+
+ワークスペースを作るときに利用者が入力した注記を、利用者の追加の指示として扱う。注記は次のとおりである。
+
+$comment"
+fi
 
 # --surface を付けないので、エージェントを Chat と CLI のどちらで起動するかは、Orca の設定に従う。
 # セットアップの中から呼んだ launch は、セットアップの終わりを待たずに終わった（shoji9x9/quipcam#217 で、Orca 1.4.302 で確かめた）。

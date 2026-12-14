@@ -1,7 +1,7 @@
 ---
 date: 2026-12-03
 type: config
-priority: medium
+priority: high
 confidence: high
 status: pending
 applied-to: []
@@ -20,6 +20,9 @@ Issue #1154 の commit で、kaizen の commit 前のチェックが 3 回続け
 同じ日の Issue #1043 の commit で、同じ理由で 2 回続けて止められた。load average は 13.98 だった。
 利用者に確かめて負荷が下がるのを待ち、その間は PR の作成と pr-finalize-loop に進めなかった。
 
+Issue #1295 の commit で、同じ理由で 1 回止められた。load average は 6.95 で、前の 2 回（13 前後）より低い負荷でも締め切りを超えた。
+もう一度 commit を実行すると、lifecycle の検査は締め切りまでに終わった。
+
 ## 根本原因
 
 - なぜ止まったか → lifecycle の検査が締め切りの 8 秒を超え、チェックが判定できないとしてブロックした
@@ -33,6 +36,7 @@ Issue #1154 の commit で、kaizen の commit 前のチェックが 3 回続け
 学びの件数が増えると所要時間がどう増えるかは測っていない。
 最初の記録の時点では、KEDB 照合（「締め切り」と `kaizen-precommit-gate`、「lifecycle」と `precommit_deadline_seconds`）で同じ事象の記録は見つからなかった。
 Issue #1043 での再発では、同じ KEDB 照合がこのノートに一致した。`kaizen.jsonc` に `precommit_deadline_seconds` はまだ無い。
+Issue #1295 での再発（3 回目）も、同じ原因（締め切りがデフォルトの 8 秒のまま）で、load average 6.95 で起きた。負荷が 13 に届かなくても超えることが分かった。
 
 ## 既存の規約
 

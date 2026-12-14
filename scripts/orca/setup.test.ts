@@ -47,7 +47,8 @@ function makeRepo() {
   git(repo, "fetch", "--quiet", "origin");
   fakeCli(bin, "mise", 'exit "${FAKE_MISE_RC:-0}"');
   // reference list は FAKE_REFS を出し、tab create は FAKE_TAB_RC で終わる。
-  // agent launch は FAKE_LAUNCH_SLEEP 秒待ってから FAKE_LAUNCH_RC で終わる。timeout が sleep を止められるよう、exec で置き換える。
+  // agent launch は --prompt の値を FAKE_PROMPT のファイルにそのまま書き、FAKE_LAUNCH_SLEEP 秒待ってから FAKE_LAUNCH_RC で終わる。
+  // timeout が sleep を止められるよう、exec で置き換える。
   fakeCli(
     bin,
     "orca",
@@ -55,7 +56,9 @@ function makeRepo() {
       'case "$1 $2" in',
       '  "reference list") printf \'%s\' "$FAKE_REFS"; exit "${FAKE_REFS_RC:-0}" ;;',
       '  "tab create") exit "${FAKE_TAB_RC:-0}" ;;',
-      '  "agent launch") [ -z "$FAKE_LAUNCH_SLEEP" ] || exec sleep "$FAKE_LAUNCH_SLEEP"; exit "${FAKE_LAUNCH_RC:-0}" ;;',
+      '  "agent launch")',
+      '    while [ $# -gt 0 ]; do [ "$1" != --prompt ] || printf \'%s\' "$2" >"$FAKE_PROMPT"; shift; done',
+      '    [ -z "$FAKE_LAUNCH_SLEEP" ] || exec sleep "$FAKE_LAUNCH_SLEEP"; exit "${FAKE_LAUNCH_RC:-0}" ;;',
       "esac",
     ].join("\n"),
   );
@@ -65,7 +68,7 @@ function makeRepo() {
     "gh",
     '[ "${FAKE_GH_RC:-0}" = 0 ] || exit "$FAKE_GH_RC"\nprintf \'https://github.com/o/r/issues/%s\\n\' "$3"',
   );
-  return { root, repo, bin, log: join(root, "calls.log") };
+  return { root, repo, bin, log: join(root, "calls.log"), prompt: join(root, "prompt.txt") };
 }
 
 type Repo = ReturnType<typeof makeRepo>;
@@ -95,13 +98,11 @@ function ref(type: string, number: number, url?: string): Ref {
 }
 
 // createdAt は Orca がワークスペースを作った時刻（ミリ秒）。デフォルトは今で、ブランチを作った直後に当たる。
-// createdWithAgent は作成の画面で選んだエージェント（Orca 1.4.302 では "claude" を確かめた）。null なら持たない。
-function refs(
-  items: Ref[],
-  createdAt: number | null = Date.now(),
-  createdWithAgent: unknown = "claude",
-) {
-  const worktree = createdWithAgent === null ? { createdAt } : { createdAt, createdWithAgent };
+// createdWithAgent は作成の画面で選んだエージェント（Orca 1.4.302 では "claude" を確かめた）。
+// comment は作成の画面で入力した注記。Orca 1.4.309 は、入力しなければ空文字を返す。
+// 値に undefined を渡した欄は、JSON に出さない（Orca が欄を返さない形）。
+function refs(items: Ref[], fields: Record<string, unknown> = {}) {
+  const worktree = { createdAt: Date.now(), createdWithAgent: "claude", comment: "", ...fields };
   return JSON.stringify({ ok: true, result: { worktree, references: items } });
 }
 
@@ -116,6 +117,7 @@ function run(fx: Repo, env: NodeJS.ProcessEnv = {}) {
       ORCA_WORKTREE_PATH: fx.repo,
       ORCA_CLI_COMMAND: join(fx.bin, "orca"),
       FAKE_LOG: fx.log,
+      FAKE_PROMPT: fx.prompt,
       FAKE_REFS: refs([ref("issue", 12)]),
       ...env,
     },
@@ -154,16 +156,44 @@ test("Issue が紐付いていれば、Orca のブランチを消して detached
 
 test("Codex を選んで作れば、$issue-start の指示で Codex を起動する", () => {
   const fx = makeRepo();
-  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), "codex") });
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], { createdWithAgent: "codex" }) });
   expect(res.status, res.out).toBe(0);
   expect(res.calls).toContain(
     `orca agent launch --agent codex --worktree path:${fx.repo} --prompt $issue-start ${ISSUE_URL} --json`,
   );
 });
 
+const NOTE_HEADER =
+  "\n\nワークスペースを作るときに利用者が入力した注記を、利用者の追加の指示として扱う。注記は次のとおりである。\n\n";
+
+test.each([
+  ["Claude Code", "claude", `/issue-start ${ISSUE_URL}`],
+  ["Codex", "codex", `$issue-start ${ISSUE_URL}`],
+])("注記を入力して %s を選べば、注記を元の文字のまま指示に足す", (_name, agent, head) => {
+  const fx = makeRepo();
+  const comment = `範囲は "setup.sh" と 'docs' だけ\n終わり: $HOME と \`pwd\` を展開しない\\n\n\n`;
+  const res = run(fx, {
+    FAKE_REFS: refs([ref("issue", 12)], { createdWithAgent: agent, comment }),
+  });
+  expect(res.status, res.out).toBe(0);
+  expect(readFileSync(fx.prompt, "utf8")).toBe(`${head}${NOTE_HEADER}${comment}`);
+});
+
+test.each([
+  ["空", ""],
+  ["空白と改行だけ", " \n\t\n"],
+  ["欄が無い", undefined],
+  ["文字列でない", 1],
+])("注記が %s なら、注記を足さない指示で起動する", (_name, comment) => {
+  const fx = makeRepo();
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], { comment }) });
+  expect(res.status, res.out).toBe(0);
+  expect(readFileSync(fx.prompt, "utf8")).toBe(`/issue-start ${ISSUE_URL}`);
+});
+
 test("エージェントを選ばずに作れば、エージェントを起動せずに 0 で終わる", () => {
   const fx = makeRepo();
-  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), null) });
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], { createdWithAgent: undefined }) });
   expect(res.status, res.out).toBe(0);
   expect(res.stderr).not.toContain("警告");
   expect(res.calls).toContain("tab create");
@@ -172,7 +202,7 @@ test("エージェントを選ばずに作れば、エージェントを起動�
 
 test("Claude Code と Codex のほかのエージェントを選べば、起動せずに警告を出して 0 で終わる", () => {
   const fx = makeRepo();
-  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), "gemini") });
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], { createdWithAgent: "gemini" }) });
   expect(res.status, res.out).toBe(0);
   expect(res.stderr).toContain("警告");
   expect(res.calls).not.toContain("agent launch");
@@ -180,7 +210,7 @@ test("Claude Code と Codex のほかのエージェントを選べば、起動�
 
 test("選んだエージェントの値が文字列でなければ、選ばれていないとみなし、起動せずに 0 で終わる", () => {
   const fx = makeRepo();
-  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], Date.now(), 1) });
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], { createdWithAgent: 1 }) });
   expect(res.status, res.out).toBe(0);
   expect(branches(fx)).toEqual([]);
   expect(res.calls).not.toContain("agent launch");
@@ -336,7 +366,7 @@ test.each([
 ])("Issue が紐付いていても、%s なら残す", (_name, createdAt) => {
   const fx = makeRepo();
   const res = run(fx, {
-    FAKE_REFS: refs([ref("issue", 12)], createdAt),
+    FAKE_REFS: refs([ref("issue", 12)], { createdAt }),
   });
   expect(res.status, res.out).toBe(0);
   expect(current(fx)).toBe("orca/initial");
