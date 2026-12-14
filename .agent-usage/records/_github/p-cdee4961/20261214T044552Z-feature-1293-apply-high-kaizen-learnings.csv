@@ -30,3 +30,4 @@ review-artifact:16718018808:claude-haiku-5-5,review,2026-12-14T04:58:43.738Z,p-c
 review-artifact:16718018808:claude-sonnet-5-5,review,2026-12-14T04:58:43.738Z,p-cdee4961,claude-code-action,,,claude-sonnet-5-5,2026-12-14T04:53:30.000Z,2026-12-14T04:53:30.000Z,Asia/Tokyo,feature/1293-apply-high-kaizen-learnings,1293,16,254612,56130,6517,,,0.315183,log,,pr=1296;source=artifact;run=49215268002,
 coverage:github:2026-12-13T04:50:54.696Z:2026-12-14T04:58:43.738Z,coverage,2026-12-14T04:58:43.738Z,p-cdee4961,,,,,2026-12-13T04:50:54.696Z,2026-12-14T04:58:43.738Z,Asia/Tokyo,,,,,,,,,,,,ok,
 coverage:github:2026-12-13T04:58:43.738Z:2026-12-14T05:01:26.280Z,coverage,2026-12-14T05:01:26.280Z,p-cdee4961,,,,,2026-12-13T04:58:43.738Z,2026-12-14T05:01:26.280Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2026-12-13T05:01:26.280Z:2026-12-14T05:02:01.812Z,coverage,2026-12-14T05:02:01.812Z,p-cdee4961,,,,,2026-12-13T05:01:26.280Z,2026-12-14T05:02:01.812Z,Asia/Tokyo,,,,,,,,,,,,ok,
