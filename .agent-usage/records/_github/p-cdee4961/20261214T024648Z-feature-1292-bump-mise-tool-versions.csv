@@ -1,0 +1,10 @@
+key,kind,observed_at,person,agent,session,subagent,model,start,end,tz,branch,issue,input_tokens,cache_read_tokens,cache_write_tokens,output_tokens,reasoning_tokens,messages,cost_usd,cost_source,wait_ms,detail,retracted
+pr:1291,pr,2026-12-14T02:46:48.547Z,p-cdee4961,github,,,,2026-12-14T00:39:15.000Z,2026-12-14T02:37:04.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-db9bcdba6f,,,,,,,,,,,pr=1291;author=dependabot;state=merged,
+ci:49199647703:1,ci,2026-12-14T02:46:48.547Z,p-cdee4961,github-actions,,,,2026-12-14T02:37:07.000Z,2026-12-14T02:37:30.000Z,Asia/Tokyo,main,,,,,,,,,,,Release;push;success,
+ci:49199647667:1,ci,2026-12-14T02:46:48.547Z,p-cdee4961,github-actions,,,,2026-12-14T02:37:07.000Z,2026-12-14T02:40:02.000Z,Asia/Tokyo,main,,,,,,,,,,,CodeQL;push;success,
+ci:49196789600:1,ci,2026-12-14T02:46:48.547Z,p-cdee4961,github-actions,,,,2026-12-14T02:12:11.000Z,2026-12-14T02:17:26.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-db9bcdba6f,,,,,,,,,,,CI;pull_request;success,
+ci:49196789551:1,ci,2026-12-14T02:46:48.547Z,p-cdee4961,github-actions,,,,2026-12-14T02:12:11.000Z,2026-12-14T02:14:06.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-db9bcdba6f,,,,,,,,,,,CodeQL;pull_request;success,
+ci:49196789552:1,ci,2026-12-14T02:46:48.547Z,p-cdee4961,github-actions,,,,2026-12-14T02:12:11.000Z,2026-12-14T02:12:12.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-db9bcdba6f,,,,,,,,,,,Claude review PR #1291 7973e896277dbd04e325629802f715b381733e58;pull_request;skipped,
+ci:49196789554:1,ci,2026-12-14T02:46:48.547Z,p-cdee4961,github-actions,,,,2026-12-14T02:12:11.000Z,2026-12-14T02:12:19.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-db9bcdba6f,,,,,,,,,,,Dependency Review;pull_request;success,
+ci:49196789547:1,ci,2026-12-14T02:46:48.547Z,p-cdee4961,github-actions,,,,2026-12-14T02:12:11.000Z,2026-12-14T02:12:29.000Z,Asia/Tokyo,dependabot/npm_and_yarn/npm-misc-db9bcdba6f,,,,,,,,,,,Dependabot auto-merge;pull_request;success,
+coverage:github:2026-12-13T02:10:49.349Z:2026-12-14T02:46:48.547Z,coverage,2026-12-14T02:46:48.547Z,p-cdee4961,,,,,2026-12-13T02:10:49.349Z,2026-12-14T02:46:48.547Z,Asia/Tokyo,,,,,,,,,,,,ok,
