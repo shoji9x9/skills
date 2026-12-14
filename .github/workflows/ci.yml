@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - name: Lockfile integrity
         run: pnpm install --frozen-lockfile
       - name: Verify registry signatures
@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
           # fallow audit（Test weakening）と Prose lint が PR のベースとの差分を取る。
           fetch-depth: 0
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - run: pnpm install --frozen-lockfile
       - name: Markdown lint
         run: pnpm exec markdownlint-cli2
@@ -162,7 +162,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - run: pnpm install --frozen-lockfile
       # テスト全体をカバレッジ付きで実行し、ファイルごとの値を閾値と比べる（docs/testing.md「カバレッジ」）。
       # テストが失敗したときも、閾値を下回ったときも失敗する。
@@ -211,7 +211,7 @@ jobs:
           persist-credentials: false
           # 差分選択（`--changed-since origin/<base>`）が基点の ref を要求する。
           fetch-depth: 0
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - run: pnpm install --frozen-lockfile
       - name: Mutation proof (specs touched by this diff, one shard)
         env:
@@ -252,7 +252,7 @@ jobs:
         with:
           persist-credentials: false
       - id: mise
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       # pinact は pin の検証でタグを GitHub API から取得する。トークンを渡さないと未認証の上限
       # （ランナーの IP で共有される）に当たり、403 で落ちる（実測: PR #536）。
       - run: pinact run --check
@@ -322,6 +322,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - name: Gitleaks
         run: gitleaks git --no-banner --redact
