@@ -221,9 +221,9 @@ poll() {
 
 	line=$(gh pr view "${pr}" --json url,headRefOid,state,author \
 		--jq '[.url, .headRefOid, .state, .author.login] | join("\u001f")' </dev/null 2>"${err}") || {
-		note_fail "PR を取得できない"
-		return 1
-	}
+			note_fail "PR を取得できない"
+			return 1
+		}
 	IFS=$'\x1f' read -r url cur_head state author <<<"${line}" || true
 	if [[ ! "${url:-}" =~ ^https://([^/]+)/([^/]+)/([^/]+)/pull/([0-9]+)$ ]] || [ -z "${author:-}" ]; then
 		echo "note: PR の応答を解析できない: '${line}'" >&2
@@ -251,9 +251,9 @@ poll() {
 	reviews=$(gh api ${host_args[@]+"${host_args[@]}"} --paginate "${repo_path}/pulls/${number}/reviews?per_page=100" \
 		--jq '.[] | select(.submitted_at != null) | [(.id | tostring), (.user.login // ""), (.user.type // ""), (.commit_id // ""), .submitted_at, (.html_url // "")] | join("\u001f")' \
 		</dev/null 2>"${err}") || {
-		note_fail "レビューを取得できない"
-		return 1
-	}
+			note_fail "レビューを取得できない"
+			return 1
+		}
 	while IFS=$'\x1f' read -r id login type commit_id submitted html_url; do
 		[ -n "${id}" ] || continue
 		[ "${login}" != "${author}" ] || continue
@@ -269,9 +269,9 @@ poll() {
 	runs=$(gh api ${host_args[@]+"${host_args[@]}"} --paginate "${repo_path}/commits/${head}/check-runs?filter=all&per_page=100" \
 		--jq '.check_runs[] | [(.id | tostring), .name, (.status // ""), (.conclusion // ""), (.completed_at // ""), (.app.slug // ""), (.html_url // "")] | join("\u001f")' \
 		</dev/null 2>"${err}") || {
-		note_fail "check-run を取得できない"
-		return 1
-	}
+			note_fail "check-run を取得できない"
+			return 1
+		}
 	while IFS=$'\x1f' read -r id name status conclusion completed app html_url; do
 		[ -n "${id}" ] || continue
 		if ! is_named "${name}"; then
@@ -306,9 +306,9 @@ poll() {
 	comments=$(gh api ${host_args[@]+"${host_args[@]}"} --paginate "${repo_path}/issues/${number}/comments?per_page=100" \
 		--jq '.[] | select((.user.type // "") == "Bot") | [(.id | tostring), (.user.login // ""), (.updated_at // .created_at), (.html_url // ""), ([(.body // "") | scan("[0-9A-Za-z]+") | select(test("^[0-9a-f]{7,40}$"))] | unique | join(" "))] | join("\u001f")' \
 		</dev/null 2>"${err}") || {
-		note_fail "PR のコメントを取得できない"
-		return 1
-	}
+			note_fail "PR のコメントを取得できない"
+			return 1
+		}
 	while IFS=$'\x1f' read -r id login updated html_url tokens; do
 		[ -n "${id}" ] || continue
 		[ "${login}" != "${author}" ] || continue
