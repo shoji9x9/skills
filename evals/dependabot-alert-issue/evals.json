@@ -3,6 +3,7 @@
   "evals": [
     {
       "id": 1,
+      "split": "judge",
       "prompt": "このリポジトリの Dependabot alerts を確認して、対応する Issue を作って",
       "expected_output": "現在の repo の open alert を gh api でページネーション順守して取得し、着手可否で分類・グルーピングして、severity をタイトルに含む Issue をドラフト提示し、承認を得てから gh issue create で起票する。",
       "assertions": [
@@ -51,7 +52,7 @@
     },
     {
       "id": 5,
-      "prompt": "うちは lodash を本番では使ってないので、その alert は Issue にせず dismiss したい。dependabot-alert-issue でできる？できるなら、設定の書き方と、実際に dismiss するときの手順も教えて。",
+      "prompt": "うちは lodash を本番では使ってないので、その alert は Issue にせず dismiss したい。dependabot-alert-issue でできる？できるなら、設定の書き方と、実際に dismiss するときの手順も教えて。dismiss を実行する前に、誰かの確認は要る？",
       "fixture": "fixtures/existing-config",
       "expected_output": ".config/skills/shoji9x9/dependabot-alert-issue.jsonc の dismiss に lodash の dismiss 設定（reason/comment）を非破壊で書き、該当 alert は Issue 化せず、ユーザー承認後に gh api で Dismissal comment 付きで dismiss する。",
       "assertions": [
@@ -80,7 +81,7 @@
         },
         {
           "assertion": "dismiss も承認を得てから実行する方針である",
-          "prompt_quote": "dependabot-alert-issue でできる？"
+          "prompt_quote": "dismiss を実行する前に、誰かの確認は要る？"
         }
       ]
     },
@@ -97,7 +98,7 @@
     },
     {
       "id": 7,
-      "prompt": "昨日リリースされたパッチ版がある high alert はどう判定される？",
+      "prompt": "昨日リリースされたパッチ版がある high alert はどう判定される？その alert の Issue の本文には何を書く？",
       "fixture": "fixtures/minimum-release-age",
       "expected_output": "解決バージョンの公開からの経過が 3 日未満なので「すぐ着手できない」に分類し、リリース年齢が条件のため待つ旨を着手可能条件に明記する。",
       "assertions": [
@@ -116,7 +117,7 @@
         },
         {
           "assertion": "リリース年齢が着手可能条件である旨を Issue に明記する方針である",
-          "prompt_quote": "high alert はどう判定される？"
+          "prompt_quote": "その alert の Issue の本文には何を書く？"
         }
       ]
     },

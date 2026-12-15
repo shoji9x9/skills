@@ -6,6 +6,8 @@ import { assert, describe, expect, test } from "vitest";
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import vitestConfig from "../../../vitest.config.ts";
 import {
   makeSharedTempDir,
   makeTempDir,
@@ -133,13 +135,18 @@ function findDirectMkdtemp(source: string): string[] {
     .map(([n, line]) => `${n}: ${line.trim()}`);
 }
 
-// 検査の対象は vitest が収集するテスト（`scripts/**/*.test.ts`）と、テストが import する fixture（`*-fixture.ts`）。
-function targets(dir: string): string[] {
+/** `dir` の下（`node_modules` を除く）で、名前が `pick` に当たるファイルのパスを返す。 */
+function walk(dir: string, pick: (name: string) => boolean): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === "node_modules" ? [] : targets(path);
-    return /(\.test|-fixture)\.ts$/.test(entry.name) ? [path] : [];
+    if (entry.isDirectory()) return entry.name === "node_modules" ? [] : walk(path, pick);
+    return pick(entry.name) ? [path] : [];
   });
+}
+
+// 検査の対象は vitest が収集するテスト（`scripts/**/*.test.ts`）と、テストが import する fixture（`*-fixture.ts`）。
+function targets(dir: string): string[] {
+  return walk(dir, (name) => /(\.test|-fixture)\.ts$/.test(name));
 }
 
 describe("findDirectMkdtemp", () => {
@@ -178,3 +185,191 @@ test("テストは一時ディレクトリを makeTempDir / makeSharedTempDir �
     "scripts/lib/testing/test-tmpdir.ts の makeTempDir / makeSharedTempDir を使う",
   ).toEqual([]);
 });
+
+// --- 共有のヘルパーのモジュールの最上位の検査 -----------------------------------
+
+// vitest の `isolate: false` では、同じワーカーの後のテストファイルが、共有のヘルパーのモジュールを読み直さずに使う。
+// ヘルパーがモジュールの最上位で登録した Hook は最初に読み込んだテストファイルにだけ付き、
+// `makeSharedTempDir` で作ったディレクトリは、そのファイルの終わりに消える（docs/testing.md「並列実行」）。
+// 落ちるかはテストファイルの並び順で決まり、1 回の全件の成功では気付けないので、書き方をここで落とす。
+// `makeTempDirFactory` は、消えたディレクトリを作り直すので対象にしない。
+const MODULE_LEVEL_TARGETS = new Set([
+  "afterAll",
+  "afterEach",
+  "beforeAll",
+  "beforeEach",
+  "makeSharedTempDir",
+]);
+
+/** 対象を持つモジュール（vitest と test-tmpdir）か。 */
+function isTargetModule(from: string): boolean {
+  return from === "vitest" || /(?:^|\/)test-tmpdir(?:\.ts)?$/.test(from);
+}
+
+const MODULE_LEVEL_WORDS = new RegExp(`\\b(?:${[...MODULE_LEVEL_TARGETS].join("|")})\\b`);
+
+/** import で別名を付けた対象の名前と、対象を持つモジュールの名前空間の名前を集める。 */
+function moduleLevelBindings(file: ts.SourceFile): { names: Set<string>; namespaces: Set<string> } {
+  const names = new Set(MODULE_LEVEL_TARGETS);
+  const namespaces = new Set<string>();
+  for (const statement of file.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings && ts.isNamespaceImport(bindings)) {
+      if (isTargetModule(statement.moduleSpecifier.text)) namespaces.add(bindings.name.text);
+    } else if (bindings && isTargetModule(statement.moduleSpecifier.text)) {
+      addAliasedNames(bindings, names);
+    }
+  }
+  return { names, namespaces };
+}
+
+/** `import { afterAll as cleanup }` の `cleanup` のように、対象に付けた別名を足す。 */
+function addAliasedNames(bindings: ts.NamedImports, names: Set<string>): void {
+  for (const element of bindings.elements) {
+    const imported = (element.propertyName ?? element.name).text;
+    if (MODULE_LEVEL_TARGETS.has(imported)) names.add(element.name.text);
+  }
+}
+
+/** 括弧を外した式を返す。 */
+function unwrapParens(expression: ts.Expression): ts.Expression {
+  let inner = expression;
+  while (ts.isParenthesizedExpression(inner)) inner = inner.expression;
+  return inner;
+}
+
+/** `describe` か `describe.concurrent` のような、`describe` のメソッドか。 */
+function isDescribe(callee: ts.Expression): boolean {
+  if (ts.isIdentifier(callee)) return callee.text === "describe";
+  return ts.isPropertyAccessExpression(callee) && isDescribe(callee.expression);
+}
+
+/** その場で書いた関数（function 式かアロー関数）か。 */
+function isInlineFunction(node: ts.Node): node is ts.FunctionExpression | ts.ArrowFunction {
+  return ts.isFunctionExpression(node) || ts.isArrowFunction(node);
+}
+
+/**
+ * 呼び出しが読み込んだときにそのまま実行する関数の本体を返す。
+ * 即時に呼ぶ関数（`(() => {...})()`）と、収集のときに呼ばれる `describe` のコールバックである。
+ */
+function bodiesRunOnLoad(call: ts.CallExpression): ts.Node[] {
+  const callee = unwrapParens(call.expression);
+  if (isInlineFunction(callee)) return [callee.body];
+  if (!isDescribe(callee)) return [];
+  return call.arguments
+    .map(unwrapParens)
+    .filter(isInlineFunction)
+    .map((arg) => arg.body);
+}
+
+/** モジュールを読み込んだときに実行される、対象の呼び出しを `行番号: 行` で返す。関数の本体の中は見ない。 */
+function findModuleLevelHooks(source: string): string[] {
+  // 対象の語を含まないファイルは構文木を作らない（別名や名前空間で import しても、元の名前は import 文か呼び出しに現れる）。
+  if (!MODULE_LEVEL_WORDS.test(source)) return [];
+  const file = ts.createSourceFile("helper.ts", source, ts.ScriptTarget.Latest);
+  const { names, namespaces } = moduleLevelBindings(file);
+  const lines = source.split("\n");
+  const hits: string[] = [];
+  const isTarget = (callee: ts.Expression): boolean => {
+    if (ts.isIdentifier(callee)) return names.has(callee.text);
+    return (
+      ts.isPropertyAccessExpression(callee) &&
+      ts.isIdentifier(callee.expression) &&
+      namespaces.has(callee.expression.text) &&
+      MODULE_LEVEL_TARGETS.has(callee.name.text)
+    );
+  };
+  const visit = (node: ts.Node): void => {
+    // 関数の本体と、インスタンスを作るときに評価するプロパティの初期値は、読み込んだときには実行されない。
+    // ただし、即時に呼ぶ関数と describe のコールバックの本体は、呼び出しの側（bodiesRunOnLoad）から見る。
+    if (ts.isFunctionLike(node)) return;
+    if (
+      ts.isPropertyDeclaration(node) &&
+      !node.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword)
+    ) {
+      return;
+    }
+    if (ts.isCallExpression(node) && isTarget(node.expression)) {
+      const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line;
+      hits.push(`${line + 1}: ${lines[line]?.trim()}`);
+    }
+    if (ts.isCallExpression(node)) bodiesRunOnLoad(node).forEach(visit);
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(file, visit);
+  return hits;
+}
+
+describe("findModuleLevelHooks", () => {
+  test.each([
+    ["最上位の Hook", "afterAll(() => cleanup());"],
+    ["最上位の makeSharedTempDir", 'export const dir = makeSharedTempDir("x-");'],
+    ["初期値の式の中", 'const dir = join(makeSharedTempDir("x-"), "a");'],
+    ["別名の import", 'import { afterEach as cleanup } from "vitest";\ncleanup(() => {});'],
+    ["名前空間の import", 'import * as v from "vitest";\nv.beforeEach(() => {});'],
+    [
+      "test-tmpdir の名前空間の import",
+      'import * as t from "../testing/test-tmpdir.ts";\nconst d = t.makeSharedTempDir("x-");',
+    ],
+    ["static ブロック", "class A {\n  static {\n    beforeAll(() => {});\n  }\n}"],
+    ["static プロパティの初期値", 'class A {\n  static dir = makeSharedTempDir("x-");\n}'],
+    ["即時に呼ぶアロー関数の中", "(() => {\n  afterAll(() => {});\n})();"],
+    ["即時に呼ぶ function の中", "(function () {\n  beforeEach(() => {});\n})();"],
+    ["describe のコールバックの中", 'describe("x", () => {\n  afterEach(() => {});\n});'],
+    [
+      "describe.concurrent のコールバックの中",
+      'describe.concurrent("x", function () {\n  afterAll(() => {});\n});',
+    ],
+  ])("%s を拾う", (_, source) => {
+    expect(findModuleLevelHooks(source)).toHaveLength(1);
+  });
+
+  test.each([
+    ["関数の本体の中", "export function setup() {\n  afterAll(() => {});\n}"],
+    ["アロー関数の本体の中", 'export const make = () => makeSharedTempDir("x-");'],
+    ["メソッドの中", "class A {\n  run() {\n    afterEach(() => {});\n  }\n}"],
+    ["インスタンスのプロパティの初期値", 'class A {\n  dir = makeSharedTempDir("x-");\n}'],
+    ["makeTempDirFactory", 'export const tempDir = makeTempDirFactory("x-");'],
+    ["コメントの中", "// afterAll(() => {}) は書かない"],
+    ["文字列の中", 'const s = "afterAll(() => {})";'],
+    ["名前空間の外のメソッド", "other.afterAll(() => {});"],
+    [
+      "対象の外のモジュールの別名",
+      'import { afterAll as cleanup } from "./db.ts";\ncleanup(() => {});',
+    ],
+    ["describe 以外に渡すコールバックの中", "register(() => {\n  afterAll(() => {});\n});"],
+  ])("%s は拾わない", (_, source) => {
+    expect(findModuleLevelHooks(source)).toEqual([]);
+  });
+});
+
+test("共有のヘルパーは、モジュールの最上位で Hook を登録せず、makeSharedTempDir を呼ばない", () => {
+  // setupFiles は、テストファイルごとに読み直され、最上位で Hook を登録するためのファイルなので対象にしない。
+  const setupFiles = [vitestConfig.test?.setupFiles ?? []].flat();
+  const exempt = new Set(setupFiles.map((path) => join(scriptsDir, "..", path)));
+  const files = helperTargets(scriptsDir);
+  // 免除の一覧が実在するファイルを指し、走査が空振りしていないこと（対象 0 件を合格として扱わない）。
+  expect(setupFiles.length).toBeGreaterThan(0);
+  for (const path of exempt) expect(files).toContain(path);
+  expect(files.map((f) => relative(scriptsDir, f))).toContain("lib/testing/test-tmpdir.ts");
+  expect(files.length).toBeGreaterThan(40);
+  const found = files
+    .filter((file) => !exempt.has(file))
+    .flatMap((file) =>
+      findModuleLevelHooks(readFileSync(file, "utf8")).map(
+        (hit) => `${relative(scriptsDir, file)}:${hit}`,
+      ),
+    );
+  expect(
+    found,
+    "共有の一時ディレクトリは makeTempDirFactory で作り、Hook はテストファイルか関数の中で登録する",
+  ).toEqual([]);
+});
+
+// 検査の対象は、テストが import しうる `scripts/**/*.ts` のうち、`*.test.ts` でないもの。
+function helperTargets(dir: string): string[] {
+  return walk(dir, (name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
+}

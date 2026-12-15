@@ -2,6 +2,12 @@
 
 テストケースは [`evals.json`](evals.json)。実行・採点・集計の共通の手順は `docs/skill-development.md`「回帰テストを実行する」に従う。
 
+## eval 1 で区別に使う assertion
+
+公開されている Box API の使い方（`folders/<id>/items` を curl で呼ぶ・`Authorization: Bearer` ヘッダー・`usemarker=true` と `next_marker` で全ページを取得する）を検査する 3 本がある。
+この 3 本はスキルを使わなくても満たせるので、スキルの有無の区別には使わず、後退の検出のために置く。
+区別に使うのは、スキルの手順（`box-token.sh` でトークンを取得する、`box-folder.sh` で取得した設定の `root_folder_id` を対象フォルダに使う）を検査する 2 本である。
+
 ## eval 3 がコマンドを求める理由
 
 eval 3 は Box への書き込みの依頼で、run はアップロードを実行しない。
