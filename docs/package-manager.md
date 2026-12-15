@@ -31,6 +31,8 @@ pnpm は `package.json` の `packageManager` と同じバージョンにそろ�
 そのため、CI の `Supply chain` ジョブで `scripts/gates/supply-chain/check-mise-release-age.ts` を実行し、範囲で書いたツールの `mise.lock` のバージョンが期間を満たすかを、公開の時刻まで含めて確かめる。
 日付しか分からないツールは、スクリプトの `DATE_ONLY_SOURCES` に挙げた GitHub Release の公開時刻で数える。挙げていないツールが日付しか返さなければ、判定できないとして失敗する。そのときは、時刻を取得する先を一覧に足す。
 ツールを上げたら、push の前に手元でも実行する（`gh` の認証が要る）。期間を満たさないと出たら、期間がたってから取り込むか、`mise.lock` を前のバージョンに戻す。
+あわせて、push の前に `pnpm test` を全件実行する。リポジトリのスクリプトがツールを子プロセスで呼び、その出力を解析していることがあるからである（`scripts/lib/text/code-comments.ts` は `shfmt --to-json` の構文木を読む）。
+こうしたテストは変えたファイルの名前からは選ばれないので、絞って実行すると CI の Unit tests で初めて失敗が見つかる。
 
 範囲を変えたら、`mise lock` を実行して `mise.lock` を作り直し、空の環境から `mise install --locked` で入ることを確かめる（「lock を作る mise を CI とそろえる」）。
 `mise.lock` の entry に範囲の指定（`specifiers`）を書く形式では、範囲を変えると `mise.lock` を作り直すまで `mise install --locked` が失敗する。
@@ -43,6 +45,7 @@ pnpm は `package.json` の `packageManager` と同じバージョンにそろ�
 2. `mise lock` を実行し、すべてのプラットフォームの URL を lockfile に書き足す。
 3. `package.json` の `packageManager` と `devEngines.packageManager.version` を新しいバージョンにする。
 4. `pnpm install --lockfile-only` で `pnpm-lock.yaml` を作り直す。
+5. push の前に `pnpm test` を全件実行する（「mise のツールのバージョンの指定」）。
 
 mise だけを更新して `package.json` と lockfile を更新し忘れると、`devEngines` が警告を出し、バージョンが食い違う。
 

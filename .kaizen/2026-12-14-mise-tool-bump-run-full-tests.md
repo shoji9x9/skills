@@ -3,8 +3,8 @@ date: 2026-12-14
 type: doc
 priority: medium
 confidence: medium
-status: pending
-applied-to: []
+status: applied
+applied-to: [docs/package-manager.md, docs/agent-workflow.md, docs/vulnerability-handling.md]
 session: claude-code
 recurrence-of: [2026-10-08-cross-file-test-not-run-before-push.md]
 ---
@@ -45,7 +45,14 @@ KEDB 照合は、ツールの名前と作業の語（「shfmt」と「mise」、
 
 - 相手: `docs/agent-principles.md`「確かめ方」の「検証は目的を果たす最小の範囲で実行する」
 - 内容: 原則は範囲を絞る側に働き、提案は全件を実行する。ツールを上げたときにこの原則に従って変えたファイルから範囲を選ぶと、今回の失敗になる
-- 判断: 判断待ち
+- 判断: 条件で分ける
+- 条件: ツールを上げたときは、そのツールを呼ぶすべての処理が目的の範囲に入るので、`pnpm test` を全件実行する。それ以外の検証は、原則どおり目的を果たす最小の範囲で実行する（Issue #1298 で利用者が決めた）
+- 相手への書き足し: 条件は、原則の理由と実例を置く `docs/agent-workflow.md` の同じ名前の節に書き、セッション開始時に読む `docs/agent-principles.md` の箇条には書かない。読み込む文書を増やさないと利用者が決めた
+
+## 失敗の種類
+
+- 種類: 条件で振る舞いを変えたい
+- 理由: 範囲を絞る無条件の原則に従った結果、ツールを上げたという状態で、そのツールを子プロセスで呼ぶテストを範囲から外した
 
 ## 提案
 

@@ -3,9 +3,9 @@ date: 2026-12-15
 type: hook
 priority: medium
 confidence: high
-status: pending
-applied-to: []
-recurrence-of: 2026-09-29-probe-ls-at-exit-position.md
+status: rejected
+applied-to: ["rejected: 実行前に検出する Hook は、効果と費用が見合わない（Issue #1298）"]
+recurrence-of: [2026-09-29-probe-ls-at-exit-position.md]
 session: claude-code
 ---
 
@@ -47,3 +47,11 @@ Bash の PreToolUse で、呼び出しの最後の文が `ls <パス>` か `[ ..
 
 - 効果: 同じ原因の再発が 6 回あり、規約と事後の案内では防げていない。誤ると kaizen の commit 前のチェックが止まり、抽出の手間がかかる。
 - 費用: 判定の正規表現は `tool-error-guides.json` の `check-at-exit-position` の `input` と同じ形を使える。誤検知（意図して最後に置いた `ls`）は、止めずに案内を出すだけにすれば影響が小さい。
+
+## 判断（2026-12-15・Issue #1298）
+
+実行前に検出する Hook は作らない。利用者が決めた。
+このリポジトリの手元の会話の記録で Bash の呼び出し 13,439 件を数えると、最後が `ls <パス>` か `[ ... ] && ...` の呼び出しは 203 件で、失敗は 19 件、成功は 184 件だった。
+止める Hook にすると、失敗 19 件を防ぐために、成功した 184 件も止めることになる。
+止めずに案内だけを出す Hook も、成功した 184 件に案内が出るので作らない。この案も示したうえで、利用者は作らない方を選んだ。
+失敗した 1 件の損失は呼び出し 1 回分で、前の処理の出力は読める。失敗の後には `tool-error-guides.json` の `check-at-exit-position` の案内が出る。

@@ -1,9 +1,9 @@
 ---
 date: 2026-11-05
 type: rule
-priority: medium
+priority: high
 confidence: high
-status: forgotten
+status: pending
 applied-to: []
 session: claude-code
 ---
@@ -20,6 +20,10 @@ without_skill の run には該当が無いので `grep -c` が 0 を出して e
 該当がすべて git-worktree の中だったので最後の `grep -v` が何も出さずに exit 1 で終わり、呼び出し全体が失敗として記録された。
 件数の確認そのものはできていた。
 
+2026-12-15 の Issue #1298 で、`check-cost-metrics.ts --out <body.md>` の終了コードを表示した後、同じ呼び出しの最後に `grep ... <body.md>` を置いた。
+スクリプトが「確かめられない」で失敗して `body.md` を書かなかったので、最後の `grep` がファイルの無いことで exit 2 になり、呼び出し全体が失敗として記録された。
+スクリプトの出力は読めていた。今回は 0 件ではなく、前の処理が書くはずのファイルが無かった形である。
+
 ## 根本原因
 
 - なぜ exit 1 で終わったか: `grep` は、該当が 0 件のとき exit 1 で終わる。`grep -c` も、パイプの最後の `grep -v` も同じである。それを呼び出しの最後に置いた。
@@ -31,6 +35,9 @@ without_skill の run には該当が無いので `grep -c` が 0 を出して e
 2 回とも同じ原因（確認用の grep の 0 件を呼び出しの最後に置いた）で、呼び出しが exit 1 で終わったことで確かめた。
 1 回目は出力の最後の行が `0` で、呼び出しが `Exit code 1` で終わった。KEDB 照合は「該当なし」「grep」「終了コード」で行い、一致は無かった。
 2 回目は、`EnterWorktree` の語の行まで出力した後に、呼び出しが `Exit code 1` で終わった。KEDB 照合は「終了コード」「grep」「最後」で行い、このノートと `2026-09-29-probe-ls-at-exit-position.md`（`ls` の同じ形）が一致した。
+3 回目（2026-12-15）は、出力の最後に `No such file or directory` が出て、呼び出しが `Exit code 2` で終わった。
+KEDB 照合は「最後の位置」「grep」で行い、このノート（forgotten）と `2026-12-15-trailing-ls-recurs-without-pretool-check.md`（rejected）が一致した。
+最後の位置に置いた確認が、前の処理の結果によって 0 以外で終わるという原因が同じなので、再発として pending に戻し、priority を high に上げた。
 
 ## 既存の規約
 
@@ -48,4 +55,5 @@ without_skill の run には該当が無いので `grep -c` が 0 を出して e
 確認用の grep（件数の `grep -c`・一覧を絞る `| grep -v`）も、該当が 0 件になりうるなら呼び出しの最後に置かず、`|| true` で終えるか、件数を変数に保存して表示する。
 
 - AGENTS.md の該当の箇条の例に、`grep -c` の 0 件とパイプの最後の `grep -v` を足すかを apply のときに決める。
-- 機構は作らない。効果は小さく、呼び出しが失敗として記録されるだけで、判定の誤りにはつながらない（2 回とも確認はできていた）。費用は、呼び出しの最後の位置を判定する Hook の分岐（パイプ・ループ・`;`）が書き方の数だけ増えることである。
+- 同じ例に、前の処理が書くファイルを最後に読むときは `if [ -f <パス> ]; then ...; fi` で分けることも足す。
+- 機構は作らない（`2026-12-15-trailing-ls-recurs-without-pretool-check.md` で、実行前に検出する Hook は効果と費用が見合わないと決めた）。効果は小さく、呼び出しが失敗として記録されるだけで、判定の誤りにはつながらない（2 回とも確認はできていた）。費用は、呼び出しの最後の位置を判定する Hook の分岐（パイプ・ループ・`;`）が書き方の数だけ増えることである。
