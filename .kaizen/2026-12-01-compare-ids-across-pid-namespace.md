@@ -3,7 +3,7 @@ date: 2026-12-01
 type: rule
 priority: low
 confidence: medium
-status: pending
+status: forgotten
 applied-to: []
 session: claude-code
 ---
