@@ -115,7 +115,8 @@ describe.concurrent("コミット前のチェックを -agy で呼んだとき",
     name = `.pending-extract-agy.${CONVERSATION}`,
   ) {
     const path = join(cwd, ".kaizen", name);
-    writeFileSync(path, `2026-12-08T00:00:00Z\n${transcript}\nagy\n${CONVERSATION}\n`);
+    // 過去の日付に固定すると、保持期間を過ぎた日から、チェックが他の会話のセンチネルとして回収してしまう。
+    writeFileSync(path, `2099-01-01T00:00:00Z\n${transcript}\nagy\n${CONVERSATION}\n`);
     return path;
   }
 
