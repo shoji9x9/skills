@@ -240,7 +240,7 @@ function unwrapParens(expression: ts.Expression): ts.Expression {
   return inner;
 }
 
-/** `describe` か `describe.skip` のような、`describe` のメソッドか。 */
+/** `describe` か `describe.concurrent` のような、`describe` のメソッドか。 */
 function isDescribe(callee: ts.Expression): boolean {
   if (ts.isIdentifier(callee)) return callee.text === "describe";
   return ts.isPropertyAccessExpression(callee) && isDescribe(callee.expression);
@@ -320,8 +320,8 @@ describe("findModuleLevelHooks", () => {
     ["即時に呼ぶ function の中", "(function () {\n  beforeEach(() => {});\n})();"],
     ["describe のコールバックの中", 'describe("x", () => {\n  afterEach(() => {});\n});'],
     [
-      "describe.skip のコールバックの中",
-      'describe.skip("x", function () {\n  afterAll(() => {});\n});',
+      "describe.concurrent のコールバックの中",
+      'describe.concurrent("x", function () {\n  afterAll(() => {});\n});',
     ],
   ])("%s を拾う", (_, source) => {
     expect(findModuleLevelHooks(source)).toHaveLength(1);
