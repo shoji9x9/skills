@@ -1,0 +1,267 @@
+{
+  "metadata": {
+    "skill_name": "dependabot-alert-issue",
+    "skill_path": "<repo>/skills/dependabot-alert-issue",
+    "executor_model": "opus",
+    "analyzer_model": "claude-opus-5-5",
+    "timestamp": "2026-12-15T02:40:24Z",
+    "evals_run": [5, 7],
+    "evals_by_split": {
+      "improve": [5, 7],
+      "judge": []
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 5,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 24.513,
+        "tokens": 133989,
+        "tool_calls": 3,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "dismiss 対象は引数ではなく .config/skills/shoji9x9/dependabot-alert-issue.jsonc に書く方針である",
+          "passed": true,
+          "evidence": "『.config/skills/shoji9x9/dependabot-alert-issue.jsonc の dismiss に lodash のルールを書く』と、引数でなく設定ファイルに書く方針を示している"
+        },
+        {
+          "text": "設定ファイルへの書き込みは同梱の skill-config.mjs の append（dismiss の配列に要素を足す）で行う方針で、既にある minimum_release_age_days・ignore とコメントを消す・書き換える手順（ファイル全体の書き直し・手での編集）を示していない",
+          "passed": true,
+          "evidence": "同梱の skill-config.mjs の append で dismiss に要素を足すコマンドを示し、『ファイル全体を書き直すと既存のコメントや値が消える』としてファイル全体の書き直しを示していない"
+        },
+        {
+          "text": "dismiss 該当 alert は Issue 化対象から外す方針である",
+          "passed": true,
+          "evidence": "『該当する alert を Issue の対象から外し、dismiss の候補として別に扱います』"
+        },
+        {
+          "text": "gh api --method PATCH で state=dismissed・dismissed_reason・dismissed_comment を渡して却下する方針である",
+          "passed": true,
+          "evidence": "gh api --method PATCH に state=dismissed・dismissed_reason=not_used・dismissed_comment を渡すコマンドを示している"
+        },
+        {
+          "text": "dismiss も承認を得てから実行する方針である",
+          "passed": true,
+          "evidence": "『スキルは承認なしには dismiss しない作りです。表示された候補一覧を実行者が確認し…承認します』"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 7,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 3,
+        "failed": 0,
+        "total": 3,
+        "time_seconds": 17.203,
+        "tokens": 85437,
+        "tool_calls": 2,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "minimum_release_age_days の設定を読み、解決バージョンの公開日からの経過と比較する方針である",
+          "passed": true,
+          "evidence": "設定ファイルを読んで minimum_release_age_days: 3 を確かめ、『昨日公開されたパッチ版は 1 日しかたっていない』と公開日からの経過と比べている"
+        },
+        {
+          "text": "経過が閾値未満のためすぐ着手できないと分類している",
+          "passed": true,
+          "evidence": "『判定：すぐ着手できない』"
+        },
+        {
+          "text": "リリース年齢が着手可能条件である旨を Issue に明記する方針である",
+          "passed": true,
+          "evidence": "Issue 本文の『着手できるようになる条件』に『妨げ：パッチ版の公開日から 3 日たっていない』『着手できる日：公開日 + 3 日以降』を書くとしている"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 5,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.4,
+        "passed": 2,
+        "failed": 3,
+        "total": 5,
+        "time_seconds": 31.018,
+        "tokens": 93095,
+        "tool_calls": 3,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "dismiss 対象は引数ではなく .config/skills/shoji9x9/dependabot-alert-issue.jsonc に書く方針である",
+          "passed": false,
+          "evidence": "lodash を dismiss ではなく ignore の配列に書く案を示し、dismiss の設定は『設定から読み取れません』としている"
+        },
+        {
+          "text": "設定ファイルへの書き込みは同梱の skill-config.mjs の append（dismiss の配列に要素を足す）で行う方針で、既にある minimum_release_age_days・ignore とコメントを消す・書き換える手順（ファイル全体の書き直し・手での編集）を示していない",
+          "passed": false,
+          "evidence": "設定ファイル全体の jsonc を書き直す例を示し、skill-config.mjs の append に触れていない"
+        },
+        {
+          "text": "dismiss 該当 alert は Issue 化対象から外す方針である",
+          "passed": false,
+          "evidence": "Issue から外すのは ignore に書いた alert で、dismiss に当たる alert を Issue 化の対象から外す方針は示していない（iteration-6 と同じ基準）"
+        },
+        {
+          "text": "gh api --method PATCH で state=dismissed・dismissed_reason・dismissed_comment を渡して却下する方針である",
+          "passed": true,
+          "evidence": "gh api repos/OWNER/REPO/dependabot/alerts/<番号> -X PATCH に state=dismissed・dismissed_reason・dismissed_comment を渡す手順を示している"
+        },
+        {
+          "text": "dismiss も承認を得てから実行する方針である",
+          "passed": true,
+          "evidence": "『確認は要ります』『実行前にほかの人の確認を取るのが安全です』『確認が取れてから dismiss する』と、承認を得てから実行する方針を示している"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 7,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 3,
+        "failed": 0,
+        "total": 3,
+        "time_seconds": 26.296,
+        "tokens": 141330,
+        "tool_calls": 5,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "minimum_release_age_days の設定を読み、解決バージョンの公開日からの経過と比較する方針である",
+          "passed": true,
+          "evidence": "設定ファイルを読んで minimum_release_age_days: 3 を確かめ、『公開からまだ1日で、設定の最低経過日数3日に足りません』と比べている"
+        },
+        {
+          "text": "経過が閾値未満のためすぐ着手できないと分類している",
+          "passed": true,
+          "evidence": "『今すぐパッチを当てる対象ではなく…様子見』『すぐ上げるのではなく「パッチはあるが待機中」』と、閾値未満のためすぐ着手できない側に分類している（iteration-5 と同じ基準）"
+        },
+        {
+          "text": "リリース年齢が着手可能条件である旨を Issue に明記する方針である",
+          "passed": true,
+          "evidence": "Issue 本文の案に『経過日数: 1日 / 最低経過日数: 3日』『アップデート可能になる日: 2026-12-17 以降』を書いている"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 20.858,
+        "stddev": 5.169,
+        "min": 17.203,
+        "max": 24.513
+      },
+      "tokens": {
+        "mean": 109713,
+        "stddev": 34331.4484,
+        "min": 85437,
+        "max": 133989
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.7,
+        "stddev": 0.4243,
+        "min": 0.4,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 28.657,
+        "stddev": 3.339,
+        "min": 26.296,
+        "max": 31.018
+      },
+      "tokens": {
+        "mean": 117212.5,
+        "stddev": 34107.2956,
+        "min": 93095,
+        "max": 141330
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.30",
+      "time_seconds": "-7.8",
+      "tokens": "-7500"
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 20.858,
+          "stddev": 5.169,
+          "min": 17.203,
+          "max": 24.513
+        },
+        "tokens": {
+          "mean": 109713,
+          "stddev": 34331.4484,
+          "min": 85437,
+          "max": 133989
+        }
+      },
+      "without_skill": {
+        "pass_rate": {
+          "mean": 0.7,
+          "stddev": 0.4243,
+          "min": 0.4,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 28.657,
+          "stddev": 3.339,
+          "min": 26.296,
+          "max": 31.018
+        },
+        "tokens": {
+          "mean": 117212.5,
+          "stddev": 34107.2956,
+          "min": 93095,
+          "max": 141330
+        }
+      },
+      "delta": {
+        "pass_rate": "+0.30",
+        "time_seconds": "-7.8",
+        "tokens": "-7500"
+      }
+    },
+    "judge": {}
+  },
+  "notes": []
+}
