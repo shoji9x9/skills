@@ -40,7 +40,7 @@ Orca のドキュメントは、この項目を Settings → Repository の「Co
    `orca reference list` が Issue の番号だけを返して URL を返さないときは、`gh issue view <番号>` で URL を取得する。
 4. 作成の画面で選んだエージェントを、`issue-start` を始める指示を付けて `orca agent launch` で起動する。
    選んだエージェントは、Orca がワークスペースに記録する `createdWithAgent`（2 と同じ `orca reference list` の出力で読む）で決める。
-   指示は、Claude Code なら `/issue-start <Issue の URL>`、Codex なら `$issue-start <Issue の URL>` にする。
+   指示は、Claude Code と Antigravity なら `/issue-start <Issue の URL>`、Codex なら `$issue-start <Issue の URL>` にする。
    作成の画面で注記を入力していれば、その後に、注記を利用者の追加の指示として扱うことを書いた文と、注記を元の文字のまま足す。
    注記は Orca がワークスペースに記録する `comment`（2 と同じ `orca reference list` の出力で読む）で決め、空白と改行だけの注記は入力しなかったとみなす。
    作成の画面が開いたチャットにも注記は入るが、そのチャットは送らずに閉じるので、作業するエージェントに注記を渡すのは、この指示だけである。
@@ -58,17 +58,17 @@ Orca のドキュメントは、この項目を Settings → Repository の「Co
 - 紐付きを取得できない。2 の前に警告を出して終わる。
 - 紐付いた Issue の URL を決められない。3 で警告を出し、4 も行わない。
 - エージェントを選ばずに作った（ブランクターミナルなど）。警告は出さない。
-- Claude Code と Codex のほかのエージェントを選んだ。警告を出す。
+- Claude Code・Codex・Antigravity のほかのエージェントを選んだ。警告を出す。
 - エージェントを起動できなかった。`orca agent launch` が上限（デフォルトは 60 秒）までに終わらないときも含む。警告を出す。
 
-Issue が紐付いていて、エージェントを選んで作ったのに起動しなかったときは、作成の画面が開いたチャットで、URL の前に Claude Code なら `/issue-start`、Codex なら `$issue-start` を付けて送る。
+Issue が紐付いていて、Claude Code・Codex・Antigravity のいずれかを選んで作ったのに起動しなかったときは、エージェントが起動していないことを確かめてから、作成の画面が開いたチャットで送る。
+URL の前に、Claude Code と Antigravity なら `/issue-start`、Codex なら `$issue-start` を付ける。
 そのチャットには注記も入っているので、注記を消さずに送る。
-起動できなかったときは、エージェントが起動していないことを確かめてから送る。
 
 ## 作る
 
 1. Orca の画面で、Issue からワークスペースを作る画面を開き、対象の Issue を選ぶ。
-2. エージェント（Claude Code か Codex）を選び、作成する。
+2. エージェント（Claude Code・Codex・Antigravity のいずれか）を選び、作成する。
 
 セットアップの最後に、`setup.sh` が選んだエージェントをもう 1 つ起動し、そのエージェントが `issue-start` を始める。
 作成の画面が開いた、入力欄に Issue の URL だけが入ったチャットは使わないので、送らずに閉じる。送ると、同じ Issue で 2 つのエージェントが動く。

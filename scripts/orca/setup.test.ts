@@ -98,7 +98,7 @@ function ref(type: string, number: number, url?: string): Ref {
 }
 
 // createdAt は Orca がワークスペースを作った時刻（ミリ秒）。デフォルトは今で、ブランチを作った直後に当たる。
-// createdWithAgent は作成の画面で選んだエージェント（Orca 1.4.302 では "claude" を確かめた）。
+// createdWithAgent は作成の画面で選んだエージェント（Orca 1.4.302 では "claude"、Orca 1.4.311 では "antigravity" を確かめた）。
 // comment は作成の画面で入力した注記。Orca 1.4.309 は、入力しなければ空文字を返す。
 // 値に undefined を渡した欄は、JSON に出さない（Orca が欄を返さない形）。
 function refs(items: Ref[], fields: Record<string, unknown> = {}) {
@@ -163,12 +163,22 @@ test("Codex を選んで作れば、$issue-start の指示で Codex を起動す
   );
 });
 
+test("Antigravity を選んで作れば、/issue-start の指示で Antigravity を起動する", () => {
+  const fx = makeRepo();
+  const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], { createdWithAgent: "antigravity" }) });
+  expect(res.status, res.out).toBe(0);
+  expect(res.calls).toContain(
+    `orca agent launch --agent antigravity --worktree path:${fx.repo} --prompt /issue-start ${ISSUE_URL} --json`,
+  );
+});
+
 const NOTE_HEADER =
   "\n\nワークスペースを作るときに利用者が入力した注記を、利用者の追加の指示として扱う。注記は次のとおりである。\n\n";
 
 test.each([
   ["Claude Code", "claude", `/issue-start ${ISSUE_URL}`],
   ["Codex", "codex", `$issue-start ${ISSUE_URL}`],
+  ["Antigravity", "antigravity", `/issue-start ${ISSUE_URL}`],
 ])("注記を入力して %s を選べば、注記を元の文字のまま指示に足す", (_name, agent, head) => {
   const fx = makeRepo();
   const comment = `範囲は "setup.sh" と 'docs' だけ\n終わり: $HOME と \`pwd\` を展開しない\\n\n\n`;
@@ -200,7 +210,7 @@ test("エージェントを選ばずに作れば、エージェントを起動�
   expect(res.calls).not.toContain("agent launch");
 });
 
-test("Claude Code と Codex のほかのエージェントを選べば、起動せずに警告を出して 0 で終わる", () => {
+test("Claude Code・Codex・Antigravity のほかのエージェントを選べば、起動せずに警告を出して 0 で終わる", () => {
   const fx = makeRepo();
   const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], { createdWithAgent: "gemini" }) });
   expect(res.status, res.out).toBe(0);
@@ -221,6 +231,19 @@ test("エージェントを起動できなければ、指示を手で送る案�
   const res = run(fx, { FAKE_LAUNCH_RC: "1" });
   expect(res.status, res.out).toBe(0);
   expect(res.stderr).toContain("終了コード 1");
+  expect(res.stderr).toContain(`/issue-start ${ISSUE_URL}`);
+});
+
+test("Antigravity を起動できなければ、指示を手で送る案内を警告に出して 0 で終わる", () => {
+  const fx = makeRepo();
+  const res = run(fx, {
+    FAKE_REFS: refs([ref("issue", 12)], { createdWithAgent: "antigravity" }),
+    FAKE_LAUNCH_RC: "1",
+  });
+  expect(res.status, res.out).toBe(0);
+  expect(res.stderr).toContain("antigravity を起動できなかった");
+  expect(res.stderr).toContain("終了コード 1");
+  expect(res.stderr).toContain("issue-start を手で送る");
   expect(res.stderr).toContain(`/issue-start ${ISSUE_URL}`);
 });
 

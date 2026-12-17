@@ -109,7 +109,7 @@ fi
 # そのため、同じエージェントを orca agent launch で別に起動する（shoji9x9/quipcam#224 で、Orca 1.4.302 で確かめた）。
 # 選んだエージェントは、Orca がワークスペースに記録する createdWithAgent（reference list の出力にもある）で決める。
 case "$agent" in
-claude) prompt="/issue-start $url" ;;
+claude | antigravity) prompt="/issue-start $url" ;;
 codex) prompt="\$issue-start $url" ;;
 "")
 	echo "ワークスペースを作るときにエージェントが選ばれていないので、issue-start を始めるエージェントを起動しない"
