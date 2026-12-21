@@ -3,8 +3,8 @@ date: 2026-12-03
 type: config
 priority: high
 confidence: high
-status: pending
-applied-to: []
+status: applied
+applied-to: [.config/skills/shoji9x9/kaizen.jsonc]
 session: claude-code
 ---
 

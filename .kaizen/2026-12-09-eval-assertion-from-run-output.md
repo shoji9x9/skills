@@ -3,8 +3,8 @@ date: 2026-12-09
 type: rule
 priority: medium
 confidence: medium
-status: pending
-applied-to: []
+status: applied
+applied-to: [.agents/rules/eval-assertion-discrimination.md]
 session: claude-code
 ---
 
@@ -42,6 +42,11 @@ assertion を外し、prompt で Antigravity を対象にすると書いた eval
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 規則を破る
+- 理由: `.agents/rules/eval-assertion-discrimination.md`「原本と合っているか」は明確にあったが、run の出力があることや自分で書いた原本であることを言い訳にして原本の条件を読み直さなかった
 
 ## 提案
 

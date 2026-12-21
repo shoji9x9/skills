@@ -3,7 +3,7 @@ date: 2026-12-15
 type: doc
 priority: low
 confidence: high
-status: pending
+status: forgotten
 applied-to: []
 session: claude-code
 ---

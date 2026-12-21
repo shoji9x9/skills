@@ -3,8 +3,8 @@ date: 2026-12-13
 type: rule
 priority: low
 confidence: medium
-status: pending
-applied-to: []
+status: rejected
+applied-to: ["rejected: 既存の規約 docs/agent-principles.md が扱う（Issue #1313）"]
 session: claude-code
 ---
 

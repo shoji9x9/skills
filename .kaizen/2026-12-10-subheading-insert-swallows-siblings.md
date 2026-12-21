@@ -3,8 +3,8 @@ date: 2026-12-10
 type: doc
 priority: medium
 confidence: high
-status: pending
-applied-to: []
+status: applied
+applied-to: [.agents/rules/doc-altitude.md]
 session: agy
 ---
 
@@ -36,6 +36,11 @@ KEDB 照合（「見出し」「配下」）で `.kaizen/2026-10-17-section-inse
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 条件で振る舞いを変えたい
+- 理由: 挿入位置の直後から次の同じ階層以上の見出しまでに、見出しの無い兄弟の段落が続くかどうかという観測できる条件で、見出しの配置先を変える必要がある
 
 ## 提案
 
