@@ -3,8 +3,8 @@ date: 2026-12-11
 type: rule
 priority: medium
 confidence: medium
-status: pending
-applied-to: []
+status: applied
+applied-to: [.agents/rules/state-space-and-mutation-proof.md]
 session: claude-code
 ---
 
@@ -37,6 +37,11 @@ KEDB 照合（「レビュー」「指摘」「止めすぎ」と「指摘」「
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 規則を破る
+- 理由: `.agents/rules/state-space-and-mutation-proof.md` §3 を読んでいたが、レビューが安全のために止める条件を求めた場面を例外と見て、通すべき正当な状態を挙げずに止める側のテストだけで終えた
 
 ## 提案
 

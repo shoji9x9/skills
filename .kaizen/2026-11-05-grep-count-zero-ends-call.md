@@ -3,8 +3,8 @@ date: 2026-11-05
 type: rule
 priority: high
 confidence: high
-status: pending
-applied-to: []
+status: applied
+applied-to: [docs/agent-principles.md, docs/agent-workflow.md]
 session: claude-code
 ---
 
@@ -49,6 +49,11 @@ KEDB 照合は「最後の位置」「grep」で行い、このノート（forgo
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 規則を破る
+- 理由: `docs/agent-principles.md`「シェルの書き方」に 0 以外の終了コードを呼び出し全体に残さない規約があったが、件数や一覧の確認用 grep や前の処理が書くファイルの確認を例外と見て末尾に置いた
 
 ## 提案
 

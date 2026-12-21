@@ -3,7 +3,7 @@ date: 2026-12-08
 type: skill
 priority: medium
 confidence: medium
-status: pending
+status: forgotten
 applied-to: []
 session: claude-code
 ---

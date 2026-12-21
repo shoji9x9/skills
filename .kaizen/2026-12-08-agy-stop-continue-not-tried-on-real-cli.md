@@ -3,8 +3,8 @@ date: 2026-12-08
 type: rule
 priority: medium
 confidence: high
-status: pending
-applied-to: []
+status: rejected
+applied-to: ["rejected: 既存の規約 .agents/rules/external-tool-format-verification.md が扱う（Issue #1313）"]
 session: claude-code
 ---
 
