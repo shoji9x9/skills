@@ -99,6 +99,30 @@
       "rule": "version-mention",
       "text": "e2e 0.24.0",
       "reason": "spec-parity を e2e 0.24.0・@e2e-dev/web 0.16.1 で確かめた記録（またはそのバージョンからコピーした値の出典）で、入っているバージョンの記述ではない"
+    },
+    {
+      "file": "scripts/skills/parity-suite/checks/reaction-check-helpers.ts",
+      "rule": "version-mention",
+      "text": "@playwright/test 1.65.2",
+      "reason": "playwright test --list --reporter=json の出力の形を @playwright/test 1.65.2 で実測した記録で、入っているバージョンの記述ではない"
+    },
+    {
+      "file": "skills/parity-suite/references/api-batch.md",
+      "rule": "version-mention",
+      "text": "@playwright/test 1.65.2",
+      "reason": "import.meta を含むモジュール読み込みの失敗を @playwright/test 1.65.2 で確かめた記録。配布先の Playwright はこのリポジトリの宣言と関係しない"
+    },
+    {
+      "file": "skills/parity-suite/references/coverage.md",
+      "rule": "version-mention",
+      "text": "Playwright 1.65.2",
+      "reason": "playwright test --list の出力を Playwright 1.65.2 で確かめた記録。配布先の Playwright はこのリポジトリの宣言と関係しない"
+    },
+    {
+      "file": "skills/parity-suite/scripts/reaction-check.mjs",
+      "rule": "version-mention",
+      "text": "@playwright/test 1.65.2",
+      "reason": "playwright test --list --reporter=json の形式を @playwright/test 1.65.2 で実測した記録。配布先の Playwright はこのリポジトリの宣言と関係しない"
     }
   ]
 }
