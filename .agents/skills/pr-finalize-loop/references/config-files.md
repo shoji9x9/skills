@@ -143,6 +143,8 @@ node "$CFG" append <名前> <キーのパス> '<JSON の値>' --layer repo     #
 /.config/skills/shoji9x9/*.local.jsonc
 ```
 
+`.local.jsonc` が git の追跡対象（`git add -f` で commit されたファイルなど）になっているときは、読み取りも書き込みも止まる。`git rm --cached` で追跡から外してから使う。
+
 gitignore されるファイルは、`git worktree` で作った作業ツリーには入らない。worktree で作業するなら、`.env.local` などと同じように worktree へコピーする。
 
 ## 移行

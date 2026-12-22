@@ -47,7 +47,16 @@
 
 何層もある解決の順序を頭の中でたどると、原本を読む前に設定の名前を推測して「未設定」と判定してしまう。
 実際に、別のツールへ 3 回依頼したことがある。
-着手したら同梱スクリプトを実行し、値と、それがどの層から来たかを報告してから使う。
+着手したら、まず PR の差分と作業ツリーの変更が設定ファイルを変えていないかを確かめる。PR の作業ツリーから設定を読むと、未レビューの PR 自身が `review_tool` を `none` に変えてレビューの条件を外せるからである。
+
+1. PR が変えたファイルを `gh api --paginate repos/<owner>/<repo>/pulls/<番号>/files --jq '.[] | .filename, (.previous_filename // empty)'` で取得する。
+   名前を変えたファイルは変える前の名前も含める。取得できなければ止まる。
+2. 手元で commit していない変更も `git status --porcelain --untracked-files=all -- .config/skills/shoji9x9/` で挙げ、一覧に足す（gitignore 済みの未追跡な `*.local.jsonc` はここに出ない）。コマンドが 0 以外で終わったら止まる。
+3. 一覧に `.config/skills/shoji9x9/common.jsonc`・`common.local.jsonc`・`skills.yml` のどれかがあれば止まる。
+   変えた後の設定でレビューの条件を決めず、変えているファイルを報告する。
+   `pr-finalize-loop` で `rereview_after_reply` を読む場合は、`pr-finalize-loop.jsonc` と `pr-finalize-loop.local.jsonc` も同じ一覧で確かめる。
+
+上の確認を通ったら同梱スクリプトを実行し、値と、それがどの層から来たかを報告してから使う。
 
 ```bash
 # インストール先に合わせて、該当するパスで実行する（--review-tool は pr-finalize-loop だけ）
