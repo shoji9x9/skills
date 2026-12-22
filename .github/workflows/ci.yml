@@ -21,28 +21,6 @@ defaults:
     shell: bash
 
 jobs:
-  supply-chain:
-    name: Supply chain
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-      - name: Lockfile integrity
-        run: pnpm install --frozen-lockfile
-      - name: Verify registry signatures
-        run: pnpm audit signatures
-      # mise のツールが、公開の時刻から minimum_release_age の期間たったか（docs/package-manager.md「mise のツールのバージョンの指定」）。
-      - name: mise release age
-        run: node scripts/gates/supply-chain/check-mise-release-age.ts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_TOKEN: ${{ github.token }}
-
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -296,8 +274,13 @@ jobs:
             exit 1
           fi
 
-  actionlint:
-    name: GitHub Actions lint
+  # 短い検査を 1 つのジョブにまとめる（Issue #1323）。ジョブを分けると、検査と同じくらい時間のかかる準備（checkout と mise）を
+  # ジョブごとに繰り返し、PR ごとに同時に実行するジョブの枠も余計に使う。
+  # 1 つの検査が失敗しても残りの検査を続け、指摘を同じ実行ですべて出す（`!cancelled()`）。使うツールや依存の導入が失敗した検査は飛ばす。
+  # 依存を使わない検査は、依存を入れる前に置く。入れた依存のコードが、検査のツールや対象のファイルを書き換えられないようにする。
+  # Lint に入れないのも同じ理由である。
+  security-checks:
+    name: Security checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -305,18 +288,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # gitleaks が全履歴を走査するため shallow clone を無効化する。
+          fetch-depth: 0
           persist-credentials: false
       - id: mise
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - name: Secret scan (gitleaks)
+        run: gitleaks git --no-banner --redact
       # pinact は pin の検証でタグを GitHub API から取得する。トークンを渡さないと未認証の上限
       # （ランナーの IP で共有される）に当たり、403 で落ちる（実測: PR #536）。
-      - run: pinact run --check
+      - name: Pin check (pinact)
+        if: ${{ !cancelled() && steps.mise.outcome == 'success' }}
+        run: pinact run --check
         env:
           GITHUB_TOKEN: ${{ github.token }}
       # 引数なしの `pinact run --check` は `.github/workflows/**` しか見ない（実測: 未 pin の
       # probe を `skills/*/assets/` に置いても exit 0）。配布スキルに同梱するワークフロー
       # テンプレートは配布先でそのまま使われるので、明示して同じ基準で検査する。
       - name: Pin check (distributed workflow templates)
+        if: ${{ !cancelled() && steps.mise.outcome == 'success' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -330,8 +320,11 @@ jobs:
           printf '検査対象 %s 件:\n' "${#templates[@]}"
           printf '  %s\n' "${templates[@]}"
           pinact run --check "${templates[@]}"
-      - run: actionlint
+      - name: Workflow lint (actionlint)
+        if: ${{ !cancelled() && steps.mise.outcome == 'success' }}
+        run: actionlint
       - name: Policy lint (ghalint)
+        if: ${{ !cancelled() && steps.mise.outcome == 'success' }}
         run: ghalint run
       # セキュリティの検査（テンプレートインジェクション・権限・キャッシュの汚染など）。指摘が 1 件でもあれば失敗する。
       # .github はワークフローと dependabot.yml を含む。配布するワークフローのテンプレートも同じ基準で検査する。
@@ -339,9 +332,6 @@ jobs:
       # 設定と指摘を除外する方法は .github/zizmor.yml と docs/security-scanning.md。
       # GH_TOKEN は、タグの付け替え・既知の脆弱性を持つ Action を調べる検査が GitHub API を読むのに使う。
       - name: Security lint (zizmor)
-        # ツールを入れた後の検査のステップ（pinact・actionlint・ghalint）のどれかが失敗しても、zizmor は実行してセキュリティの指摘を同じ実行で出す。
-        # 検査のステップのうち pinact・actionlint・ghalint は条件を持たないので、前のステップが失敗すると実行されない。
-        # checkout か mise が失敗したときと、ジョブが取り消されたときは実行しない（zizmor が無いか、対象が無いので、別のエラーを足すだけになる）。
         if: ${{ !cancelled() && steps.mise.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -364,19 +354,17 @@ jobs:
           printf 'テンプレート %s 件:\n' "${#templates[@]}"
           printf '  %s\n' "${templates[@]}"
           zizmor --format github .github "${templates[@]}"
-
-  secret-scan:
-    name: Secret scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      # 全履歴を走査するため shallow clone を無効化する。
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-      - name: Gitleaks
-        run: gitleaks git --no-banner --redact
+      - name: Lockfile integrity
+        id: install
+        if: ${{ !cancelled() && steps.mise.outcome == 'success' }}
+        run: pnpm install --frozen-lockfile
+      - name: Verify registry signatures
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm audit signatures
+      # mise のツールが、公開の時刻から minimum_release_age の期間たったか（docs/package-manager.md「mise のツールのバージョンの指定」）。
+      - name: mise release age
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/gates/supply-chain/check-mise-release-age.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
