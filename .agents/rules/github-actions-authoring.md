@@ -53,7 +53,7 @@ description: "GitHub Actions ワークフロー作成・変更時のレビュー
 ## 4. 必須チェックと、CI を実行するイベント
 
 `main` への取り込みには、PR と CI の必須チェックの成功が必要である。
-必須チェックは `Supply chain`・`Lint`・`Unit tests`・`Mutation proof (PR)`・`GitHub Actions lint`・`Secret scan` である。
+必須チェックは `Lint`・`Unit tests`・`Mutation proof (PR)`・`Security checks` である。
 加えて、ルールセットの code scanning の規則が、CodeQL の指摘のある PR のマージを止める。
 
 CI は `pull_request` でだけ実行し、マージ後の `main` への push では実行しない。

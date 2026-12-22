@@ -43,7 +43,7 @@ CI は引数なしで実行する（`pnpm run lint:js`）ので、この範囲�
 lefthook の glob と `format:js*` スクリプトの glob も、この範囲にそろえる。片方だけが狭いと、その拡張子は手元でチェックされず、CI でだけ失敗する。
 
 GitHub Actions は、`actionlint` で構文を、`ghalint` で `permissions`・`timeout-minutes`・`persist-credentials` などの方針をチェックする。
-`ghalint` はリポジトリ全体を読むので pre-commit に入れず、CI の `GitHub Actions lint` だけで実行する。`zizmor` も同じジョブだけで実行する。
+`ghalint` はリポジトリ全体を読むので pre-commit に入れず、CI の `Security checks` ジョブだけで実行する。`zizmor` も同じジョブだけで実行する。
 
 #### 関数の大きさ
 
@@ -388,9 +388,9 @@ Hook は、実行を始めたツールが失敗したときと、worktree の隔
 `agy` の `run_command` は、コマンドが 0 以外で終わっても `error` を空にするので、変換の処理は `result` の文の「Command exited with code <0 以外>.」で失敗を見分ける。
 `run_command` は `Bash` に変換し、ほかのツールは `agy` の名前のまま渡すので、`tool` で絞った行は `run_command` の失敗にだけ当たる。
 
-シークレットの走査は `gitleaks` で行う。pre-commit は staged の差分を（`gitleaks git --staged`）、CI はリポジトリ全体と全履歴を（`Secret scan` ジョブ、`fetch-depth: 0`）走査する。
+シークレットの走査は `gitleaks` で行う。pre-commit は staged の差分を（`gitleaks git --staged`）、CI はリポジトリ全体と全履歴を（`Security checks` ジョブ、`fetch-depth: 0`）走査する。
 
-mise のツールが公開から `minimum_release_age` の期間たったかは、CI の `Supply chain` ジョブで `scripts/gates/supply-chain/check-mise-release-age.ts` が確かめる。
+mise のツールが公開から `minimum_release_age` の期間たったかは、CI の `Security checks` ジョブで `scripts/gates/supply-chain/check-mise-release-age.ts` が確かめる。
 公開の時刻を取得するのに mise と GitHub の API を呼ぶので、pre-commit では実行しない。仕組みは [`package-manager.md`](package-manager.md)「mise のツールのバージョンの指定」にある。
 
 どのファイルにどのフォーマッタを当てるかは、`lefthook.yml` の glob と `package.json` の `format:*` で決める。「リントと整形」の表はその要約で、ツールが扱える範囲の上限ではない。
