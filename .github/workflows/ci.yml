@@ -162,14 +162,29 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # 下の判定が PR のベースとの差分を取る。
+          fetch-depth: 0
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      # テストの結果を変えない文書だけの PR では、本体（下の 3 つのステップ）を飛ばして成功で終える（Issue #1322）。
+      # ジョブの `if` やワークフローの `paths` では止めない。`paths` で起動しないと、必須チェックが待ちのまま残る。
+      # `run=false` と出たときだけ飛ばす。判定のステップが失敗すると出力が空になり、本体を実行する。
+      # 依存を入れる前に起動するので、判定のスクリプトは外部のパッケージを import しない。
+      - name: Decide whether to run the tests (documents only or not)
+        id: scope
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/coverage/unit-tests-scope.ts --changed-since "origin/${BASE_REF}" | tee -a "${GITHUB_OUTPUT}"
       - run: pnpm install --frozen-lockfile
+        if: steps.scope.outputs.run != 'false'
       # テスト全体をカバレッジ付きで実行し、ファイルごとの値を閾値と比べる（docs/testing.md「カバレッジ」）。
       # テストが失敗したときも、閾値を下回ったときも失敗する。
       - name: Unit tests and coverage (vitest + c8)
+        if: steps.scope.outputs.run != 'false'
         run: pnpm run test:coverage
       # 複雑なのにテストが通っていない関数（CRAP）。上の測定が残す V8 の記録（node_modules/.cache/coverage/v8）を渡す。既存の指摘は .config/fallow/crap-baseline.json。
       - name: CRAP (fallow health with coverage)
+        if: steps.scope.outputs.run != 'false'
         run: pnpm run lint:crap
 
   # ミューテーションテスト（検査の検出能力の再実行）。Lint・Unit tests から独立したジョブにして並べて実行する
