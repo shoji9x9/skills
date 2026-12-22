@@ -185,23 +185,52 @@ jobs:
   # 1 宣言だけで timeout に届く。宣言を単位に所要時間の見積もりで均して割り当て、基準 run を宣言ごとに
   # 1 つのシャードでだけ実行する（1 シャードの目安を超える重い宣言だけは変異で分け、分けた一部ごとに実行する。分け方は `check-mutation-proof.ts` の `assignShard`）。変異による作業ツリーの書き換えは
   # ジョブ（ランナー）ごとに隔離されるので、並列実行のためのロックは要らない。
-  # 分割数は matrix の要素数だけで決まる（`strategy.job-total` を渡す。数を 2 箇所に書かない）。
+  # シャードの数は、計画のジョブ（mutation-proof-plan）が差分に当たる変異の所要時間の見積もりから決め、当たる変異が無ければ 1 本も起動しない（Issue #1321）。
+  # 分割数は、そこで決めた matrix の要素数だけで決まる（`strategy.job-total` を渡す。数を 2 箇所に書かない）。
   #
   # 起動の条件に push を戻したときも、push では測らない。その差分は PR 側で測り終えており、基点となる
   # 前の SHA は force-push や初回 push で欠けることがある（欠けたら判定できないので失敗にする）。
   # そのため、下の `github.event_name == 'pull_request'` の条件は、push を外した後も残す。
+  mutation-proof-plan:
+    name: Mutation proof (PR) plan
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # 差分選択（`--changed-since origin/<base>`）が基点の ref を要求する。
+          fetch-depth: 0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - run: pnpm install --frozen-lockfile
+      # 差分を取れないときと、`shards=` の行が出ないときは、このステップが失敗する（shell: bash は pipefail を有効にする）。
+      # 失敗すると、下の集約ジョブも失敗する。
+      # 上限を変えたら、シャードの timeout を 1 シャードぶんの実測（mutation-proof.yml のコメント）で見直す。
+      - name: Decide the shards (specs touched by this diff)
+        id: plan
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          node scripts/mutation/check-mutation-proof.ts --changed-since "origin/${BASE_REF}" --plan-shards 12 | tee "${RUNNER_TEMP}/plan.log"
+          grep '^shards=' "${RUNNER_TEMP}/plan.log" >>"${GITHUB_OUTPUT}"
+
   mutation-proof-shard:
     name: Mutation proof (PR) shard ${{ matrix.shard }}
-    if: github.event_name == 'pull_request'
+    needs: [mutation-proof-plan]
+    if: github.event_name == 'pull_request' && needs.mutation-proof-plan.outputs.shards != '[]'
     runs-on: ubuntu-latest
     strategy:
       # 1 つの赤で他のシャードを止めない（どの変異が実証できないかを一度に出す）。
       fail-fast: false
       matrix:
-        # 分割数を変えたら、下の timeout を 1 シャードぶんの実測（mutation-proof.yml のコメント）で見直す。
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: ${{ fromJSON(needs.mutation-proof-plan.outputs.shards) }}
     # 上限は**最悪ケース**で決める。ランナーを触った PR は全宣言へ広がるので、最悪ケースは全宣言を
-    # この分割数で割った 1 シャードぶん（実測値は `.github/workflows/mutation-proof.yml` のコメント）。変異が増える前提で余裕を取る。
+    # 分割数の上限で割った 1 シャードぶん（実測値は `.github/workflows/mutation-proof.yml` のコメント）。変異が増える前提で余裕を取る。
     timeout-minutes: 20
     permissions:
       contents: read
@@ -222,20 +251,31 @@ jobs:
 
   # 必須チェックの名前（`Mutation proof (PR)`）は集約ジョブで維持する。ルールセットはこの名前を要求し、
   # シャードの名前（分割数で変わる）を要求しない。**シャードが 1 本でも成功以外（失敗・中止・スキップ）なら落とす**。
+  # シャードのスキップを成功として扱うのは、計画のジョブが成功し、当たる変異が無い（`[]`）と出したときだけである。
   # `always()` が無いと、シャードが落ちたときこのジョブ自体がスキップになり、スキップは必須チェックを満たしてしまう。
   mutation-proof:
     name: Mutation proof (PR)
     if: always() && github.event_name == 'pull_request'
-    needs: [mutation-proof-shard]
+    needs: [mutation-proof-plan, mutation-proof-shard]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
       - name: All shards succeeded
         env:
+          PLAN_RESULT: ${{ needs.mutation-proof-plan.result }}
+          SHARDS: ${{ needs.mutation-proof-plan.outputs.shards }}
           RESULT: ${{ needs.mutation-proof-shard.result }}
         run: |
-          echo "シャードの結果: ${RESULT}"
+          echo "計画の結果: ${PLAN_RESULT}、シャード: ${SHARDS}、シャードの結果: ${RESULT}"
+          if [ "${PLAN_RESULT}" != "success" ]; then
+            echo "シャードの数を決めるジョブが成功していない（${PLAN_RESULT}）。Mutation proof (PR) plan のログを確かめる" >&2
+            exit 1
+          fi
+          if [ "${SHARDS}" = "[]" ] && [ "${RESULT}" = "skipped" ]; then
+            echo "この差分に当たる変異は無い"
+            exit 0
+          fi
           if [ "${RESULT}" != "success" ]; then
             echo "ミューテーションテストのシャードが成功していない（${RESULT}）。各シャードのログを確かめる" >&2
             exit 1
