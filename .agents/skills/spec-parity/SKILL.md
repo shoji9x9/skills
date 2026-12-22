@@ -1,6 +1,6 @@
 ---
 argument-hint: <suite|verify> [--feature <slug>] [--target <name>] [--autonomous]
-description: 仕様を変えないアプリケーションリプレイスで、UI のスタイルを現行に合わせない方針（replace-strategy の style_policy が free）のときに、parity-suite と parity-diff の代わりに画面のある機能・横断 API・バッチを確かめる姉妹スキル。suite は現行に対して e2e のスイート（操作・状態・role ごとの assertion）を作り、故障注入で強度を確かめ、操作中のエラーの基準と現行が保証する幅を記録する。verify は新側だけを確かめ、スイート・横のはみ出し・操作中のエラーをツールで、デザインの点検と人による確認を承認の記録で判定し、要対応を parity-replace へ差し戻す。画面を現行と比べない。1 回で 1 機能。style_policy が free でない・e2e が無い・前提が無いときは止まる。「スタイルは自由でリプレイスを確かめて」「spec-parity」や suite / verify を伴う依頼で発動する。
+description: 仕様を変えないアプリケーションリプレイスで、UI のスタイルを現行に合わせない方針（replace-strategy の style_policy が free）のときに、parity-suite と parity-diff の代わりに画面のある機能・横断 API・バッチを確かめる姉妹スキル。suite は現行に e2e スイート（操作・状態・role 別 assertion）を作り、故障注入で強度を確かめ、操作中のエラー・保証する幅・性能の基準を記録する。verify は新側を、スイート・横のはみ出し・性能（現行基準と比較）・操作中のエラーはツールで、デザイン点検と人の確認は承認記録で判定し、要対応を parity-replace へ差し戻す。見た目は現行と比べない。1 回で 1 機能。style_policy が free でない・e2e が無い・前提が無いときは止まる。「スタイルは自由でリプレイスを確かめて」「spec-parity」や suite / verify を伴う依頼で発動する。
 license: MIT
 name: spec-parity
 ---
@@ -10,7 +10,7 @@ name: spec-parity
 
 - 合否はロケータと assertion で決定論的に書く。LLM に「差分があるか」を聞かない。操作は、自然文の目的（`agent.act`）で書いてもよい。
 - 現行と新側の画面は比べない。スクリーンショットと計算後スタイルは、比較のために採らない。確かめるための画面の記録は、人による確認のために採ってよい。
-- 見た目が自由になった分、横のはみ出し・操作中のエラー・デザインの点検・人による確認で、新側に違和感や不具合が出ていないかを確かめる。
+- 見た目が自由になった分、横のはみ出し・性能・操作中のエラー・デザインの点検・人による確認で、新側に違和感や不具合が出ていないかを確かめる。
 - 1 回の実行で扱うのは 1 機能である。このスキルは新側を直さない。要対応は `parity-replace` へ差し戻す。
 
 ## 使い方
@@ -22,8 +22,8 @@ spec-parity verify [--feature <slug>] [--target <name>] [--autonomous]
 
 | モード | 対象の側 | 内容 |
 |---|---|---|
-| `suite` | 現行（`targets` の `side: current`） | 現行に対して e2e のスイートを作って通し、故障注入で強度を確かめ、操作中のエラーの基準と、現行が保証している幅を記録する |
-| `verify` | 新側（`targets` の `side: new`） | 新側だけを確かめる。スイート・横のはみ出し・操作中のエラー・デザインの点検・人による確認を記録し、収束を判定する |
+| `suite` | 現行（`targets` の `side: current`） | 現行に対して e2e のスイートを作って通し、故障注入で強度を確かめ、操作中のエラーの基準・現行が保証している幅・性能の基準を記録する |
+| `verify` | 新側（`targets` の `side: new`） | 新側だけを確かめる。スイート・横のはみ出し・性能（現行の基準と比べる）・操作中のエラー・デザインの点検・人による確認を記録し、収束を判定する |
 
 - `slug` は `.replace/features.md` が採番したものを使い、自分では採番しない。省いたときは、features.md の機能一覧・横断 API リソース・バッチの未着手の行から対話で選ぶ。
 - 対象は、features.md の機能一覧の行（画面のある機能。成果物の `mode: feature`）と、横断 API リソースとバッチの行（`mode: api-resource`・`mode: batch`）である。
