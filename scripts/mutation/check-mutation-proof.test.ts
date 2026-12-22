@@ -1605,6 +1605,51 @@ describe.concurrent("--shard", () => {
     expect(res.out).toContain(`分割: ${relative(repoRoot, a)}（13 変異）を 4 個に分ける`);
   });
 
+  test.each([
+    // 1 回 10 秒で 2 変異は 30 秒。1 シャードで目標（120 秒）に収まる。
+    ["少数の変異は 1 シャード", { count: 2, seconds: 10 }, "[1]"],
+    // 1 回 10 秒で 11 変異は 120 秒（目標ちょうど）、12 変異は 130 秒（目標を超える）。
+    ["見積もりが目標ちょうどなら増やさない", { count: 11, seconds: 10 }, "[1]"],
+    ["見積もりが目標を超えたら増やす", { count: 12, seconds: 10 }, "[1,2]"],
+    // 1 変異は分けられない（400 秒）ので、増やしても速くならない。
+    ["分けられない変異は、目標を超えても増やさない", { count: 1, seconds: 200 }, "[1]"],
+    // 1 回 100 秒で 40 変異（4100 秒）は、上限まで増やしても目標に収まらない。
+    ["上限を超えない", { count: 40, seconds: 100 }, "[1,2,3,4]"],
+  ])("--plan-shards は %s", async (_label, { count, seconds }, expected) => {
+    const a = specOf("A", count);
+    const res = await runRunner(a, "--plan-shards", "4", durations({ [a]: seconds }));
+    expect(res.status, res.out).toBe(0);
+    expect(res.stdout.match(/^shards=.*$/gm), res.out).toEqual([`shards=${expected}`]);
+    expect(res.out, "--plan-shards なのに測った").not.toMatch(/^(PASS|FAIL|baseline:)/m);
+  });
+
+  test("--plan-shards は、差分に当たる宣言が無ければ空の配列を出す", async () => {
+    const res = await runRunner("--changed-since", "origin/main", "--plan-shards", "4", {
+      MUTATION_PROOF_CHANGED_FILES: "docs/skill-development.md",
+    });
+    expect(res.status, res.out).toBe(0);
+    expect(res.stdout).toMatch(/^shards=\[\]$/m);
+  });
+
+  test("--plan-shards は、差分を取れなければ shards を出さずに exit 2", async () => {
+    const res = await runRunner("--changed-since", "no-such-ref-for-test", "--plan-shards", "4");
+    expect(res.status, res.out).toBe(2);
+    expect(res.stdout).not.toContain("shards=");
+  });
+
+  test.each([
+    [["--plan-shards", "0"], "1〜256 の整数"],
+    [["--plan-shards", "257"], "1〜256 の整数"],
+    [["--plan-shards", "x"], "1〜256 の整数"],
+    [["--plan-shards"], "1〜256 の整数"],
+    [["--plan-shards", "4", "--shard", "1/2"], "併用しない"],
+    [["--plan-shards", "4", "--list"], "併用しない"],
+  ])("%j は exit 2", async (args, message) => {
+    const res = await runRunner(...args);
+    expect(res.status, res.out).toBe(2);
+    expect(res.out).toContain(message);
+  });
+
   test("--list はロックを取らない（測定の実行中でも割り当てを確かめられる）", async () => {
     // 生きているプロセス（このテストの親）が持つロックを置く。測る実行なら「別の実行」で止まる。
     const lock = join(lockDir, `held-${++durationsSeq}.lock`);

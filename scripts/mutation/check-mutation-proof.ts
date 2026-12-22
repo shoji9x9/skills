@@ -25,6 +25,9 @@
 //   node scripts/mutation/check-mutation-proof.ts --shard 2/4         # 選んだ変異を 4 分割した 2 番目だけを見る。
 //                                                                     # CI の並列実行に使う。分け方は `assignShard` にある。
 //   node scripts/mutation/check-mutation-proof.ts --list --shard 2/4  # 測る変異を出して、測らずに終わる（割り当ての確認用）。
+//   node scripts/mutation/check-mutation-proof.ts --changed-since origin/main --plan-shards 12
+//     起動するシャードの番号を `shards=[1,2,...]` で出して、測らずに終わる（上限 12）。
+//     CI がシャードを起動する前に使う。決め方は `planShardCount` にある。
 //
 // **全件の実行は重い。** 1 変異ごとに、対象のテストファイルを 1 回実行する。
 // ランナー自身を変異させる宣言（テストが入れ子で runner を起動する）が、全体の時間の 3 分の 2 を占める。
@@ -155,6 +158,8 @@ type Durations = { defaultSeconds: number; seconds: Map<string, number> };
 type Estimate = { plan: Plan; specRel: string; perRun: number; cost: number };
 /** `--shard` で割り当てる単位。宣言 1 件か、重い宣言を変異で分けた一部。 */
 type Piece = { plan: Plan; mutations: Mutation[]; cost: number };
+/** 1 つのシャードに割り当てた分と、その見積もりの合計（秒）。 */
+type Shard = { load: number; pieces: Piece[] };
 /** `settleTarget` の分類。 */
 type SettleState = "mutated" | "original" | "removed" | "foreign" | "unrestored";
 /** テストファイルを 1 回実行した結果（`runTests`）。 */
@@ -640,17 +645,19 @@ function parseArgs(argv: string[]) {
   let changedSince: string | null = null;
   let shard: { index: number; total: number } | null = null;
   let list = false;
+  let planMax: number | null = null;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--only") {
       only = parseOnly(argv[++i]);
     } else if (arg === "--changed-since") {
-      changedSince = argv[++i] ?? "";
-      if (!changedSince) die("--changed-since に ref がない");
+      changedSince = parseChangedSince(argv[++i]);
     } else if (arg === "--list") {
       list = true;
     } else if (arg === "--shard") {
       shard = parseShard(argv[++i]);
+    } else if (arg === "--plan-shards") {
+      planMax = parsePlanMax(argv[++i]);
     } else if (arg === "--help" || arg === "-h") {
       printUsage();
     } else if (arg.startsWith("-")) {
@@ -659,7 +666,30 @@ function parseArgs(argv: string[]) {
       files.push(arg);
     }
   }
-  return { files, only, changedSince, shard, list };
+  rejectWithPlan(planMax, shard !== null || list);
+  return { files, only, changedSince, shard, list, planMax };
+}
+
+/** `--plan-shards` は、分けた後の指定（`--shard`・`--list`）と併用しない。 */
+function rejectWithPlan(planMax: number | null, combined: boolean) {
+  if (planMax !== null && combined) {
+    die("--plan-shards と --shard・--list は併用しない（シャード数を決める前の指定である）");
+  }
+}
+
+/** `--plan-shards` の値（シャード数の上限）を読む。GitHub Actions の matrix が作れるジョブの数（256）までにする。 */
+function parsePlanMax(value: string | undefined): number {
+  const max = Number(value);
+  if (!/^[1-9]\d*$/.test(value ?? "") || max > 256) {
+    die(`--plan-shards はシャード数の上限を 1〜256 の整数で指定する: ${value ?? "(値がない)"}`);
+  }
+  return max;
+}
+
+/** `--changed-since` の値（ref）を読む。 */
+function parseChangedSince(value: string | undefined): string {
+  if (!value) die("--changed-since に ref がない");
+  return value;
 }
 
 /** `--only` の値（カンマ区切りの id）を読む。 */
@@ -672,7 +702,7 @@ function parseOnly(value: string | undefined): Set<string> {
 
 function printUsage(): never {
   console.log(
-    "usage: node scripts/mutation/check-mutation-proof.ts [<spec.json>...] [--only <id,...>] [--changed-since <ref>] [--shard <i>/<N>] [--list]",
+    "usage: node scripts/mutation/check-mutation-proof.ts [<spec.json>...] [--only <id,...>] [--changed-since <ref>] [--shard <i>/<N>] [--list] [--plan-shards <max>]",
   );
   process.exit(0);
 }
@@ -695,8 +725,8 @@ function parseShard(value: string | undefined): { index: number; total: number }
 }
 
 /**
- * 宣言ごとの、テストファイルを 1 回実行する秒数の見積もり（`--shard` の割り当てにだけ使う）。
- * `scripts/mutation/mutation-durations.json` が持つ。見積もりが古くても、シャードの所要時間の釣り合いが悪くなるだけで、
+ * 宣言ごとの、テストファイルを 1 回実行する秒数の見積もり（`--shard` の割り当てと、`--plan-shards` のシャード数の決定にだけ使う）。
+ * `scripts/mutation/mutation-durations.json` が持つ。見積もりが古くても、シャードの数と所要時間の釣り合いが悪くなるだけで、
  * 測る変異の集合は変わらない（どの変異も、ちょうど 1 つのシャードに入る）。
  * どのシャードも同じ見積もりから同じ割り当てを計算するので、読めない・不正な見積もりは前提の誤り（exit 2）にする。
  * `MUTATION_PROOF_DURATIONS` で差し替えられる（**テスト用の seam**。使ったら必ず出力する）。
@@ -756,25 +786,75 @@ function assignShard(
   durations: Durations,
 ): Mutation[][] {
   const whole = estimatePlans(plans, durations);
-  const budget = whole.reduce((sum, { cost }) => sum + cost, 0) / shard.total;
-  const pieces = splitPieces(whole, budget, shard);
-  // 見積もりが同じものは、作った順（宣言の並びと、分けた一部の順）を保つ（sort は安定）。宣言の並びはどのシャードも同じなので、
-  // パスやロケールで比べ直さない（`localeCompare` は LANG で、絶対パスは worktree ごとに変わる）。
-  const order = (a: Piece, b: Piece) => b.cost - a.cost;
-  const loads: number[] = Array.from({ length: shard.total }, () => 0);
-  const mine = new Set<Mutation>();
-  for (const piece of [...pieces].sort(order)) {
-    let target = 0;
-    for (let i = 1; i < loads.length; i++) if (loads[i] < loads[target]) target = i;
-    loads[target] += piece.cost;
-    if (target === shard.index - 1) for (const m of piece.mutations) mine.add(m);
+  const shards = distribute(whole, shard.total);
+  const pieces = shards.flatMap((s) => s.pieces);
+  for (const { plan, specRel } of whole) {
+    const parts = pieces.filter((p) => p.plan === plan).length;
+    if (parts > 1) {
+      console.log(`分割: ${specRel}（${plan.targeted.length} 変異）を ${parts} 個に分ける`);
+    }
   }
+  const loads = shards.map(({ load }) => load);
+  const mine = new Set(shards[shard.index - 1].pieces.flatMap(({ mutations }) => mutations));
   console.log(
     // 全体は、分けた一部の基準 run を含めた合計（シャードの見積もりの合計と一致する）。
     `見積もり: 全体 ${loads.reduce((sum, load) => sum + load, 0).toFixed(0)} 秒、このシャード ${loads[shard.index - 1].toFixed(0)} 秒` +
       `（最大のシャード ${Math.max(...loads).toFixed(0)} 秒）`,
   );
   return plans.map((plan) => plan.targeted.filter((m) => mine.has(m)));
+}
+
+/** 宣言を `total` 個のシャードに分けた結果を、シャードの番号順に返す（分け方は `assignShard` の説明にある）。 */
+function distribute(whole: Estimate[], total: number): Shard[] {
+  // 見積もりが同じものは、作った順（宣言の並びと、分けた一部の順）を保つ（sort は安定）。宣言の並びはどのシャードも同じなので、
+  // パスやロケールで比べ直さない（`localeCompare` は LANG で、絶対パスは worktree ごとに変わる）。
+  const order = (a: Piece, b: Piece) => b.cost - a.cost;
+  const shards = Array.from({ length: total }, (): Shard => ({ load: 0, pieces: [] }));
+  for (const piece of splitPieces(whole, total).sort(order)) {
+    let target = shards[0];
+    for (const shard of shards) if (shard.load < target.load) target = shard;
+    target.load += piece.cost;
+    target.pieces.push(piece);
+  }
+  return shards;
+}
+
+/**
+ * PR の CI で、1 シャードが変異を測る時間の目標（秒）。
+ * 1 シャードの準備（checkout・mise・依存の導入）は CI の実測で 15〜20 秒かかる。目標をそれより十分に長くし、準備のためだけのジョブを増やさない。
+ */
+const SHARD_TARGET_SECONDS = 120;
+
+/**
+ * 起動するシャードの数を決める。最大のシャードの見積もりが目標（`SHARD_TARGET_SECONDS`）に収まる最小の数にする。
+ * `max` まで増やしても収まらなければ、最大のシャードの見積もりが最も小さくなる数のうち、最小のものにする
+ * （1 件の変異が目標を超える宣言では、それ以上増やしても速くならない）。
+ * 見積もりが誤っていても、測る変異の集合は変わらない。ただし、見積もりが実際の 10 分の 1 ほどまで短いと、シャードが足りず、
+ * ci.yml のシャードの timeout に届いて必須チェックが失敗する。そのときは見積もりを更新する。
+ */
+function planShardCount(plans: Plan[], max: number, durations: Durations): number {
+  const whole = estimatePlans(plans, durations);
+  let best = { count: 1, worst: Infinity };
+  for (let count = 1; count <= max; count++) {
+    const worst = Math.max(...distribute(whole, count).map(({ load }) => load));
+    if (worst < best.worst) best = { count, worst };
+    if (worst <= SHARD_TARGET_SECONDS) break;
+  }
+  const mutations = plans.reduce((n, p) => n + p.targeted.length, 0);
+  console.log(
+    `選んだ変異 ${mutations} 件を ${best.count} シャードで測る（上限 ${max}、最大のシャードの見積もり ${best.worst.toFixed(0)} 秒）`,
+  );
+  return best.count;
+}
+
+/**
+ * 起動するシャードの番号を、GitHub Actions の matrix に渡す JSON の配列で出す。
+ * 差分に当たる宣言が無ければ（`specs` が null）、空の配列にする。
+ */
+function printShards(specs: Spec[] | null, only: Set<string> | null, max: number) {
+  const count =
+    specs === null ? 0 : planShardCount(buildPlans(specs, only).plans, max, loadDurations());
+  console.log(`shards=${JSON.stringify(Array.from({ length: count }, (_, i) => i + 1))}`);
 }
 
 /**
@@ -804,24 +884,20 @@ function estimatePlans(plans: Plan[], durations: Durations): Estimate[] {
 }
 
 /**
- * 1 シャードの目安 `budget` を超える宣言を、変異で分けた一部にする（分け方は `assignShard` の説明にある）。
+ * 1 シャードの目安（全体の見積もり ÷ `total`）を超える宣言を、変異で分けた一部にする（分け方は `assignShard` の説明にある）。
  * 目安に収まる宣言は、1 つの一部のまま返す。
  */
-function splitPieces(
-  whole: Estimate[],
-  budget: number,
-  shard: { index: number; total: number },
-): Piece[] {
+function splitPieces(whole: Estimate[], total: number): Piece[] {
+  const budget = whole.reduce((sum, { cost }) => sum + cost, 0) / total;
   const pieces: Piece[] = [];
-  for (const { plan, specRel, perRun, cost } of whole) {
+  for (const { plan, perRun, cost } of whole) {
     const n = plan.targeted.length;
     // 一部に入れられる変異の数（基準 run の 1 回分を除く）。t が目安の半分を超えるときも、1 件ずつには分ける。
     // シャードの数より多くは分けない。余った一部は同じシャードに入って 1 回の基準 run にまとまるので速くならず、
     // 見積もり（loads）だけが基準 run を一部の数だけ数えて偏る
     // （宣言が 1 件だけ選ばれた PR では、目安がその宣言の 1/N になり、上限が無いと変異の数まで分けてしまう）。
     const perPart = Math.max(1, Math.floor(budget / perRun) - 1);
-    const parts = cost > budget ? Math.min(n, shard.total, Math.ceil(n / perPart)) : 1;
-    if (parts > 1) console.log(`分割: ${specRel}（${n} 変異）を ${parts} 個に分ける`);
+    const parts = cost > budget ? Math.min(n, total, Math.ceil(n / perPart)) : 1;
     for (let part = 0, start = 0; part < parts; part++) {
       // 先頭の (n % parts) 個に 1 件ずつ多く持たせる。
       const size = Math.floor(n / parts) + (part < n % parts ? 1 : 0);
@@ -1510,12 +1586,12 @@ function judgeRun(mutation: Mutation, run: RunResult): ProveResult {
 }
 
 /**
- * 測る前に作業ツリーを整える。`--list` 以外は、ロックを取ってから、前回の中断で残った変異を戻す。
- * `--list` は作業ツリーに触れない（ロックを取らず、前回の中断で残った変異も戻さない）。測定の実行中でも割り当てを確かめられる。
+ * 測る前に作業ツリーを整える。測る実行は、ロックを取ってから、前回の中断で残った変異を戻す。
+ * 測らない実行（`--list` と `--plan-shards`）は作業ツリーに触れない（ロックを取らず、前回の中断で残った変異も戻さない）。測定の実行中でも割り当てを確かめられる。
  * ただし、そのときは変異が入ったままのファイル（このランナー自身を含む）を読んでいる可能性があるので、知らせる。
  */
-function prepareWorkTree(list: boolean) {
-  if (!list) {
+function prepareWorkTree(measure: boolean) {
+  if (measure) {
     // 宣言の検証より先にロックを取る（並行実行が互いのファイルを読むのを防ぐ）。
     takeLock();
     // 前回が中断されて変異が残っていれば、測る前に戻す（残った変異を基準 run が測らないため）。
@@ -1676,7 +1752,7 @@ function isDrifted(perRun: number, estimate: number, runs: number): boolean {
 /**
  * 1 回の実行の秒数（基準 run を含めた回数で割る）が見積もりからずれていたら（`isDrifted`）、そのことを宣言のパスと一緒に出力して true を返す。
  * 行だけでどの宣言かが分かるので、週次の全件の run の後に `update-mutation-durations.ts` がこの行を集めて結果に出す（Issue #1077）。
- * 見積もりは `--shard` の割り当てにだけ使うので、`--shard` の無い実行（durations が無い）では比べない。
+ * 測る実行で見積もりを使うのは `--shard` の割り当てだけなので、`--shard` の無い実行（durations が無い）では比べない。
  */
 function reportDrift(
   { spec, count, seconds }: Omit<Timing, "drifted">,
@@ -1741,20 +1817,25 @@ function printTimings(timings: Timing[], compared: boolean) {
   }
 }
 
+/** 測る変異を 1 行に 1 件ずつ出す（基準 run も変異も実行しない）。 */
+function printList(plans: Plan[]) {
+  for (const { spec, targeted } of plans) {
+    for (const m of targeted) console.log(`LIST ${relative(repoRoot, spec.specPath)} ${m.id}`);
+  }
+}
+
 async function main() {
-  const { files, only, changedSince, shard, list } = parseArgs(process.argv.slice(2));
-  prepareWorkTree(list);
+  const { files, only, changedSince, shard, list, planMax } = parseArgs(process.argv.slice(2));
+  prepareWorkTree(!list && planMax === null);
   const specs = selectSpecs(files, changedSince);
+  if (planMax !== null) return printShards(specs, only, planMax);
   if (specs === null) return;
   const { plans, skipped } = buildPlans(specs, only);
   const durations = shard ? loadDurations() : undefined;
   if (shard && durations && !applyShard(plans, shard, durations)) return;
 
   if (list) {
-    // 測る変異を 1 行に 1 件ずつ出して終わる（基準 run も変異も実行しない）。
-    for (const { spec, targeted } of plans) {
-      for (const m of targeted) console.log(`LIST ${relative(repoRoot, spec.specPath)} ${m.id}`);
-    }
+    printList(plans);
     return;
   }
 
