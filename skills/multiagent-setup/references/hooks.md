@@ -57,14 +57,23 @@ Antigravity（CLI の `agy` とデスクトップアプリ）は、`.agents/hook
   {
     "<Hook の名前>": {
       "PreToolUse": [
-        { "matcher": "run_command", "hooks": [{ "type": "command", "command": "bash \"$(git rev-parse --show-toplevel)/.agents/hooks/scripts/pre-tool.sh\"" }] }
+        {
+          "matcher": "run_command",
+          "hooks": [
+            {
+              "type": "command",
+              "command": "s=\"./hooks/scripts/pre-tool.sh\"; if [ -f \"$s\" ]; then bash \"$s\"; else printf '{\"decision\":\"deny\",\"reason\":\"hook script missing: %s\"}\\n' \"$s\"; fi"
+            }
+          ]
+        }
       ]
     }
   }
   ```
 
-- Hook のコマンドは、プロジェクトのルートを作業ディレクトリにして実行されるとは限らない。スクリプトのパスは、`git rev-parse --show-toplevel` などでルートから決める。
-  `agy` 1.5.26 では、相対パスのスクリプトを見つけられずに Hook が失敗したとき、ツールの呼び出しは止まらずに実行された。
+- Hook のコマンドは、プロジェクトのルートではなく `hooks.json` のあるディレクトリ（`.agents/`）を作業ディレクトリにして実行される（`agy` 1.5.30 で実測した）。
+  `.agents/` の下のスクリプトは `./hooks/...` や `./skills/...`、プロジェクトのルート直下のスクリプトは `../scripts/...` のように、`hooks.json` の位置からの相対パスで書く。実行時の作業ディレクトリから `git rev-parse --show-toplevel` でルートを導かない。
+  `agy` 1.5.26 では、スクリプトを見つけられずに Hook が失敗したとき、ツールの呼び出しは止まらずに実行された。`PreToolUse` では上の例のようにスクリプトの存在を確かめ、無ければ stdout の `{"decision":"deny","reason":"..."}` で止める。
 - 入力の欄名が違う。ツール名は `toolCall.name`（`run_command`・`read_file` など）、コマンドは `toolCall.args.CommandLine` に入る。Claude Code の `tool_name`・`tool_input` は無い。
 - ツールの呼び出しを止めるのは、stdout の `{"decision":"deny","reason":"..."}` だけである。`agy` 1.5.26 では、終了コード 2 と stderr を出しても呼び出しは止まらず、エラーにもならなかった。
 - `PostToolUse` の出力は `{}` だけで、エージェントに文を渡せない。`run_command` が 0 以外で終わっても入力の `error` は空で、終了コードは `result` の文（`Command exited with code 2.` など）にだけ入る。

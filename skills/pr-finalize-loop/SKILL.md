@@ -65,7 +65,7 @@ pr-finalize-loop <PR URL> [--max-iterations <N>] [--wait-ci-before-review] [--re
 
 push の後などに再レビューを依頼する AI レビュアーは、CLI のオプションと、設定ファイルの 3 つの層（このリポジトリの自分だけ・自分のすべてのリポジトリ・リポジトリの全員）から選ぶ。
 選ぶ順序と、ツールごとの依頼の方法と成立の確かめ方は、[`references/review-tool.md`](references/review-tool.md) にある。
-依頼先は同梱のスクリプト `scripts/resolve-review-tool.sh` で決め、値と、それがどの層（cli・local・user・repo・default）から来たかを報告してから使う。
+着手したら、まず PR の差分と作業ツリーの変更が設定ファイルを変えていないかを確かめる（[`references/review-tool.md`](references/review-tool.md)「解決は同梱スクリプトで行う」）。そのうえで同梱のスクリプト `scripts/resolve-review-tool.sh` で依頼先を決め、値と出所の層（cli・local・user・repo・default）を報告してから使う。
 決める順序を推測すると層を取り違え、設定してある値を「未設定」と判定して、別のツールに依頼してしまう。手順は [`references/review-tool.md`](references/review-tool.md) にある。
 
 値は `copilot`・`claude-code`・`claude-code-action`・`codex`・`local`・`none` のどれかである。
@@ -82,7 +82,7 @@ push の後などに再レビューを依頼する AI レビュアーは、CLI �
 push せずに返信・解決・スレッドの外への対応の記録だけをした反復で再レビューを依頼するかは、引数 `--rereview-after-reply <true|false>` か、設定 `pr-finalize-loop` の `rereview_after_reply` で決める。
 値は、引数、人ごと・リポジトリ限定の層（`pr-finalize-loop.local.jsonc`）、人ごとの層、リポジトリの層（`pr-finalize-loop.jsonc`）の順に探す。どこにも無ければ `true` を使う。
 層と置き場所の決まりは [`references/config-files.md`](references/config-files.md) に、キーの定義は同梱のスキーマ `config-schemas/pr-finalize-loop.schema.json` にある。
-着手する前の必須の前提と PR の持ち主を確かめ、`review_tool` を決めた後、ループに入る前に 1 回、同梱の読み取りで値と出所（`source`）を取得し、報告してから使う。
+着手する前の必須の前提と PR の持ち主を確かめ、`review_tool` を決めた後、ループに入る前に 1 回読む。読む前に PR の差分と作業ツリーの変更が `.config/skills/shoji9x9/pr-finalize-loop.jsonc`・`pr-finalize-loop.local.jsonc` を変えていないことを確かめる（[`references/review-tool.md`](references/review-tool.md)）。そのうえで同梱の読み取りで値と出所（`source`）を取得し、報告してから使う。
 `review_tool` が `local` か `none` なら、値が振る舞いを変えないので読まない。
 
 ```bash
@@ -379,6 +379,7 @@ effort が違うために数えない run も、その指摘は、ほかの指�
 | 判断待ちで終了 | `--defer-decisions` のときだけ。CI がすべて成功し、残りの未解決のスレッドとスレッドの外の指摘が、すべて判断待ちにした人の判断が要る指摘か、それと関係するとして判断待ちに含めた指摘であり、HEAD がレビュー済みである（`review_tool: none` を除く。`rereview_after_reply` が `false` なら HEAD の SHA がレビュー済みであればよく、読まれていない返信の一覧も書く）。判断待ちの一覧を、上の報告と同じ形で書く。「完了」とは別の止まった理由にする |
 | 持ち主の確認で中止 | 着手する前に止まる。自分が PR の作成者でも担当者でもない（または自分の login を取得できない）ことを示し、利用者が中止を選んだ。`--defer-decisions` では利用者に確認せずに止まるので、利用者の判断が済んでいないことを報告に書く |
 | 基準を読めずに停止 | 指摘への対応を始める前に止まる。人に回すかの基準のうちプロジェクトの基準（`references/review-response.md`「プロジェクトの基準」）を読めない、または PR の差分が基準の設定か文書を変えている。読めなかった理由か、変えているファイルを書く |
+| 設定を読めずに停止 | ループに入る前の設定の解決で止まる。PR の差分か作業ツリーの変更が、レビューの条件に関わる設定ファイル（`common.jsonc`・`common.local.jsonc`・`pr-finalize-loop.jsonc`・`pr-finalize-loop.local.jsonc`・`skills.yml`）を変えている。または、git に追跡されている `.local.jsonc` があるなどの理由で設定を読めない。変えているファイルか、読めなかった理由を書く |
 
 「レビュー未着で待機終了」は、「完了」とは別の止まった理由として報告する。依頼が成立していれば、遅れて届いたレビューに未解決の指摘が残りうる。
 報告には、依頼した時刻、最後に取得した時刻、待つ時間の上限とその根拠（観測した届くまでの時間）を添える。`check-run-failed` で止まったときは、上限の代わりに `failed_check_run` の行を添える。

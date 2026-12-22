@@ -907,6 +907,54 @@ describe.each(COPIES)("%s", (copy) => {
       expect(JSON.parse(readFileSync(s.paths.local, "utf8"))).toEqual({ tool: "b" });
     });
 
+    test("local の層は、gitignore されていても git の追跡対象（tracked）なら読み取りも書き込みも止める", async () => {
+      const m = await load();
+      const s = setup();
+      s.ignoreLocal();
+      s.write("local", '{ "tool": "b" }');
+      // 未追跡なら通常どおり読める（誤検知しないことの確認）
+      expect(
+        m.loadConfig({ name: "t", root: s.root, env: s.env, schemaDir: s.schemaDir }).tool,
+      ).toMatchObject({ value: "b", source: "local" });
+      execFileSync("git", ["add", "-f", ".config/skills/shoji9x9/t.local.jsonc"], {
+        cwd: s.root,
+        timeout: CHILD_TIMEOUT_MS,
+      });
+      expect(() =>
+        m.loadConfig({ name: "t", root: s.root, env: s.env, schemaDir: s.schemaDir }),
+      ).toThrow(/git の追跡対象（tracked）になっている/);
+      await expect(
+        w(s, { layer: "local", keyPath: ["tool"], value: "a", replace: true }),
+      ).rejects.toThrow(/git の追跡対象（tracked）になっている/);
+    });
+
+    test("git のリポジトリの外では local の層を読め、破損した .git（ファイル・指す先の無いリンク・親ディレクトリ）があるときは判定不能として止める", async () => {
+      const m = await load();
+      const s = setup();
+      s.write("local", '{ "tool": "b" }');
+      rmSync(join(s.root, ".git"), { recursive: true, force: true });
+      expect(
+        m.loadConfig({ name: "t", root: s.root, env: s.env, schemaDir: s.schemaDir }).tool,
+      ).toMatchObject({ value: "b", source: "local" });
+      writeFileSync(join(s.root, ".git"), "gitdir: /nonexistent-git-dir\n");
+      expect(() =>
+        m.loadConfig({ name: "t", root: s.root, env: s.env, schemaDir: s.schemaDir }),
+      ).toThrow(/git の追跡対象かを確かめられない/);
+      // サブディレクトリを root に指定した場合も、親の破損した .git を検出して止める
+      const sub = join(s.root, "sub");
+      mkdirSync(join(sub, ".config/skills/shoji9x9"), { recursive: true });
+      writeFileSync(join(sub, ".config/skills/shoji9x9/t.local.jsonc"), '{ "tool": "b" }');
+      expect(() =>
+        m.loadConfig({ name: "t", root: sub, env: s.env, schemaDir: s.schemaDir }),
+      ).toThrow(/git の追跡対象かを確かめられない/);
+      // 指す先の無いシンボリックリンクの .git でも「git の外」として通さない
+      rmSync(join(s.root, ".git"), { force: true });
+      symlinkSync("/nonexistent-git-dir", join(s.root, ".git"));
+      expect(() =>
+        m.loadConfig({ name: "t", root: s.root, env: s.env, schemaDir: s.schemaDir }),
+      ).toThrow(/git の追跡対象かを確かめられない/);
+    });
+
     test("git のリポジトリの外では、local の層に書かず、.gitignore に足す案内もしない", async () => {
       const s = setup();
       rmSync(join(s.root, ".git"), { recursive: true, force: true });

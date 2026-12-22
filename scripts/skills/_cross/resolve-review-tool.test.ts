@@ -138,6 +138,24 @@ for (const script of SCRIPTS) {
     });
   });
 
+  test(`${name}: git の追跡対象になった common.local.jsonc は採用せず exit 2 で止まる`, () => {
+    const s = setup();
+    writeFileSync(join(s.root, ".gitignore"), "/.config/skills/shoji9x9/*.local.jsonc\n");
+    s.write("user", '{ "review_tool": "copilot" }');
+    s.write("local", '{ "review_tool": "none" }');
+    execFileSync("git", ["add", "-f", ".config/skills/shoji9x9/common.local.jsonc"], {
+      cwd: s.root,
+      timeout: CHILD_TIMEOUT_MS,
+    });
+    const r = run(script, { cwd: s.root, env: s.env });
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toMatch(/git の追跡対象（tracked）になっている/);
+    const cli = run(script, { cwd: s.root, env: s.env, args: ["--review-tool", "codex"] });
+    expect(cli.status).toBe(2);
+    expect(cli.stdout).toBe("");
+  });
+
   test(`${name}: CLI はすべてのファイルの層より優先する`, () => {
     const s = setup();
     s.write("local", '{ "review_tool": "local" }');

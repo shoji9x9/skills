@@ -198,7 +198,7 @@ gh api --paginate repos/<owner>/<repo>/pulls/<番号>/reviews/<review-id>/commen
 
 レビューへの対応（返信と解決）を終えたら、設定したレビューツールに再レビューを依頼するか、いつ依頼するかを利用者に確認する。
 依頼先のツールを決める規則と、ツールごとの依頼の方法と成立の確かめ方は、[`references/review-tool.md`](references/review-tool.md) にある。
-依頼先は同梱のスクリプト `scripts/resolve-review-tool.sh` で決め、値と、それがどの層（cli・local・user・repo・default）から来たかを報告してから使う。
+着手したら、まず PR の差分と作業ツリーの変更が設定ファイルを変えていないかを確かめる（[`references/review-tool.md`](references/review-tool.md)「解決は同梱スクリプトで行う」）。そのうえで同梱のスクリプト `scripts/resolve-review-tool.sh` で依頼先を決め、値と出所の層（cli・local・user・repo・default）を報告してから使う。
 決める順序を推測すると層を取り違え、設定してある値を「未設定」と判定して、別のツールに依頼してしまう。手順は [`references/review-tool.md`](references/review-tool.md) にある。
 
 GitHub の側で自動レビューを設定していても、push の後にレビューが始まらないことがある。

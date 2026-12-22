@@ -39,7 +39,7 @@ PR の作業ツリーから読むと、PR 自身が設定や文書を書き換�
 1. PR が変えたファイルを `gh api --paginate repos/<owner>/<repo>/pulls/<番号>/files --jq '.[] | .filename, (.previous_filename // empty)'` で取得する。
    名前を変えたファイルは、変える前の名前（`previous_filename`）も一覧に入れる。
    手元で commit していない変更も `git status --porcelain --untracked-files=all -- .config/skills/shoji9x9/` で挙げ、一覧に足す。PR の差分には出ないが、作業ツリーの値を変えるからである。
-   一覧に `.config/skills/shoji9x9/common.jsonc` があれば止まる。設定を消した・名前を変えた・キーを消した PR も、ここで止まる。
+   一覧に `.config/skills/shoji9x9/common.jsonc`・`.config/skills/shoji9x9/common.local.jsonc`・`.config/skills/shoji9x9/skills.yml` のどれかがあれば止まる。設定を消した・名前を変えた・キーを消した PR も、ここで止まる。
    基準の変更は PR の差分そのものなので、人がレビューして merge するまで、変えた後の基準で判断しない。
 2. 設定の値を読む（`node <このスキルのディレクトリ>/scripts/skill-config/skill-config.mjs get common decision_policy_doc --raw`）。
    1 で設定ファイルが PR の差分に無いことを確かめたので、作業ツリーの値は base branch の値と同じである。

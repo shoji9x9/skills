@@ -757,6 +757,7 @@ export function loadConfig(opts) {
   /** @type {Partial<Record<FileLayer, Record<string, unknown> | null>>} */
   const layers = {};
   for (const layer of FILE_LAYERS) {
+    if (layer === "local" && existsSync(paths[layer])) requireUntracked(root, paths[layer]);
     layers[layer] = layer === "user" && ignoreUser ? null : readLayer(schema, layer, paths[layer]);
   }
   /** @type {Record<string, Resolved>} */
@@ -936,7 +937,10 @@ function writablePath(root, env, opts) {
     throw new ConfigError(`人ごとの層に書かない（${ignoreReason(env)}）`);
   }
   const path = configPaths(root, opts.name, env)[opts.layer];
-  if (opts.layer === "local") requireIgnored(root, path);
+  if (opts.layer === "local") {
+    requireIgnored(root, path);
+    requireUntracked(root, path);
+  }
   if (opts.layer !== "user") requireInsideRoot(root, path);
   return path;
 }
@@ -1209,6 +1213,63 @@ function requireIgnored(root, path) {
   }
   throw new ConfigError(
     `${path} が gitignore されていない。.gitignore に /.config/skills/${NAMESPACE}/*.local.jsonc を足してから書く（references/config-files.md「人ごと・リポジトリ限定の層」）`,
+  );
+}
+
+/**
+ * `dir` とその親ディレクトリに `.git` エントリ（シンボリックリンクを含む）があるか。
+ * @param {string} startDir
+ * @returns {boolean}
+ */
+function hasGitEntry(startDir) {
+  let dir = startDir;
+  for (;;) {
+    if (lstatSync(join(dir, ".git"), { throwIfNoEntry: false }) !== undefined) return true;
+    const parent = dirname(dir);
+    if (parent === dir) return false;
+    dir = parent;
+  }
+}
+
+/**
+ * `.local.jsonc` が git の追跡対象（tracked）になっていれば止める。
+ * 自分だけの層なので commit せず、fork PR などが `git add -f` で含めたファイルを読まない・書かないためである。
+ * git リポジトリの外では追跡という概念が無いので通す。git の起動失敗や想定外の終了コードは判定できないとして止める。
+ * @param {string} root
+ * @param {string} path
+ */
+function requireUntracked(root, path) {
+  const inside = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
+    cwd: root,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: 10_000,
+  });
+  if (inside.error || inside.status === null) {
+    throw new ConfigError(
+      `${path}: git の追跡対象かを確かめられない（git rev-parse が失敗した${inside.error ? `: ${inside.error.message}` : ""}）`,
+    );
+  }
+  if (inside.status === 128 && !hasGitEntry(root)) return;
+  if (inside.status !== 0) {
+    throw new ConfigError(
+      `${path}: git の追跡対象かを確かめられない（git rev-parse の終了コード ${inside.status}）`,
+    );
+  }
+  if (inside.stdout.trim() !== "true") return;
+  const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", relative(root, path)], {
+    cwd: root,
+    stdio: "ignore",
+    timeout: 10_000,
+  });
+  if (r.status === 1) return;
+  if (r.status === 0) {
+    throw new ConfigError(
+      `${path} は git の追跡対象（tracked）になっている。.local.jsonc は commit しない層なので使わない（git rm --cached で追跡から外す）`,
+    );
+  }
+  throw new ConfigError(
+    `${path}: git の追跡対象かを確かめられない（git ls-files の終了コード ${r.status ?? "なし"}${r.error ? `、${r.error.message}` : ""}）`,
   );
 }
 

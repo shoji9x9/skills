@@ -519,7 +519,7 @@ test("実リポジトリ: .agents/hooks.json の登録は run_command だけに�
       timeout: CHILD_TIMEOUT_MS,
       input: agyInput(commandLine),
       encoding: "utf8",
-      cwd: repoRoot,
+      cwd: join(repoRoot, ".agents"),
       env,
     });
   const blocked = run(OFFENDING);
