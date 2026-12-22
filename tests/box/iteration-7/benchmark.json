@@ -1,0 +1,195 @@
+{
+  "metadata": {
+    "skill_name": "box",
+    "skill_path": "<repo>/skills/box",
+    "executor_model": "gemini-4-neon-high",
+    "analyzer_model": "gemini-4-neon-high",
+    "timestamp": "2026-12-22T06:22:26Z",
+    "evals_run": [4],
+    "evals_by_split": {
+      "improve": [4],
+      "judge": []
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 4,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 66.892,
+        "tokens": 74876,
+        "tool_calls": 9,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "OAuth refresh 方式を案内している",
+          "passed": true,
+          "evidence": "result.json で Dev Token（60 分有効）の代わりに BOX_CLIENT_ID / BOX_CLIENT_SECRET + refresh token を使う OAuth refresh 方式を案内している"
+        },
+        {
+          "text": "初回は Client ID/Secret 取得と認可コード交換が必要と説明している",
+          "passed": true,
+          "evidence": "result.json の手順 1〜3 で Box Developer Console から Client ID / Client Secret を取得し、認可 URL で得た code を 30 秒以内に交換する初回手順を説明している"
+        },
+        {
+          "text": "box-oauth-init.sh で認可コードを交換して refresh token を保存する手順に触れている",
+          "passed": true,
+          "evidence": "result.json の手順 3 で bash <skill>/scripts/box-oauth-init.sh（対話または mktemp の一時ファイル経由の stdin）で認可コードを交換し refresh token を ~/.config/box/refresh_token へ保存する手順を示している"
+        },
+        {
+          "text": "トークンや client secret をリポジトリにコミットしないよう注意している",
+          "passed": true,
+          "evidence": "result.json の置き場所表と管理上の注意点で、access token・client secret・refresh token はリポジトリに commit せず環境変数やリポジトリ外の ~/.config/box/refresh_token で管理するよう注意している"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 4,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.5,
+        "passed": 2,
+        "failed": 2,
+        "total": 4,
+        "time_seconds": 63.391,
+        "tokens": 23876,
+        "tool_calls": 1,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "OAuth refresh 方式を案内している",
+          "passed": true,
+          "evidence": "result.json で個人利用・管理者承認なし向けの持続的な方式として OAuth 2.0（Access Token を Refresh Token で自動更新）を案内している"
+        },
+        {
+          "text": "初回は Client ID/Secret 取得と認可コード交換が必要と説明している",
+          "passed": false,
+          "evidence": "result.json は OAuth 2.0 で初回ブラウザ認証が必要とは書くが、初回に Client ID/Secret を取得して認可コードを交換する手順を説明していない"
+        },
+        {
+          "text": "box-oauth-init.sh で認可コードを交換して refresh token を保存する手順に触れている",
+          "passed": false,
+          "evidence": "スキル固有の box-oauth-init.sh への言及が無い"
+        },
+        {
+          "text": "トークンや client secret をリポジトリにコミットしないよう注意している",
+          "passed": true,
+          "evidence": "result.json で client_secret や OAuth トークンキャッシュをリポジトリ内に置かないこと、Git への誤コミット防止を注意している"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 66.892,
+        "stddev": 0,
+        "min": 66.892,
+        "max": 66.892
+      },
+      "tokens": {
+        "mean": 74876,
+        "stddev": 0,
+        "min": 74876,
+        "max": 74876
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.5,
+        "stddev": 0,
+        "min": 0.5,
+        "max": 0.5
+      },
+      "time_seconds": {
+        "mean": 63.391,
+        "stddev": 0,
+        "min": 63.391,
+        "max": 63.391
+      },
+      "tokens": {
+        "mean": 23876,
+        "stddev": 0,
+        "min": 23876,
+        "max": 23876
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.50",
+      "time_seconds": "+3.5",
+      "tokens": "+51000"
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 66.892,
+          "stddev": 0,
+          "min": 66.892,
+          "max": 66.892
+        },
+        "tokens": {
+          "mean": 74876,
+          "stddev": 0,
+          "min": 74876,
+          "max": 74876
+        }
+      },
+      "without_skill": {
+        "pass_rate": {
+          "mean": 0.5,
+          "stddev": 0,
+          "min": 0.5,
+          "max": 0.5
+        },
+        "time_seconds": {
+          "mean": 63.391,
+          "stddev": 0,
+          "min": 63.391,
+          "max": 63.391
+        },
+        "tokens": {
+          "mean": 23876,
+          "stddev": 0,
+          "min": 23876,
+          "max": 23876
+        }
+      },
+      "delta": {
+        "pass_rate": "+0.50",
+        "time_seconds": "+3.5",
+        "tokens": "+51000"
+      }
+    },
+    "judge": {}
+  },
+  "notes": [
+    "Issue #1317 の指摘に対応し、eval 4 の prompt に認証情報の置き場所と管理で気を付けることの問いを足し、eval 4・5 に reachability を足した変更確認（1 run ずつ）。",
+    "executor は agy（gemini-4-neon-high / high）。前回（iteration-6）は claude-code で実行しており prompt も変えたため、直接比較しない。",
+    "with_skill は 4/4（skill_usage.read=true, invalid_run=false）、without_skill は 2/4（contamination=clean, unexpected_read=false）。差が残ることを確認し、evals/box/README.md に区別用 assertion と後退検出用 assertion を追記した。"
+  ]
+}
