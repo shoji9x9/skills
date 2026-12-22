@@ -101,6 +101,7 @@ PR の Claude のレビュー（[`claude-review.md`](claude-review.md)）は、�
 
 鍵は、手元で作って secret に登録し、同じ値を手元のパスワードマネージャなどにも保管する。記録を読むときに要る。
 鍵のファイルは、誤って commit しないようにリポジトリの外に置く（`.gitignore` にも `security-audit-key.txt` を入れてある）。
+鍵は秘密情報なので、`.worktreeinclude` や `git-worktree` の `carry_in` には入れず、各 worktree へ複製しない。リポジトリの外（`~/security-audit-key.txt` など）に置けば、どの worktree からも同じパスで復号できる。誤ってメインの作業ツリー直下に置いた場合は、リポジトリの外へ移すか、メインの作業ツリー側のパスを指定して復号する。
 
 ```bash
 openssl rand -base64 48 | tr -d '\n' >~/security-audit-key.txt
