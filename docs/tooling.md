@@ -6,7 +6,7 @@
 
 - pnpm のバージョンを書く場所と、バージョンを上げる手順・不具合のあるバージョンを避ける方法は [`docs/package-manager.md`](package-manager.md) にある。
 - フォーマッタとリンタは「リントと整形」の表のとおりである。
-- テストは skill-creator で行う。eval viewer には Python 3.8 以上が要る。結果の集計は `scripts/eval/benchmark/build-skill-eval-benchmark.ts`（Node）で行う。
+- スキルの回帰 eval は skill-creator で実行する。eval viewer には Python 3.8 以上が要る。結果の集計は `scripts/eval/benchmark/build-skill-eval-benchmark.ts`（Node）で行う。
 - 実行環境は mise で管理する。
 
 ### ツールの起動

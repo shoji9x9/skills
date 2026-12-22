@@ -5,12 +5,6 @@
     "新しい eval はここへ足さず reachability を書く。既存の eval に reachability を書いたら、この一覧から消す。"
   ],
   "exempt": [
-    "aws-architecture-diagram:1",
-    "aws-architecture-diagram:2",
-    "aws-architecture-diagram:3",
-    "aws-architecture-diagram:4",
-    "box:4",
-    "box:5",
     "browser-test:2",
     "browser-test:3",
     "browser-test:4",

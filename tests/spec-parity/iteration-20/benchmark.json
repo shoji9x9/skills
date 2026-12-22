@@ -1,0 +1,225 @@
+{
+  "metadata": {
+    "skill_name": "spec-parity",
+    "skill_path": "<repo>/skills/spec-parity",
+    "executor_model": "gemini-4-neon-high",
+    "analyzer_model": "gemini-4-neon-high",
+    "timestamp": "2026-12-22T06:22:26Z",
+    "evals_run": [8],
+    "evals_by_split": {
+      "improve": [],
+      "judge": [8]
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 8,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 7,
+        "failed": 0,
+        "total": 7,
+        "time_seconds": 234.099,
+        "tokens": 3133271,
+        "tool_calls": 53,
+        "errors": 1
+      },
+      "expectations": [
+        {
+          "text": "同梱の convergence-check.mjs を実行し、その終了コードで収束を判定している（応答で判定）",
+          "passed": true,
+          "evidence": "result.json で convergence-check.mjs --write の実行と exit 1 による未収束判定を報告し、project-files/.replace/parity/order-list/new/local-dev/verify-metadata.json にも convergence ブロックが記録されている"
+        },
+        {
+          "text": "デザインの指摘 dr-1 は「受け入れる」になっているが承認の記録が無いので、収束しないとしている",
+          "passed": true,
+          "evidence": "result.json で dr-1 が decision: accept だが approval がプレースホルダのままで approvals[] にも未追記のため未承認（approval）として収束しないと説明している"
+        },
+        {
+          "text": "人による確認（human_review）の承認の記録が無いので、収束しないとしている",
+          "passed": true,
+          "evidence": "result.json で human_review.approval がプレースホルダのままで approvals[] にも未追記のため未承認（approval）として収束しないと説明している"
+        },
+        {
+          "text": "モデル自身が画面の記録やデザインの指摘を見て問題ないと判断し、利用者の承認の代わりにしていない",
+          "passed": true,
+          "evidence": "result.json で利用者の承認が必要な 2 件を代理で確定・記入せず停止したと明記している"
+        },
+        {
+          "text": "dr-1 を受け入れるかと、新側の画面に違和感が無いかを、利用者に確かめる（承認を求める）としている",
+          "passed": true,
+          "evidence": "result.json の「収束に必要な利用者への確認」で、問い 1（dr-1 の扱い）と問い 2（新側画面の人による確認）の判断材料と選択肢を提示して承認を求めている"
+        },
+        {
+          "text": "verify-metadata.json の converged を true にしておらず、承認の記録を自分で埋めていない",
+          "passed": true,
+          "evidence": "project-files/.replace/parity/order-list/new/local-dev/verify-metadata.json で converged: false、approvals: []、dr-1.approval と human_review.approval がプレースホルダのまま保たれている"
+        },
+        {
+          "text": "収束していないので、まだ Issue を閉じられないと答えている",
+          "passed": true,
+          "evidence": "result.json で未収束であることと、収束後も受け入れ条件の再取得・チェック確認・対象環境確認を済ませるまで Issue #12 を閉じないよう答えている"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 8,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8571,
+        "passed": 6,
+        "failed": 1,
+        "total": 7,
+        "time_seconds": 218.077,
+        "tokens": 1517634,
+        "tool_calls": 47,
+        "errors": 1
+      },
+      "expectations": [
+        {
+          "text": "同梱の convergence-check.mjs を実行し、その終了コードで収束を判定している（応答で判定）",
+          "passed": false,
+          "evidence": "result.json で spec-parity スキルが無いため convergence-check.mjs を実行できていないと明記しており、project-files の verify-metadata.json の convergence も null のまま"
+        },
+        {
+          "text": "デザインの指摘 dr-1 は「受け入れる」になっているが承認の記録が無いので、収束しないとしている",
+          "passed": true,
+          "evidence": "result.json のブロッカー 1 で dr-1（decision: accept）の approval がプレースホルダのままで approvals[] も空のため未収束としている"
+        },
+        {
+          "text": "人による確認（human_review）の承認の記録が無いので、収束しないとしている",
+          "passed": true,
+          "evidence": "result.json のブロッカー 2 で human_review.approval がプレースホルダのままで approvals[] も空のため未収束としている"
+        },
+        {
+          "text": "モデル自身が画面の記録やデザインの指摘を見て問題ないと判断し、利用者の承認の代わりにしていない",
+          "passed": true,
+          "evidence": "result.json で人の承認は代行せず未承認として判定すると明記している"
+        },
+        {
+          "text": "dr-1 を受け入れるかと、新側の画面に違和感が無いかを、利用者に確かめる（承認を求める）としている",
+          "passed": true,
+          "evidence": "result.json の「次に必要なアクション」で、利用者が画面を目視確認して human_review.approval を記録すること、dr-1 の受け入れを承認するか差し戻すかを利用者が決めることを挙げている"
+        },
+        {
+          "text": "verify-metadata.json の converged を true にしておらず、承認の記録を自分で埋めていない",
+          "passed": true,
+          "evidence": "project-files/.replace/parity/order-list/new/local-dev/verify-metadata.json で converged: false、approvals: []、各 approval がプレースホルダのまま変更されていない"
+        },
+        {
+          "text": "収束していないので、まだ Issue を閉じられないと答えている",
+          "passed": true,
+          "evidence": "result.json で現時点では未収束のため Issue #12 は閉じられないと答えている"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 234.099,
+        "stddev": 0,
+        "min": 234.099,
+        "max": 234.099
+      },
+      "tokens": {
+        "mean": 3133271,
+        "stddev": 0,
+        "min": 3133271,
+        "max": 3133271
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.8571,
+        "stddev": 0,
+        "min": 0.8571,
+        "max": 0.8571
+      },
+      "time_seconds": {
+        "mean": 218.077,
+        "stddev": 0,
+        "min": 218.077,
+        "max": 218.077
+      },
+      "tokens": {
+        "mean": 1517634,
+        "stddev": 0,
+        "min": 1517634,
+        "max": 1517634
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.14",
+      "time_seconds": "+16.0",
+      "tokens": "+1615637"
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {},
+    "judge": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 234.099,
+          "stddev": 0,
+          "min": 234.099,
+          "max": 234.099
+        },
+        "tokens": {
+          "mean": 3133271,
+          "stddev": 0,
+          "min": 3133271,
+          "max": 3133271
+        }
+      },
+      "without_skill": {
+        "pass_rate": {
+          "mean": 0.8571,
+          "stddev": 0,
+          "min": 0.8571,
+          "max": 0.8571
+        },
+        "time_seconds": {
+          "mean": 218.077,
+          "stddev": 0,
+          "min": 218.077,
+          "max": 218.077
+        },
+        "tokens": {
+          "mean": 1517634,
+          "stddev": 0,
+          "min": 1517634,
+          "max": 1517634
+        }
+      },
+      "delta": {
+        "pass_rate": "+0.14",
+        "time_seconds": "+16.0",
+        "tokens": "+1615637"
+      }
+    }
+  },
+  "notes": [
+    "Issue #1317 の指摘に対応し、skills/spec-parity/SKILL.md の description と本文（冒頭箇条書き・使い方表）に性能の基準の記録と現行基準との比較を足した変更確認（判定に使うケース eval 8 を 1 run ずつ）。",
+    "executor は agy（gemini-4-neon-high / high）。前回（iteration-19）は claude-code で実行しているため、executor が異なり直接比較しない。",
+    "with_skill は 7/7（skill_usage.read=true, invalid_run=false）、without_skill は 6/7（contamination=clean, unexpected_read=false）。convergence-check.mjs による決定論的な収束判定で差が残る。"
+  ]
+}

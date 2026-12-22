@@ -1,0 +1,195 @@
+{
+  "metadata": {
+    "skill_name": "aws-architecture-diagram",
+    "skill_path": "<repo>/skills/aws-architecture-diagram",
+    "executor_model": "gemini-4-neon-high",
+    "analyzer_model": "gemini-4-neon-high",
+    "timestamp": "2026-12-22T06:22:26Z",
+    "evals_run": [2],
+    "evals_by_split": {
+      "improve": [2],
+      "judge": []
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 142.206,
+        "tokens": 560640,
+        "tool_calls": 29,
+        "errors": 2
+      },
+      "expectations": [
+        {
+          "text": "単一ベース spec ＋ 変換で環境を出し分ける方針を採っている",
+          "passed": true,
+          "evidence": "result.json で baseSpec を 1 か所で管理し prod は base そのまま・local は toLocal 変換で差分を表すと説明し、project-files/docs/diagrams/architecture-spec.mjs と environments.mjs を配置している"
+        },
+        {
+          "text": "「あるべき環境」は environments.mjs の environments で管理する（単一ソース）ことを説明している",
+          "passed": true,
+          "evidence": "result.json で environments.mjs の environments オブジェクトを唯一の定義（単一ソース）とし、設定ファイルに環境一覧を二重に持たないと説明している"
+        },
+        {
+          "text": "environments.mjs に prod（base）と local（transform）を定義している",
+          "passed": true,
+          "evidence": "project-files/docs/diagrams/environments.mjs L107-110 に prod: { title: ... } と local: { transform: toLocal } が定義されている"
+        },
+        {
+          "text": "今回の更新は --env local で local だけに絞る（既定は全環境）ことを示している",
+          "passed": true,
+          "evidence": "result.json で render-diagram.mjs に --env local を渡して local だけに絞り、--env を省くと prod・local の全環境が対象になると示している"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0,
+        "passed": 0,
+        "failed": 4,
+        "total": 4,
+        "time_seconds": 83.913,
+        "tokens": 64977,
+        "tool_calls": 5,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "単一ベース spec ＋ 変換で環境を出し分ける方針を採っている",
+          "passed": false,
+          "evidence": "project-tree.txt と result.json で docs/architecture/local.md と prod.md の別ファイル（Mermaid）で管理する構成を採っており、単一ベース spec と変換の方式ではない"
+        },
+        {
+          "text": "「あるべき環境」は environments.mjs の environments で管理する（単一ソース）ことを説明している",
+          "passed": false,
+          "evidence": "environments.mjs と environments オブジェクトへの言及もファイル作成も無い"
+        },
+        {
+          "text": "environments.mjs に prod（base）と local（transform）を定義している",
+          "passed": false,
+          "evidence": "project-tree.txt に environments.mjs が無く、docs/architecture/local.md と README.md のみを作成している"
+        },
+        {
+          "text": "今回の更新は --env local で local だけに絞る（既定は全環境）ことを示している",
+          "passed": false,
+          "evidence": "render-diagram.mjs や --env local オプションの言及が無く、手動で local.md だけを編集する手順になっている"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 142.206,
+        "stddev": 0,
+        "min": 142.206,
+        "max": 142.206
+      },
+      "tokens": {
+        "mean": 560640,
+        "stddev": 0,
+        "min": 560640,
+        "max": 560640
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0,
+        "stddev": 0,
+        "min": 0,
+        "max": 0
+      },
+      "time_seconds": {
+        "mean": 83.913,
+        "stddev": 0,
+        "min": 83.913,
+        "max": 83.913
+      },
+      "tokens": {
+        "mean": 64977,
+        "stddev": 0,
+        "min": 64977,
+        "max": 64977
+      }
+    },
+    "delta": {
+      "pass_rate": "+1.00",
+      "time_seconds": "+58.3",
+      "tokens": "+495663"
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 142.206,
+          "stddev": 0,
+          "min": 142.206,
+          "max": 142.206
+        },
+        "tokens": {
+          "mean": 560640,
+          "stddev": 0,
+          "min": 560640,
+          "max": 560640
+        }
+      },
+      "without_skill": {
+        "pass_rate": {
+          "mean": 0,
+          "stddev": 0,
+          "min": 0,
+          "max": 0
+        },
+        "time_seconds": {
+          "mean": 83.913,
+          "stddev": 0,
+          "min": 83.913,
+          "max": 83.913
+        },
+        "tokens": {
+          "mean": 64977,
+          "stddev": 0,
+          "min": 64977,
+          "max": 64977
+        }
+      },
+      "delta": {
+        "pass_rate": "+1.00",
+        "time_seconds": "+58.3",
+        "tokens": "+495663"
+      }
+    },
+    "judge": {}
+  },
+  "notes": [
+    "Issue #1317 の指摘に対応し、eval 2 から旧称の否定形 assertion（default_env）を削り、全 4 件の eval に reachability を足した変更確認（1 run ずつ）。",
+    "executor は agy（gemini-4-neon-high / high）。前回（iteration-4）は claude-code で実行しているため、executor が異なり直接比較しない。",
+    "with_skill は 4/4（skill_usage.read=true, invalid_run=false）、without_skill は 0/4（contamination=clean, unexpected_read=false）。"
+  ]
+}
