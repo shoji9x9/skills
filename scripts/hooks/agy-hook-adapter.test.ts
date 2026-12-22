@@ -896,7 +896,7 @@ describe("実リポジトリ: .agents/hooks.json の Stop の登録", () => {
       timeout: CHILD_TIMEOUT_MS,
       input,
       encoding: "utf8",
-      cwd: repoRoot,
+      cwd: join(repoRoot, ".agents"),
       env,
     });
   };
@@ -922,6 +922,52 @@ describe("実リポジトリ: .agents/hooks.json の Stop の登録", () => {
       const r = runRegistered(name, "別の方法で確かめた。");
       expect(r.status).toBe(0);
       expect(r.stdout).toBe("");
+    },
+  );
+});
+
+describe("実リポジトリ: .agents/hooks.json のコマンド解決と欠損時の deny", () => {
+  type HooksConfig = Record<
+    string,
+    Record<string, { command?: string; hooks?: { command?: string }[] }[] | undefined> | undefined
+  >;
+  const config = parseJsonAs<HooksConfig>(
+    readFileSync(join(repoRoot, ".agents/hooks.json"), "utf8"),
+  );
+  const allCommands = Object.values(config).flatMap((events) =>
+    Object.values(events ?? {}).flatMap((entries) =>
+      (entries ?? []).flatMap((e) =>
+        e.hooks ? e.hooks.map((h) => h.command ?? "") : [e.command ?? ""],
+      ),
+    ),
+  );
+  const preToolUseCommands = Object.entries(config).flatMap(([name, events]) =>
+    (events?.PreToolUse ?? []).flatMap((g) =>
+      (g.hooks ?? []).map((h) => [name, h.command ?? ""] as const),
+    ),
+  );
+
+  test("すべての登録が git rev-parse に頼らず hooks.json の位置からの相対パスで書く", () => {
+    expect(allCommands.length).toBeGreaterThan(0);
+    for (const cmd of allCommands) {
+      expect(cmd).not.toContain("git rev-parse");
+    }
+  });
+
+  test.each(preToolUseCommands)(
+    "PreToolUse（%s）は、スクリプトが無い作業ディレクトリで実行すると deny を返して止める",
+    (_name, command) => {
+      const empty = makeTempDir("agy-hook-missing-");
+      const r = spawnSync("bash", ["-c", command], {
+        timeout: CHILD_TIMEOUT_MS,
+        input: "{}",
+        encoding: "utf8",
+        cwd: empty,
+      });
+      expect(r.status).toBe(0);
+      const out = json(r.stdout);
+      expect(out.decision).toBe("deny");
+      expect(String(out.reason)).toContain("hook script missing");
     },
   );
 });

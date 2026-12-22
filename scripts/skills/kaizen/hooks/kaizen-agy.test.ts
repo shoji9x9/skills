@@ -290,7 +290,7 @@ describe.concurrent("同梱の変換の処理で包んだ Hook（Claude Code の
 // .agents/hooks.json の kaizen の登録。登録のコマンドのパスを書き間違えると、変換の処理は包んだコマンドの
 // 起動の失敗を止めずに通すので、登録したコマンドをそのまま実行して確かめる。
 // 書き込みが実リポジトリに及ばないように、入力の作業ツリー（workspacePaths と cwd）は一時のリポジトリにする。
-// 登録のコマンドはリポジトリのルートを git rev-parse で決めるので、プロセスの cwd だけを実リポジトリにする。
+// agy は hooks.json のある .agents/ を作業ディレクトリにしてコマンドを起動するので、プロセスの cwd は実リポジトリの .agents にする。
 type AgyEntry = { type?: string; command?: string; matcher?: string; hooks?: AgyEntry[] };
 function kaizenRegistration(event: "Stop" | "PreToolUse" | "SessionStart") {
   const config = parseJsonAs<Record<string, Record<string, AgyEntry[] | undefined> | undefined>>(
@@ -315,7 +315,7 @@ describe("実リポジトリ: .agents/hooks.json の kaizen の登録", () => {
   ) {
     return await spawnAsync("bash", ["-c", kaizenRegistration(event).command], {
       timeout: CHILD_TIMEOUT_MS,
-      cwd: repoRoot,
+      cwd: join(repoRoot, ".agents"),
       input,
       env,
     });

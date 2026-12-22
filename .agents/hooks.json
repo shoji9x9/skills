@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/scripts/hooks/agy-hook-adapter.sh\" PreToolUse -- bash \"$r/scripts/hooks/bash-command-guard.sh\""
+            "command": "a=\"../scripts/hooks/agy-hook-adapter.sh\"; s=\"../scripts/hooks/bash-command-guard.sh\"; if [ -f \"$a\" ] && [ -f \"$s\" ]; then bash \"$a\" PreToolUse -- bash \"$s\"; else printf '{\"decision\":\"deny\",\"reason\":\"hook script missing: %s or %s\"}\\n' \"$a\" \"$s\"; fi"
           }
         ]
       }
@@ -19,7 +19,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; if command -v node >/dev/null 2>&1; then bash \"$r/scripts/hooks/agy-hook-adapter.sh\" PostToolUse -- node \"$r/scripts/hooks/tool-error-guide.ts\"; else echo 'tool-error-guide: node が無いので、失敗に当てる規約を案内していない' >&2; fi"
+            "command": "if command -v node >/dev/null 2>&1; then bash \"../scripts/hooks/agy-hook-adapter.sh\" PostToolUse -- node \"../scripts/hooks/tool-error-guide.ts\"; else echo 'tool-error-guide: node が無いので、失敗に当てる規約を案内していない' >&2; fi"
           }
         ]
       }
@@ -27,7 +27,7 @@
     "PreInvocation": [
       {
         "type": "command",
-        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/scripts/hooks/agy-hook-adapter.sh\" PreInvocation"
+        "command": "bash \"../scripts/hooks/agy-hook-adapter.sh\" PreInvocation"
       }
     ]
   },
@@ -35,7 +35,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; if command -v node >/dev/null 2>&1; then bash \"$r/scripts/hooks/agy-hook-adapter.sh\" Stop -- node \"$r/scripts/hooks/response-language-check.ts\"; else echo 'response-language-check: node が無いので応答の言語を確かめていない' >&2; fi"
+        "command": "if command -v node >/dev/null 2>&1; then bash \"../scripts/hooks/agy-hook-adapter.sh\" Stop -- node \"../scripts/hooks/response-language-check.ts\"; else echo 'response-language-check: node が無いので応答の言語を確かめていない' >&2; fi"
       }
     ]
   },
@@ -43,7 +43,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; if command -v node >/dev/null 2>&1; then bash \"$r/scripts/hooks/agy-hook-adapter.sh\" Stop -- node \"$r/scripts/hooks/response-word-check.ts\"; else echo 'response-word-check: node が無いので応答の使わない語を確かめていない' >&2; fi"
+        "command": "if command -v node >/dev/null 2>&1; then bash \"../scripts/hooks/agy-hook-adapter.sh\" Stop -- node \"../scripts/hooks/response-word-check.ts\"; else echo 'response-word-check: node が無いので応答の使わない語を確かめていない' >&2; fi"
       }
     ]
   },
@@ -51,7 +51,7 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/.agents/skills/kaizen/scripts/agy-hook-adapter.sh\" SessionStart -- bash \"$r/.agents/skills/kaizen/scripts/kaizen-context-inject.sh\""
+        "command": "bash \"./skills/kaizen/scripts/agy-hook-adapter.sh\" SessionStart -- bash \"./skills/kaizen/scripts/kaizen-context-inject.sh\""
       }
     ],
     "PreToolUse": [
@@ -60,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/.agents/skills/kaizen/scripts/agy-hook-adapter.sh\" PreToolUse -- bash \"$r/.agents/skills/kaizen/scripts/kaizen-precommit-gate.sh\" -agy"
+            "command": "a=\"./skills/kaizen/scripts/agy-hook-adapter.sh\"; s=\"./skills/kaizen/scripts/kaizen-precommit-gate.sh\"; if [ -f \"$a\" ] && [ -f \"$s\" ]; then bash \"$a\" PreToolUse -- bash \"$s\" -agy; else printf '{\"decision\":\"deny\",\"reason\":\"hook script missing: %s or %s\"}\\n' \"$a\" \"$s\"; fi"
           }
         ]
       }
@@ -68,7 +68,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/.agents/skills/kaizen/scripts/agy-hook-adapter.sh\" Stop -- bash \"$r/.agents/skills/kaizen/scripts/kaizen-stop-mark.sh\" -agy"
+        "command": "bash \"./skills/kaizen/scripts/agy-hook-adapter.sh\" Stop -- bash \"./skills/kaizen/scripts/kaizen-stop-mark.sh\" -agy"
       }
     ]
   },
@@ -79,7 +79,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; bash \"$r/.agents/skills/git-worktree/scripts/agy-hook-adapter.sh\" PreToolUse -- bash \"$r/.agents/skills/git-worktree/scripts/git-worktree-branch-guard.sh\""
+            "command": "a=\"./skills/git-worktree/scripts/agy-hook-adapter.sh\"; s=\"./skills/git-worktree/scripts/git-worktree-branch-guard.sh\"; if [ -f \"$a\" ] && [ -f \"$s\" ]; then bash \"$a\" PreToolUse -- bash \"$s\"; else printf '{\"decision\":\"deny\",\"reason\":\"hook script missing: %s or %s\"}\\n' \"$a\" \"$s\"; fi"
           }
         ]
       }
