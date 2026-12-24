@@ -81,6 +81,11 @@ prompt、対象の assertion、fixture、`requires_skills`（名前と、置い�
 `scripts/eval/run/normalize-skill-eval-result.ts` とそのテストが、どの executor でも必須のフィールドがあることと、token の数え方がそろっていることを確かめる。
 `outputs/metrics.json` の `tool_calls` と `total_tool_calls` は、raw trace から数えられる run にだけ置く。
 ツールの記録を持たない trace（古い `--output-format json` の、`result` イベントが 1 つだけのもの）では、`0` で埋めずに省く。
+`errors_encountered` は、途中のツールの失敗と run 自体の失敗を合わせた数である。途中のツールの失敗だけでは、run を失敗として扱わない。
+run 自体の失敗は、trace が記録した失敗と、CLI の 0 以外の終了コードを別々に数えるので、1 回の失敗で 2 になることがある。
+ツールの記録を持たない trace では run 自体の失敗だけを数えるので、`0` でも途中のツールの失敗が無かったとは言えない。
+途中のツールの失敗は、Claude Code では `is_error: true` の `tool_result`、Codex では `exit_code` が 0 以外の `command_execution` である。
+Antigravity CLI では、`state` が `ERROR` のステップと、`tool_info` の `error` か `run_command` の出力の終了コードが失敗を示すステップである。
 `files_created` は、run の前の fixture のファイル一覧と、run の後に `project-files/` に保存できた成果物の差分から作る。もとからある fixture のファイルと、サイズの上限などで保存しなかったファイルは含めない。
 
 raw trace は、調査と決定論的な採点に使う。集計と viewer は、ベンダーごとに違う raw の形に依存しない。

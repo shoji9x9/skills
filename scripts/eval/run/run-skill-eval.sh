@@ -215,8 +215,10 @@ fi
 # matches — /3 is the stream-json switch (raw/claude-code.jsonl + per-tool records +
 # result.json `skill_usage`), so a baseline captured under /2 can no longer be paired
 # with a with_skill run that has those fields. /5 also installs config-schemas/ and
-# checks.json, without which skill-config.mjs failed inside every run.
-harness_version="run-skill-eval/5"
+# checks.json, without which skill-config.mjs failed inside every run. /6 counts failed
+# tool calls of claude-code in errors_encountered, so a baseline captured under /5 would
+# show fewer errors than the with_skill run it is paired with.
+harness_version="run-skill-eval/6"
 
 metadata_eval_id="${eval_id}"
 eval_dir="$(dirname -- "$(dirname -- "${out}")")"

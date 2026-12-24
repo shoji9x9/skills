@@ -117,6 +117,51 @@ describe("skill eval result normalization", () => {
     expect(parsed.totalToolCalls).toBeNull();
   });
 
+  describe("claude-code のツールの失敗の数え方", () => {
+    const normalizeClaude = (events: unknown[]) =>
+      normalizeTrace({
+        executor: "claude-code",
+        rawText: claudeStream(events),
+        exitCode: 0,
+        durationMs: 100,
+      });
+    const failedBash = () => assistantToolUse("Bash", { command: "ls missing" }, "error");
+    // 読んだ証拠を待たない種類のツール。Bash や Read と別の分岐を通る。
+    const failedEdit = () => assistantToolUse("Edit", { file_path: "/tmp/a.md" }, "error");
+
+    test("途中のツールの失敗を errors_encountered に数え、run は成功のままにする", () => {
+      const normalized = normalizeClaude([
+        failedBash(),
+        failedEdit(),
+        assistantToolUse("Bash", { command: "ls" }),
+        RESULT_EVENT,
+      ]);
+
+      expect(normalized.metrics.errors_encountered).toBe(2);
+      expect(normalized.metrics.total_tool_calls).toBe(3);
+      expect(normalized.result.status).toBe("succeeded");
+      expect(normalized.normalizationError).toBeNull();
+    });
+
+    test("ツールの失敗が無い run では errors_encountered を 0 にする", () => {
+      const normalized = normalizeClaude([
+        assistantToolUse("Bash", { command: "ls" }),
+        RESULT_EVENT,
+      ]);
+
+      expect(normalized.metrics.errors_encountered).toBe(0);
+      expect(normalized.result.status).toBe("succeeded");
+    });
+
+    test("最後の result が失敗なら、途中の失敗に 1 を足し、run を失敗として扱う", () => {
+      const normalized = normalizeClaude([failedBash(), { ...RESULT_EVENT, is_error: true }]);
+
+      expect(normalized.metrics.errors_encountered).toBe(2);
+      expect(normalized.result.status).toBe("failed");
+      expect(normalized.normalizationError).toBe("executor trace reported 1 fatal error item(s)");
+    });
+  });
+
   test("normalizes Codex JSONL, retaining the last agent message and usage", () => {
     const parsed = parseCodexTrace(
       [
