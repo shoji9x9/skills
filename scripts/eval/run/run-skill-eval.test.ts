@@ -109,7 +109,7 @@ describe.concurrent("run-skill-eval executor compatibility", () => {
           model: "model-stub",
           reasoning_effort: "low",
           cli_version: `${executor} stub-version`,
-          harness_version: "run-skill-eval/5",
+          harness_version: "run-skill-eval/6",
         },
         status: "succeeded",
         exit_code: 0,
@@ -217,7 +217,7 @@ describe.concurrent("run-skill-eval executor compatibility", () => {
         executor: "codex",
         model: "model-stub",
         reasoning_effort: "low",
-        harness_version: "run-skill-eval/5",
+        harness_version: "run-skill-eval/6",
       },
     });
   });
@@ -326,7 +326,7 @@ describe.concurrent("run-skill-eval executor compatibility", () => {
       executor: "codex",
       model: "model-stub",
       reasoning_effort: "low",
-      harness_version: "run-skill-eval/5",
+      harness_version: "run-skill-eval/6",
     });
     expect(readJson(join(target, "eval-fingerprint.json"))).toEqual(
       readJson(join(source, "eval-fingerprint.json")),

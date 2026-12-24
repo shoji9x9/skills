@@ -649,6 +649,17 @@ eval はスキルの欠陥を見つけるためのものである。
   「`status: blocked` を記録した」なら、そのキーが実際にその値で入っていることまで確かめる。空のテンプレートが置かれただけのことがある。
 - 応答にしか出ない主張（判断の理由、停止の説明）を確かめる assertion は、応答で判定する項目であることを assertion の文に書く。成果物を確かめる assertion と混在させない。
 
+#### run の途中のツールの失敗
+
+全 assertion に合格した run でも、エージェントがスキルの記述につまずいて、自力で回復していることがある。
+採点する人は、`outputs/metrics.json` の `errors_encountered` が 1 以上の `with_skill` の run について、`raw/` で失敗した呼び出しとその前後を読む。
+失敗した呼び出しが raw に残る形は executor ごとに違い、[`skill-eval-executors.md`](skill-eval-executors.md) の `errors_encountered` の説明にある。
+
+- スキルの記述が原因の失敗（実在しないパスやオプションの案内、実行すると失敗するコマンドの例など）だけを、`benchmark.md` に書く。
+  失敗ごとに、run と raw の箇所（ファイルと行番号）、失敗した呼び出し、原因になったスキルの記述を書く。
+  ファイルが有るかを確かめる `ls` の失敗や、eval の環境にだけ原因がある失敗（宣言していない姉妹スキルが無いなど）は当たらない。
+- 失敗の件数で合否を決めない。無害な失敗が多く、件数だけではスキルの良し悪しを判断できない。
+
 ### 集計
 
 集計はリポジトリのスクリプトで行う。使い捨てのスクリプトで組み立てると、判定を配列の位置で対応させて、件数を誤る。
@@ -676,6 +687,9 @@ node scripts/eval/benchmark/build-skill-eval-benchmark.ts tests/<name>/iteration
 - 既存の `benchmark.json` は、`--force` を付けない限り上書きしない。手で足した備考を消さないためである。
 - `time_seconds` と `tokens` は `timing.json` から、`tool_calls` と `errors` は `outputs/metrics.json` から取る。
   model・reasoning effort・CLI とハーネスのバージョンは、各 run の `result.json` と `timing.json` にある。
+- ハーネスのバージョンが違う run の指標は、`run-skill-eval.sh` の `harness_version` のコメントで、記録の変わった点を確かめてから比べる。
+  claude-code の `errors` は、`run-skill-eval/5` 以前の run と `/6` 以降の run の間で比べない。`/5` 以前は途中のツールの失敗を数えていない。
+  過去の `benchmark.json` は作り直さない。
 - `benchmark.md` は人が書く。このスクリプトが作るのは `benchmark.json` だけである。
   テストの結果に手元の絶対パスやユーザー固有の情報が含まれるときは、commit の前に `<repo>` や `<home>` などのプレースホルダに置き換える。
 

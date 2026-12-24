@@ -270,6 +270,53 @@
         "skill eval result normalization skill read detection skill text in tool output loading the skill text from disk takes out a line held by a sibling skill whose subdirectory is a symlink",
         "skill eval result normalization skill read detection skill text in tool output loading the skill text from disk fails on a dangling symlink rather than drop what it would hold"
       ]
+    },
+    {
+      "id": "claude-tool-errors-dropped",
+      "why": "途中のツールの失敗を errors に足さない",
+      "file": "scripts/eval/run/normalize-skill-eval-result.ts",
+      "find": "errors: state.toolErrors + (failed",
+      "replace": "errors: (failed",
+      "occurrences": 1,
+      "expect_failing": [
+        "skill eval result normalization claude-code のツールの失敗の数え方 途中のツールの失敗を errors_encountered に数え、run は成功のままにする",
+        "skill eval result normalization claude-code のツールの失敗の数え方 最後の result が失敗なら、途中の失敗に 1 を足し、run を失敗として扱う"
+      ]
+    },
+    {
+      "id": "claude-tool-errors-fatal",
+      "why": "途中のツールの失敗だけで run を失敗として扱う",
+      "file": "scripts/eval/run/normalize-skill-eval-result.ts",
+      "find": "errors: state.toolErrors + (failed ? 1 : 0),\n    fatalErrors: failed ? 1 : 0,",
+      "replace": "errors: state.toolErrors + (failed ? 1 : 0),\n    fatalErrors: state.toolErrors + (failed ? 1 : 0),",
+      "occurrences": 1,
+      "expect_failing": [
+        "skill eval result normalization claude-code のツールの失敗の数え方 途中のツールの失敗を errors_encountered に数え、run は成功のままにする",
+        "skill eval result normalization claude-code のツールの失敗の数え方 最後の result が失敗なら、途中の失敗に 1 を足し、run を失敗として扱う"
+      ]
+    },
+    {
+      "id": "claude-tool-errors-ignore-status",
+      "why": "成功したツールの呼び出しも失敗に数える",
+      "file": "scripts/eval/run/normalize-skill-eval-result.ts",
+      "find": "  if (block.is_error === true) {\n    state.toolErrors += 1;",
+      "replace": "  if (true) {\n    state.toolErrors += 1;",
+      "occurrences": 1,
+      "expect_failing": [
+        "skill eval result normalization claude-code のツールの失敗の数え方 途中のツールの失敗を errors_encountered に数え、run は成功のままにする",
+        "skill eval result normalization claude-code のツールの失敗の数え方 ツールの失敗が無い run では errors_encountered を 0 にする"
+      ]
+    },
+    {
+      "id": "claude-tool-errors-pending-only",
+      "why": "証拠を待っている呼び出しの失敗だけを数える",
+      "file": "scripts/eval/run/normalize-skill-eval-result.ts",
+      "find": "  if (block.is_error === true) {\n    state.toolErrors",
+      "replace": "  if (block.is_error === true && state.pendingEvidence.has(block.tool_use_id)) {\n    state.toolErrors",
+      "occurrences": 1,
+      "expect_failing": [
+        "skill eval result normalization claude-code のツールの失敗の数え方 途中のツールの失敗を errors_encountered に数え、run は成功のままにする"
+      ]
     }
   ]
 }

@@ -766,6 +766,8 @@ type ClaudeTraceState = {
   toolOutputTexts: string[];
   toolCalls: Record<string, number>;
   totalToolCalls: number;
+  // 失敗で返ったツールの呼び出しの数。
+  toolErrors: number;
   // tool_use id -> evidence awaiting its result. Anything still here at the end was
   // issued but never completed, so it is dropped.
   pendingEvidence: Map<unknown, PendingEvidence>;
@@ -786,6 +788,7 @@ function emptyClaudeTraceState(): ClaudeTraceState {
     toolOutputTexts: [],
     toolCalls: {},
     totalToolCalls: 0,
+    toolErrors: 0,
     pendingEvidence: new Map(),
     cwd: null,
   };
@@ -825,13 +828,16 @@ function applyInitEvent(state: ClaudeTraceState, event: ClaudeEvent): void {
 }
 
 /**
- * tool_result の 1 件を、待っている tool_use の証拠と突き合わせる。
+ * tool_result の 1 件を、待っている tool_use の証拠と突き合わせる。失敗なら、証拠を待っていない呼び出しでも数える。
  * エラーなしで返った呼び出しだけを証拠に数え、作業ディレクトリを呼び出しの結果に合わせる。
  */
 function applyToolResult(state: ClaudeTraceState, block: ContentBlock): void {
   // What a call printed counts whatever its status: `cat X; false` fails having
   // shown X (see skillContentSeen).
   state.toolOutputTexts.push(toolResultText(block.content));
+  if (block.is_error === true) {
+    state.toolErrors += 1;
+  }
   const pending = state.pendingEvidence.get(block.tool_use_id);
   if (pending === undefined) {
     return;
@@ -994,6 +1000,7 @@ export function parseClaudeTrace(rawText: string): ParsedTrace {
   if (resultEvent === null) {
     throw new Error("Claude trace has no result event");
   }
+  const failed = resultEvent.is_error === true;
 
   return {
     finalResponse: typeof resultEvent.result === "string" ? resultEvent.result : "",
@@ -1001,8 +1008,9 @@ export function parseClaudeTrace(rawText: string): ParsedTrace {
     toolCalls: sawNonResultEvent ? state.toolCalls : null,
     totalToolCalls: sawNonResultEvent ? state.totalToolCalls : null,
     totalSteps: numberOrZero(resultEvent.num_turns),
-    errors: resultEvent.is_error === true ? 1 : 0,
-    fatalErrors: resultEvent.is_error === true ? 1 : 0,
+    // 途中のツールの失敗からエージェントは回復できるので、run を失敗にする fatalErrors には入れない。
+    errors: state.toolErrors + (failed ? 1 : 0),
+    fatalErrors: failed ? 1 : 0,
     // The init event lists what was offered, so an absent list is "not stated",
     // not "nothing was offered".
     skillEvidence: sawNonResultEvent ? skillEvidenceOf(state) : emptySkillEvidence(),
