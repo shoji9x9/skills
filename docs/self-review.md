@@ -36,7 +36,7 @@ secret `CLAUDE_CODE_OAUTH_TOKEN` に、Claude のサブスクリプションの 
 ## モデル
 
 リポジトリ変数 `SELF_REVIEW_MODEL` に、エージェントのモデルの名前（`opus` などの別名か、モデルの ID。Claude Code の `--model` に渡す値）を入れる。
-変数が無ければ `--model` を渡さず、`claude-code-action` のデフォルトのモデルを使う。
+変数が無ければ Opus 5.6（`claude-opus-5-6`）を使う。
 値は Claude Code の引数に入るので、英数字と `.`・`_`・`:`・`-` だけを受け付け、先頭は英数字に限る。ほかの文字があれば、点検せずに理由を追跡 Issue に書いて失敗させる。
 
 ```bash

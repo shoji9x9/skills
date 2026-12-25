@@ -96,7 +96,7 @@ PR の Claude のレビュー（[`claude-review.md`](claude-review.md)）は、�
 | --- | --- | --- |
 | `CLAUDE_CODE_OAUTH_TOKEN` | secret | エージェントの資格情報。週次のセルフ点検（`docs/self-review.md`）と同じものを使う |
 | `SECURITY_AUDIT_STATE_KEY` | secret | 記録を暗号化する鍵。追跡 Issue に載せる識別子を作る鍵にも使う |
-| `SECURITY_AUDIT_MODEL` | リポジトリ変数 | エージェントのモデル（例: `opus`）。無ければ `claude-code-action` のデフォルトのモデルを使う |
+| `SECURITY_AUDIT_MODEL` | リポジトリ変数 | エージェントのモデル ID または別名（例: `opus`）。未設定なら Opus 5.6（`claude-opus-5-6`）を使う |
 | `SECURITY_AUDIT_SKIP` | リポジトリ変数 | `on`・`true`・`yes`・`1` のどれかなら、監査を一時停止する |
 
 鍵は、手元で作って secret に登録し、同じ値を手元のパスワードマネージャなどにも保管する。記録を読むときに要る。
