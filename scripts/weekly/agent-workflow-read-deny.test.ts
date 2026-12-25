@@ -306,6 +306,17 @@ describe("security-audit.yml は、監査する commit をエージェントに�
     const out = resolveSettings({ INPUT_TARGET: "self", GITHUB_SHA: SHA });
     expect(out.valid).toBe("true");
     expect(out.source_ref).toBe(SHA);
+    expect(out.model_args).toBe("--model claude-opus-5-6");
+  });
+
+  test.each(["opus", "claude-sonnet-5-5"])("モデルに %s を指定したときはその値を渡す", (model) => {
+    const out = resolveSettings({
+      INPUT_TARGET: "self",
+      GITHUB_SHA: SHA,
+      SECURITY_AUDIT_MODEL: model,
+    });
+    expect(out.valid).toBe("true");
+    expect(out.model_args).toBe(`--model ${model}`);
   });
 
   test("dvna を監査するときは、固定した DVNA_SHA を渡す", () => {

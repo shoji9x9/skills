@@ -201,7 +201,7 @@ jobs:
             exit 1
           fi
 
-      # モデルはリポジトリ変数 CLAUDE_REVIEW_MODEL で選ぶ。無ければ --model を渡さず、claude-code-action のデフォルトのモデルを使う。
+      # モデルはリポジトリ変数 CLAUDE_REVIEW_MODEL で選ぶ。無ければ Sonnet 5.6 を使う。
       # エージェントの往復の上限は CLAUDE_REVIEW_MAX_TURNS で選ぶ。無ければ DEFAULT_MAX_TURNS を使う。
       # どちらも claude_args に入るので、決まった形のものだけを通す。
       - name: Resolve options
@@ -215,15 +215,12 @@ jobs:
             echo "::error title=Claude review::$1"
             exit 1
           }
-          model_args=""
-          if [ -n "$CLAUDE_REVIEW_MODEL" ]; then
-            [[ "$CLAUDE_REVIEW_MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]*$ ]] || fail "リポジトリ変数 CLAUDE_REVIEW_MODEL に、モデル名に使わない文字がある"
-            model_args="--model $CLAUDE_REVIEW_MODEL"
-          fi
+          model="${CLAUDE_REVIEW_MODEL:-claude-sonnet-5-6}"
+          [[ "$model" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]*$ ]] || fail "リポジトリ変数 CLAUDE_REVIEW_MODEL に、モデル名に使わない文字がある"
           max_turns="${CLAUDE_REVIEW_MAX_TURNS:-$DEFAULT_MAX_TURNS}"
           [[ "$max_turns" =~ ^[1-9][0-9]{0,2}$ ]] || fail "往復の上限は 1〜999 の整数で渡す: '$max_turns'"
           {
-            echo "model_args=$model_args"
+            echo "model_args=--model $model"
             echo "max_turns=$max_turns"
           } >>"$GITHUB_OUTPUT"
 
@@ -337,17 +334,39 @@ jobs:
           echo "previous=$previous" >>"$GITHUB_OUTPUT"
           wc -c "$INPUT_DIR"/*
 
+      # https://github.com/anthropics/claude-code-action/blob/v1.0.298/docs/usage.md
+      - name: Install Claude Code
+        id: install-claude
+        if: steps.inputs.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          version=2.1.355
+          platform="$(uname -s | tr '[:upper:]' '[:lower:]')-${RUNNER_ARCH,,}"
+          release="https://downloads.claude.ai/claude-code-releases/$version"
+          claude="$(mktemp -d "$RUNNER_TEMP/claude-code.XXXXXXXX")/claude"
+          checksum="$(curl -fsSL --retry 3 "$release/manifest.json" |
+            jq -er --arg platform "$platform" '.platforms[$platform].checksum | select(test("^[a-f0-9]{64}$"))')"
+          curl -fsSL --retry 3 "$release/$platform/claude" -o "$claude"
+          printf '%s  %s\n' "$checksum" "$claude" | shasum -a 256 --check
+          chmod +x "$claude"
+          installed="$("$claude" --version)"
+          echo "$installed"
+          [[ "$installed" == "$version (Claude Code)" ]]
+          printf 'executable=%s\n' "$claude" >>"$GITHUB_OUTPUT"
+
       # インラインコメントは、エージェントに MCP のツール（mcp__github_inline_comment__create_inline_comment）で書かせない。
       # claude-code-action は workflow_dispatch の run ではそのツールを用意しない（PR のイベントでないため）。
       # そのため、指摘は --json-schema の structured output で受け取り、次の「Post review」のステップが投稿する。
       # 起動のイベントに依らず同じ手順で投稿でき、件数もそのステップで数えられる。
       - name: Run Claude Code
         id: claude
-        if: steps.inputs.outcome == 'success'
+        if: steps.install-claude.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 15
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
+          path_to_claude_code_executable: ${{ steps.install-claude.outputs.executable }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           # ワークフローが GITHUB_TOKEN で作った PR（依存を更新するワークフローの PR など）は、書き込み権限を持つ人が承認すると

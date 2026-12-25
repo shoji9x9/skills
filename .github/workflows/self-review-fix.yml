@@ -83,18 +83,18 @@ jobs:
         if: steps.pause.outputs.skip != 'true'
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          SELF_REVIEW_MODEL: ${{ vars.SELF_REVIEW_MODEL }}
+          SELF_REVIEW_MODEL: ${{ vars.SELF_REVIEW_MODEL || 'claude-opus-5-6' }}
         run: |
           if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
             echo "secret CLAUDE_CODE_OAUTH_TOKEN が未設定" >&2
             exit 1
           fi
           # 値は claude_args に入るので、モデル名に使う文字だけを受け付ける（self-review.yml と同じ）。
-          if [ -n "$SELF_REVIEW_MODEL" ] && ! [[ "$SELF_REVIEW_MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]*$ ]]; then
+          if ! [[ "$SELF_REVIEW_MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]*$ ]]; then
             echo "リポジトリ変数 SELF_REVIEW_MODEL に、モデル名に使わない文字がある" >&2
             exit 1
           fi
-          echo "model_args=${SELF_REVIEW_MODEL:+--model $SELF_REVIEW_MODEL}" >>"$GITHUB_OUTPUT"
+          echo "model_args=--model $SELF_REVIEW_MODEL" >>"$GITHUB_OUTPUT"
 
       # 指摘を読む点検の run と、その結果の artifact を決める。run の ID は、入力か、このリポジトリの main で定期実行か手動で実行して最後に成功した Self review の run から取る。
       - name: Resolve source run
@@ -172,9 +172,16 @@ jobs:
           echo "count=$count" >>"$GITHUB_OUTPUT"
           echo "直す候補: $count 件" >>"$GITHUB_STEP_SUMMARY"
 
+      # https://github.com/anthropics/claude-code-action/blob/v1.0.298/docs/usage.md
+      - name: Install Claude Code
+        id: install-claude
+        if: steps.select.outputs.count != '' && steps.select.outputs.count != '0'
+        timeout-minutes: 5
+        run: bash scripts/weekly/install-claude-code.sh
+
       - name: Run Claude Code
         id: run-claude
-        if: steps.select.outputs.count != '' && steps.select.outputs.count != '0'
+        if: steps.install-claude.outcome == 'success'
         # ジョブの上限（60 分）より先に止める。
         timeout-minutes: 50
         env:
@@ -182,6 +189,7 @@ jobs:
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
+          path_to_claude_code_executable: ${{ steps.install-claude.outputs.executable }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           prompt: |

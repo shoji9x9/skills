@@ -257,17 +257,23 @@ describe("Resolve options", () => {
   const run = (model: string, maxTurns: string) =>
     runStep(script, { CLAUDE_REVIEW_MODEL: model, CLAUDE_REVIEW_MAX_TURNS: maxTurns });
 
-  test("変数が無ければ --model を渡さず、往復の上限は DEFAULT_MAX_TURNS にする", () => {
+  test("変数が無ければ Sonnet 5.6 と DEFAULT_MAX_TURNS を使う", () => {
     const res = run("", "");
     expect(res.status, res.stderr + res.stdout).toBe(0);
-    expect(outputs(res.dir)).toEqual({ model_args: "", max_turns: doc.env.DEFAULT_MAX_TURNS });
+    expect(outputs(res.dir)).toEqual({
+      model_args: "--model claude-sonnet-5-6",
+      max_turns: doc.env.DEFAULT_MAX_TURNS,
+    });
   });
 
-  test.each(["opus", "claude-opus-5-5", "us.anthropic.claude:1"])("モデル名 %s は通す", (model) => {
-    const res = run(model, "30");
-    expect(res.status, res.stderr + res.stdout).toBe(0);
-    expect(outputs(res.dir)).toEqual({ model_args: `--model ${model}`, max_turns: "30" });
-  });
+  test.each(["sonnet", "opus", "claude-opus-5-5", "us.anthropic.claude:1"])(
+    "モデル名 %s は通す",
+    (model) => {
+      const res = run(model, "30");
+      expect(res.status, res.stderr + res.stdout).toBe(0);
+      expect(outputs(res.dir)).toEqual({ model_args: `--model ${model}`, max_turns: "30" });
+    },
+  );
 
   test.each([
     ["空白を含むモデル名", "opus --tools Bash", ""],

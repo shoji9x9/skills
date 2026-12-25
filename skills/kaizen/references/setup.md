@@ -894,7 +894,7 @@ claude に許す `Write` は書き込む先を限らないので、エージェ�
 
 | agent | 実行方法 | 資格情報（secret） | model | effort |
 |-------|---------|------------------|-------|--------|
-| `claude`（デフォルト） | [`anthropics/claude-code-action`](https://github.com/anthropics/claude-code-action) | `ANTHROPIC_API_KEY` または `CLAUDE_CODE_OAUTH_TOKEN` | `claude_args` の `--model` へ渡す | 対応する入力が無いため無視 |
+| `claude`（デフォルト） | [`anthropics/claude-code-action`](https://github.com/anthropics/claude-code-action) | `ANTHROPIC_API_KEY` または `CLAUDE_CODE_OAUTH_TOKEN` | `claude_args` の `--model` へ渡す。省くと Opus 5.6（`claude-opus-5-6`） | 対応する入力が無いため無視 |
 | `codex` | `schedule_codex_auth` が `api-key` なら [`openai/codex-action`](https://github.com/openai/codex-action)、それ以外は Codex CLI の `codex exec` | `schedule_codex_auth` で選ぶ（下の表） | `model` 入力（CLI は `--model`） | `effort` 入力（CLI は `model_reasoning_effort`） |
 | `copilot` | [Copilot CLI をプログラム的に実行](https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/automate-with-actions) | `COPILOT_GITHUB_TOKEN`（Copilot を使える PAT） | `--model` | 対応する入力が無いため無視 |
 
@@ -927,14 +927,14 @@ codex の資格情報は、`kaizen.jsonc` の `schedule_codex_auth` で選ぶ。
 
 1. `workflow_dispatch` の入力（`mode` / `agent` / `model` / `effort`）。ワークフローが環境変数 `KAIZEN_SCHEDULE_MODE` などで渡す、その 1 回だけの上書きで、手で試すときに使う
 2. リポジトリの `kaizen.jsonc` の `schedule_*` キー。リポジトリの意思で、コミットされてレビューを通る（`schedule_*` はリポジトリの層だけに置ける）
-3. デフォルトの値。`schedule_enabled: false`（opt-in）/ `schedule_mode: "notify"` / `schedule_agent: "claude"` で、model と effort はエージェントのデフォルトになる
+3. デフォルトの値。`schedule_enabled: false`（opt-in）/ `schedule_mode: "notify"` / `schedule_agent: "claude"` で、model と effort は「エージェントの選択」の表に従う
 
 ```jsonc
 {
   "schedule_enabled": true, // 定期実行の有効・無効（**既定 false**。これが無いと実行されない）
   "schedule_mode": "notify", // notify | agent（既定 notify）
   "schedule_agent": "claude", // claude | codex | copilot（既定 claude）
-  // "schedule_model": "...",  // 省くとエージェント側の既定モデル
+  // "schedule_model": "...",  // 既定値はエージェントの選択を参照
   // "schedule_effort": "...", // codex のみ有効
   // "schedule_codex_auth": "api-key", // codex のみ有効。api-key | access-token | bedrock（既定 api-key）
   // "schedule_bedrock_region": "us-east-1" // schedule_codex_auth が bedrock のときに必須
