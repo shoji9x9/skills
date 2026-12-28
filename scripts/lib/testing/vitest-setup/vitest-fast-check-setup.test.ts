@@ -23,7 +23,7 @@ function seedAfterImport(child: string | undefined): string {
   // 子は fast-check を setup と同じ場所から読むよう、リポジトリのルートを cwd にする。
   const script = [
     `await import(${JSON.stringify(setupUrl)});`,
-    `const { default: fc } = await import("fast-check");`,
+    `const fc = await import("fast-check");`,
     `process.stdout.write(String(fc.readConfigureGlobal().seed));`,
   ].join("\n");
   const env = { ...process.env };
