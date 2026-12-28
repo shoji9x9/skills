@@ -3,8 +3,8 @@ date: 2026-12-22
 type: doc
 priority: medium
 confidence: medium
-status: pending
-applied-to: []
+status: applied
+applied-to: [docs/agent-principles.md, docs/agent-workflow.md]
 session: claude-code
 ---
 
@@ -41,6 +41,11 @@ session: claude-code
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 条件で振る舞いを変えたい
+- 理由: 既存の規約は分類のラベルに既知の入力を通す場合だけを扱い、副作用で測る計測スクリプトで測る対象を外した実行が 0 件になることを確かめる条件が無かった
 
 ## 提案
 

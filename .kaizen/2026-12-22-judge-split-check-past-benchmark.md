@@ -3,8 +3,8 @@ date: 2026-12-22
 type: doc
 priority: medium
 confidence: medium
-status: pending
-applied-to: []
+status: applied
+applied-to: [docs/skill-development.md]
 session: agy
 ---
 
@@ -42,6 +42,11 @@ session: agy
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 条件で振る舞いを変えたい
+- 理由: 過去の benchmark 記録がある状態で、文面だけで判定に使うケースを選び、記録で安定性と差を確かめる条件が無かった
 
 ## 提案
 
