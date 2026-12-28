@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
           # fallow audit（Test weakening）と Prose lint が PR のベースとの差分を取る。
           fetch-depth: 0
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: pnpm install --frozen-lockfile
       - name: Markdown lint
         run: pnpm exec markdownlint-cli2
@@ -142,7 +142,7 @@ jobs:
           persist-credentials: false
           # 下の判定が PR のベースとの差分を取る。
           fetch-depth: 0
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       # テストの結果を変えない文書だけの PR では、本体（下の 3 つのステップ）を飛ばして成功で終える（Issue #1322）。
       # ジョブの `if` やワークフローの `paths` では止めない。`paths` で起動しないと、必須チェックが待ちのまま残る。
       # `run=false` と出たときだけ飛ばす。判定のステップが失敗すると出力が空になり、本体を実行する。
@@ -199,7 +199,7 @@ jobs:
           persist-credentials: false
           # 差分選択（`--changed-since origin/<base>`）が基点の ref を要求する。
           fetch-depth: 0
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: pnpm install --frozen-lockfile
       # 差分を取れないときと、`shards=` の行が出ないときは、このステップが失敗する（shell: bash は pipefail を有効にする）。
       # 失敗すると、下の集約ジョブも失敗する。
@@ -233,7 +233,7 @@ jobs:
           persist-credentials: false
           # 差分選択（`--changed-since origin/<base>`）が基点の ref を要求する。
           fetch-depth: 0
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: pnpm install --frozen-lockfile
       - name: Mutation proof (specs touched by this diff, one shard)
         env:
@@ -292,7 +292,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: mise
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - name: Secret scan (gitleaks)
         run: gitleaks git --no-banner --redact
       # pinact は pin の検証でタグを GitHub API から取得する。トークンを渡さないと未認証の上限
