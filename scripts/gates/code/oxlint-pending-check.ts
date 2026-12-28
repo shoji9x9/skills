@@ -10,9 +10,9 @@
 // pre-commit は、このファイルを CLI として起動し、出力が空なら vitest を起動しない。
 import { readFileSync } from "node:fs";
 import { dirname, join, normalize, sep } from "node:path";
-import ts from "typescript";
 import { PENDING_FIXES, type PendingRule } from "./oxlint-pending.ts";
 import { isCliEntry } from "../../lib/cli/entry.ts";
+import { importedFiles } from "../../lib/ts/source.ts";
 
 /**
  * ルールの判定と、一覧との突き合わせの結果を決めるファイルの起点。ここから相対 import をたどる。
@@ -51,7 +51,7 @@ export function importClosure(root: string, entries: readonly string[]): Set<str
     } catch (error) {
       throw new Error(`oxlint-pending-check: import をたどれない（${file}）: ${String(error)}`);
     }
-    for (const { fileName } of ts.preProcessFile(text, true, true).importedFiles)
+    for (const fileName of importedFiles(file, text))
       if (fileName.startsWith("."))
         queue.push(
           normalize(join(dirname(file), fileName))

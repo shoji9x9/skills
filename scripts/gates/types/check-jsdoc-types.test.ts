@@ -26,6 +26,7 @@ test.each([
   ["複数行の JSDoc の表明", "const a = /**\n * @type {string}\n */ (v);\n", 3],
   ["入れ子の波括弧の表明", "const a = /** @type {{ x: { y: number } }} */ (v);\n", 1],
   ["式の途中の表明", "f(/** @type {Record<string, unknown>} */ (v).x);\n", 1],
+  ["const の後に別の @type がある表明", "const a = /** @type {const} @type {string} */ (v);\n", 1],
 ])("JSDoc の型の表明を検出する: %s", (_name, text, line) => {
   expect(find(text)).toEqual([
     `${line}: JSDoc の型の表明（/** @type {X} */ (v)）を使わない。型ガードで絞る`,
@@ -73,8 +74,17 @@ test.each([
   ["Array.<T>", "/** @param {Array.<string>} a */\nfunction f(a) {}\n"],
   ["T[]", "/** @param {string[]} a */\nfunction f(a) {}\n"],
   ["Promise<T>", "/** @returns {Promise<void>} */\nfunction f() {}\n"],
+  ["?T", "/** @param {?string} v */\nfunction f(v) {}\n"],
+  ["T?", "/** @param {string?} v */\nfunction f(v) {}\n"],
 ])("any でない型は検出しない: %s", (_name, text) => {
   expect(find(text)).toEqual([]);
+});
+
+test("文頭の括弧に付いた any 相当の表明は、同じ違反を二重に報告しない", () => {
+  expect(find("/** @type {any} */ (el).focus();\n")).toEqual([
+    "1: JSDoc の型の表明（/** @type {X} */ (v)）を使わない。型ガードで絞る",
+    "1: JSDoc の型に any を書かない",
+  ]);
 });
 
 test.each([

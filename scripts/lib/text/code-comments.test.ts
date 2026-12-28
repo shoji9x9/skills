@@ -23,7 +23,7 @@ import {
   hasComments,
   scriptKind,
 } from "./code-comments.ts";
-import ts from "typescript";
+import { ScriptKind } from "typescript/ast";
 import { makeTempDir } from "../testing/test-tmpdir.ts";
 import { CHILD_TIMEOUT_MS } from "../testing/child-timeout.ts";
 
@@ -65,7 +65,7 @@ describe("対象の拡張子", () => {
     [".mjs", "JS"],
     [".cjs", "JS"],
   ] as const)("%s は %s として読む", (ext, kind) => {
-    expect(scriptKind(`a${ext}`)).toBe(ts.ScriptKind[kind]);
+    expect(scriptKind(`a${ext}`)).toBe(ScriptKind[kind]);
   });
 });
 

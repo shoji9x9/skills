@@ -27,26 +27,50 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import {
+  type Expression,
+  type LineAndCharacter,
+  type NoSubstitutionTemplateLiteral,
+  type Node,
+  type ObjectLiteralExpression,
+  ScriptKind,
+  type SourceFile,
+  type StringLiteral,
+  type TemplateHead,
+  type TemplateMiddle,
+  type TemplateTail,
+  isArrayLiteralExpression,
+  isExportDeclaration,
+  isExpressionStatement,
+  isImportDeclaration,
+  isNoSubstitutionTemplateLiteral,
+  isObjectLiteralExpression,
+  isPropertyAssignment,
+  isStringLiteral,
+  isTemplateHead,
+  isTemplateMiddle,
+  isTemplateTail,
+} from "typescript/ast";
 import { type CommentMarkdown, commentDirectives, scriptKind } from "./code-comments.ts";
+import { errorMessage } from "../errors.ts";
 import { isRecord } from "../guards.ts";
 import { isArray } from "../is-array.ts";
-
-/**
- * パーサが作った SourceFile。`parseDiagnostics`（構文エラー）は TypeScript の公開の型に無い内部のプロパティだが、
- * `ts.parseJsonText` の構文エラーはここにしか出ない（JSON は型検査をしないので、他の API では得られない）。
- * そのため、使う形だけを型として宣言して読む。
- */
-type ParsedSourceFile = (ts.SourceFile | ts.JsonSourceFile) & {
-  parseDiagnostics: readonly ts.Diagnostic[];
-};
+import { withSourceFile } from "../ts/source.ts";
 
 /** 値を `\n` で分けた各部分が始まる、ソースの行と桁（0 始まり）。 */
 type Origin = { line: number; column: number };
 
+/** 取り出す対象の文字列ノード（文字列リテラルとテンプレートの各部分）。どれも text を持つ。 */
+type StringOrTemplateNode =
+  | StringLiteral
+  | NoSubstitutionTemplateLiteral
+  | TemplateHead
+  | TemplateMiddle
+  | TemplateTail;
+
 /** 取り出した文字列（文字列リテラルとテンプレートの各部分）と、ディレクティブの行を位置の順に並べたもの。 */
 type Entry =
-  | { pos: number; node: ts.LiteralLikeNode; d?: undefined }
+  | { pos: number; node: StringOrTemplateNode; d?: undefined }
   | { pos: number; d: ReturnType<typeof commentDirectives>[number]; node?: undefined };
 
 export const JS_EXTENSIONS = [".js", ".mjs", ".cjs", ".ts"];
@@ -99,7 +123,26 @@ export function hasStrings(path: string): boolean {
  */
 export function stringMarkdown(path: string, source: string): CommentMarkdown {
   if (!hasStrings(path)) throw new Error(`${path}: 文字列を取り出せないファイル`);
-  const { sf, isEvals } = parseSource(path, source);
+  const isEvals = EVALS.test(path);
+  if (isEvals) validateJson(path, source);
+  const kind = isEvals ? ScriptKind.JSON : scriptKind(path);
+  return withSourceFile({ fileName: path, sourceText: source, scriptKind: kind }, (sf) =>
+    buildStringMarkdown({ path, source, sf, isEvals }),
+  );
+}
+
+/** `SourceFile` から取り出した文字列とディレクティブを Markdown に組み立てる。 */
+function buildStringMarkdown({
+  path,
+  source,
+  sf,
+  isEvals,
+}: {
+  path: string;
+  source: string;
+  sf: SourceFile;
+  isEvals: boolean;
+}): CommentMarkdown {
   const { emit, build } = markdownBuilder();
   for (const entry of sortedEntries({ path, source, sf, isEvals })) {
     if (entry.d) {
@@ -139,22 +182,13 @@ export function stringMarkdown(path: string, source: string): CommentMarkdown {
   return build();
 }
 
-/**
- * evals.json なら JSON として、それ以外は JavaScript・TypeScript として読む。JSON の構文エラーは Error にする。
- * evals.json かどうか（isEvals）も返し、取り出し方を決める側が同じ判定を使う。
- */
-function parseSource(path: string, source: string): { sf: ParsedSourceFile; isEvals: boolean } {
-  const isEvals = EVALS.test(path);
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- parseDiagnostics は TypeScript の内部 API で、公開の型に無い
-  const sf = (
-    isEvals
-      ? ts.parseJsonText(path, source)
-      : ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, scriptKind(path))
-  ) as ParsedSourceFile;
-  if (isEvals && sf.parseDiagnostics.length > 0) {
-    throw new Error(`${path}: JSON として読めない（${sf.parseDiagnostics.length} 件の構文エラー）`);
+/** evals.json を JSON として読めるか確かめる。構文エラーは Error にする。 */
+function validateJson(path: string, source: string): void {
+  try {
+    JSON.parse(source);
+  } catch (error) {
+    throw new Error(`${path}: JSON として読めない: ${errorMessage(error)}`, { cause: error });
   }
-  return { sf, isEvals };
 }
 
 /** 取り出した文字列と、ディレクティブの行を、位置の順に並べる。ディレクティブは Markdown のコメントにする。 */
@@ -166,7 +200,7 @@ function sortedEntries({
 }: {
   path: string;
   source: string;
-  sf: ParsedSourceFile;
+  sf: SourceFile;
   isEvals: boolean;
 }): Entry[] {
   const items = isEvals ? evalStrings(sf) : jsStrings(sf);
@@ -204,7 +238,7 @@ function markdownBuilder(): {
  * ソースの改行の後の部分は次の行の先頭から始まる。エスケープ（`\n`）の後の部分は同じ行に残り、
  * 桁は文字列の始まりの桁で近似する。行の継続（`\` と改行）は値に改行を作らない。
  */
-function partOrigins(raw: string, start: ts.LineAndCharacter): Origin[] {
+function partOrigins(raw: string, start: LineAndCharacter): Origin[] {
   const origins: Origin[] = [{ line: start.line, column: start.character }];
   let line = start.line;
   for (let i = 1; i < raw.length; i++) {
@@ -228,64 +262,61 @@ function partOrigins(raw: string, start: ts.LineAndCharacter): Origin[] {
 /**
  * JavaScript・TypeScript の文字列リテラルとテンプレートの各部分。import 宣言と export 宣言の指定子は除く。
  * `require("a")`・`import("a")`・`import x = require("a")` の引数は除かない。
- * 親のノードを読むので、sf は setParentNodes を true にして作る。
  */
-function jsStrings(sf: ts.SourceFile): ts.LiteralLikeNode[] {
-  const out: ts.LiteralLikeNode[] = [];
-  // 文字列リテラルとテンプレートの部分は、どれも text を持つ LiteralLikeNode である。
-  const visit = (node: ts.Node) => {
-    if (ts.isStringLiteral(node)) {
-      if (!ts.isImportDeclaration(node.parent) && !ts.isExportDeclaration(node.parent))
-        out.push(node);
+function jsStrings(sf: SourceFile): StringOrTemplateNode[] {
+  const out: StringOrTemplateNode[] = [];
+  // 文字列リテラルとテンプレートの部分は、どれも text を持つ。
+  const visit = (node: Node) => {
+    if (isStringLiteral(node)) {
+      if (!isImportDeclaration(node.parent) && !isExportDeclaration(node.parent)) out.push(node);
     } else if (
-      ts.isNoSubstitutionTemplateLiteral(node) ||
-      ts.isTemplateHead(node) ||
-      ts.isTemplateMiddle(node) ||
-      ts.isTemplateTail(node)
+      isNoSubstitutionTemplateLiteral(node) ||
+      isTemplateHead(node) ||
+      isTemplateMiddle(node) ||
+      isTemplateTail(node)
     ) {
       out.push(node);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sf);
   return out;
 }
 
 /** `evals[].prompt`・`evals[].expected_output`・`evals[].assertions[]` の文字列。 */
-function evalStrings(sf: ts.SourceFile): ts.StringLiteral[] {
-  const out: ts.StringLiteral[] = [];
-  // parseJsonText は、値を 1 つの式の文として持つ。
+function evalStrings(sf: SourceFile): StringLiteral[] {
+  const out: StringLiteral[] = [];
+  // JSON として解析した SourceFile は、値を 1 つの式の文として持つ。
   const first = sf.statements.at(0);
-  const root = first && ts.isExpressionStatement(first) ? first.expression : undefined;
+  const root = first && isExpressionStatement(first) ? first.expression : undefined;
   const evals = objectProperty(root, "evals");
-  if (!evals || !ts.isArrayLiteralExpression(evals)) return out;
+  if (!evals || !isArrayLiteralExpression(evals)) return out;
   for (const item of evals.elements) {
-    if (ts.isObjectLiteralExpression(item)) out.push(...evalItemStrings(item));
+    if (isObjectLiteralExpression(item)) out.push(...evalItemStrings(item));
   }
   return out;
 }
 
 /** eval 1 件の `prompt`・`expected_output`・`assertions[]` の文字列。 */
-function evalItemStrings(item: ts.ObjectLiteralExpression): ts.StringLiteral[] {
-  const out: ts.StringLiteral[] = [];
+function evalItemStrings(item: ObjectLiteralExpression): StringLiteral[] {
+  const out: StringLiteral[] = [];
   // 構文エラーの無い JSON のオブジェクトの要素は、すべて PropertyAssignment（`"キー": 値`）である。
   for (const prop of item.properties) {
-    if (!ts.isPropertyAssignment(prop)) continue;
-    const key = prop.name && ts.isStringLiteral(prop.name) ? prop.name.text : undefined;
-    if (EVAL_STRING_KEYS.has(key) && ts.isStringLiteral(prop.initializer))
-      out.push(prop.initializer);
-    if (key === "assertions" && ts.isArrayLiteralExpression(prop.initializer))
-      out.push(...prop.initializer.elements.filter((a) => ts.isStringLiteral(a)));
+    if (!isPropertyAssignment(prop)) continue;
+    const key = prop.name && isStringLiteral(prop.name) ? prop.name.text : undefined;
+    if (EVAL_STRING_KEYS.has(key) && isStringLiteral(prop.initializer)) out.push(prop.initializer);
+    if (key === "assertions" && isArrayLiteralExpression(prop.initializer))
+      out.push(...prop.initializer.elements.filter((a) => isStringLiteral(a)));
   }
   return out;
 }
 
-function objectProperty(node: ts.Expression | undefined, name: string): ts.Expression | undefined {
-  if (!node || !ts.isObjectLiteralExpression(node)) return undefined;
+function objectProperty(node: Expression | undefined, name: string): Expression | undefined {
+  if (!node || !isObjectLiteralExpression(node)) return undefined;
   // 構文エラーの無い JSON のオブジェクトの要素は、すべて PropertyAssignment（`"キー": 値`）である。
   for (const prop of node.properties) {
-    if (!ts.isPropertyAssignment(prop)) continue;
-    if (ts.isStringLiteral(prop.name) && prop.name.text === name) return prop.initializer;
+    if (!isPropertyAssignment(prop)) continue;
+    if (isStringLiteral(prop.name) && prop.name.text === name) return prop.initializer;
   }
   return undefined;
 }

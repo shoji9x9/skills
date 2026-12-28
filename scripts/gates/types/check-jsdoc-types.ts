@@ -12,11 +12,27 @@
 // 判定は構文だけで行い、型チェッカーは使わない。
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import ts from "typescript";
+import {
+  type JSDocTypeTag,
+  type Node,
+  type ParenthesizedExpression,
+  ScriptKind,
+  SyntaxKind,
+  getAllJSDocTags,
+  getLeadingCommentRanges,
+  getTrailingCommentRanges,
+  isIdentifier,
+  isJSDocNullableType,
+  isJSDocTypeExpression,
+  isJSDocTypeTag,
+  isParenthesizedExpression,
+  isTypeReferenceNode,
+} from "typescript/ast";
 import { listFiles, repoRoot } from "../../lib/git.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { isVendored } from "../../lib/source-scope.ts";
 import { isCliEntry } from "../../lib/cli/entry.ts";
+import { withSourceFile } from "../../lib/ts/source.ts";
 
 const TARGET_RE = /^skills\/[^/]+\/.*\.mjs$/;
 // TypeScript が指示として読む位置の @ts-*。行コメントは先頭、ブロックコメントは最後の行の先頭だけを読む
@@ -40,21 +56,22 @@ function directiveOf(comment: string): { name: string; offset: number } | null {
 export const isTarget = (path: string): boolean => TARGET_RE.test(path) && !isVendored(path);
 
 /** JSDoc の型のうち、`any` として扱われるものなら、その書き方を返す。 */
-function anyLike(node: ts.Node): string | null {
-  if (node.kind === ts.SyntaxKind.AnyKeyword) return "any";
-  if (node.kind === ts.SyntaxKind.JSDocAllType) return "*";
-  if (node.kind === ts.SyntaxKind.JSDocUnknownType) return "?";
+function anyLike(node: Node): string | null {
+  if (node.kind === SyntaxKind.AnyKeyword) return "any";
+  if (node.kind === SyntaxKind.JSDocAllType) return "*";
+  // 型名の無い `?` は、中身の型が空（pos === end）の JSDocNullableType として解析される。
+  if (isJSDocNullableType(node) && node.type.pos === node.type.end) return "?";
   if (
-    ts.isTypeReferenceNode(node) &&
-    ts.isIdentifier(node.typeName) &&
+    isTypeReferenceNode(node) &&
+    isIdentifier(node.typeName) &&
     node.typeName.text === "Object" &&
     node.typeArguments === undefined
   )
     return "Object";
   // `Function` は呼び出しの戻り値が `any` になる（`f().x` を tsc が検査しない）。
   if (
-    ts.isTypeReferenceNode(node) &&
-    ts.isIdentifier(node.typeName) &&
+    isTypeReferenceNode(node) &&
+    isIdentifier(node.typeName) &&
     (node.typeName.text === "Function" || node.typeName.text === "function")
   )
     return "Function";
@@ -65,54 +82,56 @@ function anyLike(node: ts.Node): string | null {
  * 括弧に付いた `@type` が、型の検査を外す表明か。`@type {const}` は TypeScript の `as const` と同じで、
  * 値から型を狭めるだけで検査を外さないので、表明として扱わない（`oxlint.config.ts` も `as const` を許している）。
  */
-function isCast(tag: ts.JSDocTypeTag | undefined): boolean {
-  if (tag === undefined) return false;
+function isCast(tag: JSDocTypeTag | undefined): boolean {
+  if (tag === undefined || !isJSDocTypeExpression(tag.typeExpression)) return false;
   const type = tag.typeExpression.type;
   return !(
-    ts.isTypeReferenceNode(type) &&
-    ts.isIdentifier(type.typeName) &&
+    isTypeReferenceNode(type) &&
+    isIdentifier(type.typeName) &&
     type.typeName.text === "const"
   );
 }
 
 /**
- * 括弧そのものに付いた `@type`。`getJSDocTypeTag` は親の宣言の JSDoc までさかのぼるので、
+ * 括弧そのものに付いた `@type`。`getAllJSDocTags` は親の宣言の JSDoc までさかのぼるので、
  * `/** @type {X} *\/ const v = (w);` の宣言の注釈まで表明として数えてしまう。TypeScript が表明として読むのは、
- * 括弧の直前に置いた JSDoc だけである。
+ * 括弧の直前に置いた JSDoc だけである。同じ括弧に複数の `@type` があるときも、すべて返す。
  */
-function ownTypeTag(node: ts.ParenthesizedExpression): ts.JSDocTypeTag | undefined {
-  const tag = ts.getJSDocTypeTag(node);
-  return tag?.parent.parent === node ? tag : undefined;
+function ownTypeTags(node: ParenthesizedExpression): readonly JSDocTypeTag[] {
+  return getAllJSDocTags(node, isJSDocTypeTag).filter((tag) => tag.parent.parent === node);
 }
 
-/** 1 ファイルの違反（`行: 理由`）。構文木は親を付けて作る（括弧に付いた JSDoc を読むのに要る）。 */
+/** 1 ファイルの違反（`行: 理由`）。 */
 export function findEscapes(path: string, text: string): string[] {
-  const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-  const out: string[] = [];
-  const seenComments = new Set<number>();
-  const lineOf = (pos: number) => sf.getLineAndCharacterOfPosition(pos).line + 1;
-  const visit = (node: ts.Node) => {
-    // コメントは、トークンを含むすべての子の前と後ろに付く。同じコメントを 2 回数えないよう、位置で重複を除く。
-    for (const range of [
-      ...(ts.getLeadingCommentRanges(text, node.pos) ?? []),
-      ...(ts.getTrailingCommentRanges(text, node.end) ?? []),
-    ]) {
-      if (seenComments.has(range.pos)) continue;
-      seenComments.add(range.pos);
-      const d = directiveOf(text.slice(range.pos, range.end));
-      if (d) out.push(`${lineOf(range.pos + d.offset)}: ${d.name} で型の検査を外さない`);
-    }
-    if (ts.isParenthesizedExpression(node) && isCast(ownTypeTag(node))) {
-      out.push(
-        `${lineOf(node.getStart(sf))}: JSDoc の型の表明（/** @type {X} */ (v)）を使わない。型ガードで絞る`,
-      );
-    }
-    const any = anyLike(node);
-    if (any) out.push(`${lineOf(node.getStart(sf))}: JSDoc の型に ${any} を書かない`);
-    for (const child of node.getChildren(sf)) visit(child);
-  };
-  visit(sf);
-  return out;
+  return withSourceFile({ fileName: path, sourceText: text, scriptKind: ScriptKind.JS }, (sf) => {
+    const out: string[] = [];
+    const seenComments = new Set<number>();
+    const lineOf = (pos: number) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+    const visit = (node: Node) => {
+      // 文頭の括弧に付く JSDoc は、元の JSDoc に加えて長さ 0 の合成 JSDoc にも同じ子が付く。二重に数えないよう飛ばす。
+      if (node.kind === SyntaxKind.JSDoc && node.pos === node.end) return;
+      // コメントは、トークンを含むすべての子の前と後ろに付く。同じコメントを 2 回数えないよう、位置で重複を除く。
+      for (const range of [
+        ...(getLeadingCommentRanges(text, node.pos) ?? []),
+        ...(getTrailingCommentRanges(text, node.end) ?? []),
+      ]) {
+        if (seenComments.has(range.pos)) continue;
+        seenComments.add(range.pos);
+        const d = directiveOf(text.slice(range.pos, range.end));
+        if (d) out.push(`${lineOf(range.pos + d.offset)}: ${d.name} で型の検査を外さない`);
+      }
+      if (isParenthesizedExpression(node) && ownTypeTags(node).some(isCast)) {
+        out.push(
+          `${lineOf(node.getStart(sf))}: JSDoc の型の表明（/** @type {X} */ (v)）を使わない。型ガードで絞る`,
+        );
+      }
+      const any = anyLike(node);
+      if (any) out.push(`${lineOf(node.getStart(sf))}: JSDoc の型に ${any} を書かない`);
+      for (const child of node.getChildren(sf)) visit(child);
+    };
+    visit(sf);
+    return out;
+  });
 }
 
 function main(cwd = "."): number {

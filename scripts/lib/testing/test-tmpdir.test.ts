@@ -6,8 +6,30 @@ import { assert, describe, expect, test } from "vitest";
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import {
+  type ArrowFunction,
+  type CallExpression,
+  type Expression,
+  type FunctionExpression,
+  type NamedImports,
+  type Node,
+  ScriptKind,
+  type SourceFile,
+  SyntaxKind,
+  isArrowFunction,
+  isCallExpression,
+  isFunctionExpression,
+  isFunctionLike,
+  isIdentifier,
+  isImportDeclaration,
+  isNamespaceImport,
+  isParenthesizedExpression,
+  isPropertyAccessExpression,
+  isPropertyDeclaration,
+  isStringLiteral,
+} from "typescript/ast";
 import vitestConfig from "../../../vitest.config.ts";
+import { withSourceFile } from "../ts/source.ts";
 import {
   makeSharedTempDir,
   makeTempDir,
@@ -209,14 +231,13 @@ function isTargetModule(from: string): boolean {
 const MODULE_LEVEL_WORDS = new RegExp(`\\b(?:${[...MODULE_LEVEL_TARGETS].join("|")})\\b`);
 
 /** import で別名を付けた対象の名前と、対象を持つモジュールの名前空間の名前を集める。 */
-function moduleLevelBindings(file: ts.SourceFile): { names: Set<string>; namespaces: Set<string> } {
+function moduleLevelBindings(file: SourceFile): { names: Set<string>; namespaces: Set<string> } {
   const names = new Set(MODULE_LEVEL_TARGETS);
   const namespaces = new Set<string>();
   for (const statement of file.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
-      continue;
+    if (!isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) continue;
     const bindings = statement.importClause?.namedBindings;
-    if (bindings && ts.isNamespaceImport(bindings)) {
+    if (bindings && isNamespaceImport(bindings)) {
       if (isTargetModule(statement.moduleSpecifier.text)) namespaces.add(bindings.name.text);
     } else if (bindings && isTargetModule(statement.moduleSpecifier.text)) {
       addAliasedNames(bindings, names);
@@ -226,7 +247,7 @@ function moduleLevelBindings(file: ts.SourceFile): { names: Set<string>; namespa
 }
 
 /** `import { afterAll as cleanup }` の `cleanup` のように、対象に付けた別名を足す。 */
-function addAliasedNames(bindings: ts.NamedImports, names: Set<string>): void {
+function addAliasedNames(bindings: NamedImports, names: Set<string>): void {
   for (const element of bindings.elements) {
     const imported = (element.propertyName ?? element.name).text;
     if (MODULE_LEVEL_TARGETS.has(imported)) names.add(element.name.text);
@@ -234,28 +255,28 @@ function addAliasedNames(bindings: ts.NamedImports, names: Set<string>): void {
 }
 
 /** 括弧を外した式を返す。 */
-function unwrapParens(expression: ts.Expression): ts.Expression {
+function unwrapParens(expression: Expression): Expression {
   let inner = expression;
-  while (ts.isParenthesizedExpression(inner)) inner = inner.expression;
+  while (isParenthesizedExpression(inner)) inner = inner.expression;
   return inner;
 }
 
 /** `describe` か `describe.concurrent` のような、`describe` のメソッドか。 */
-function isDescribe(callee: ts.Expression): boolean {
-  if (ts.isIdentifier(callee)) return callee.text === "describe";
-  return ts.isPropertyAccessExpression(callee) && isDescribe(callee.expression);
+function isDescribe(callee: Expression): boolean {
+  if (isIdentifier(callee)) return callee.text === "describe";
+  return isPropertyAccessExpression(callee) && isDescribe(callee.expression);
 }
 
 /** その場で書いた関数（function 式かアロー関数）か。 */
-function isInlineFunction(node: ts.Node): node is ts.FunctionExpression | ts.ArrowFunction {
-  return ts.isFunctionExpression(node) || ts.isArrowFunction(node);
+function isInlineFunction(node: Node): node is FunctionExpression | ArrowFunction {
+  return isFunctionExpression(node) || isArrowFunction(node);
 }
 
 /**
  * 呼び出しが読み込んだときにそのまま実行する関数の本体を返す。
  * 即時に呼ぶ関数（`(() => {...})()`）と、収集のときに呼ばれる `describe` のコールバックである。
  */
-function bodiesRunOnLoad(call: ts.CallExpression): ts.Node[] {
+function bodiesRunOnLoad(call: CallExpression): Node[] {
   const callee = unwrapParens(call.expression);
   if (isInlineFunction(callee)) return [callee.body];
   if (!isDescribe(callee)) return [];
@@ -269,38 +290,42 @@ function bodiesRunOnLoad(call: ts.CallExpression): ts.Node[] {
 function findModuleLevelHooks(source: string): string[] {
   // 対象の語を含まないファイルは構文木を作らない（別名や名前空間で import しても、元の名前は import 文か呼び出しに現れる）。
   if (!MODULE_LEVEL_WORDS.test(source)) return [];
-  const file = ts.createSourceFile("helper.ts", source, ts.ScriptTarget.Latest);
-  const { names, namespaces } = moduleLevelBindings(file);
-  const lines = source.split("\n");
-  const hits: string[] = [];
-  const isTarget = (callee: ts.Expression): boolean => {
-    if (ts.isIdentifier(callee)) return names.has(callee.text);
-    return (
-      ts.isPropertyAccessExpression(callee) &&
-      ts.isIdentifier(callee.expression) &&
-      namespaces.has(callee.expression.text) &&
-      MODULE_LEVEL_TARGETS.has(callee.name.text)
-    );
-  };
-  const visit = (node: ts.Node): void => {
-    // 関数の本体と、インスタンスを作るときに評価するプロパティの初期値は、読み込んだときには実行されない。
-    // ただし、即時に呼ぶ関数と describe のコールバックの本体は、呼び出しの側（bodiesRunOnLoad）から見る。
-    if (ts.isFunctionLike(node)) return;
-    if (
-      ts.isPropertyDeclaration(node) &&
-      !node.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword)
-    ) {
-      return;
-    }
-    if (ts.isCallExpression(node) && isTarget(node.expression)) {
-      const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line;
-      hits.push(`${line + 1}: ${lines[line]?.trim()}`);
-    }
-    if (ts.isCallExpression(node)) bodiesRunOnLoad(node).forEach(visit);
-    ts.forEachChild(node, visit);
-  };
-  ts.forEachChild(file, visit);
-  return hits;
+  return withSourceFile(
+    { fileName: "helper.ts", sourceText: source, scriptKind: ScriptKind.TS },
+    (file) => {
+      const { names, namespaces } = moduleLevelBindings(file);
+      const lines = source.split("\n");
+      const hits: string[] = [];
+      const isTarget = (callee: Expression): boolean => {
+        if (isIdentifier(callee)) return names.has(callee.text);
+        return (
+          isPropertyAccessExpression(callee) &&
+          isIdentifier(callee.expression) &&
+          namespaces.has(callee.expression.text) &&
+          MODULE_LEVEL_TARGETS.has(callee.name.text)
+        );
+      };
+      const visit = (node: Node): void => {
+        // 関数の本体と、インスタンスを作るときに評価するプロパティの初期値は、読み込んだときには実行されない。
+        // ただし、即時に呼ぶ関数と describe のコールバックの本体は、呼び出しの側（bodiesRunOnLoad）から見る。
+        if (isFunctionLike(node)) return;
+        if (
+          isPropertyDeclaration(node) &&
+          !node.getModifiers()?.some((m) => m.kind === SyntaxKind.StaticKeyword)
+        ) {
+          return;
+        }
+        if (isCallExpression(node) && isTarget(node.expression)) {
+          const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line;
+          hits.push(`${line + 1}: ${lines[line]?.trim()}`);
+        }
+        if (isCallExpression(node)) bodiesRunOnLoad(node).forEach(visit);
+        node.forEachChild(visit);
+      };
+      file.forEachChild(visit);
+      return hits;
+    },
+  );
 }
 
 describe("findModuleLevelHooks", () => {

@@ -16,10 +16,18 @@
 // コメントだけの行 `textlint-disable` と `textlint-enable` は、Markdown の `<!-- textlint-disable -->` に置き換える。
 // 字義どおりに使う語を、その範囲だけチェックから外すためである。
 import { execFileSync } from "node:child_process";
-import ts from "typescript";
+import {
+  type CommentRange,
+  type Node,
+  ScriptKind,
+  SyntaxKind,
+  getLeadingCommentRanges,
+  getTrailingCommentRanges,
+} from "typescript/ast";
 import { errorMessage } from "../errors.ts";
 import { parseJsonAs } from "../parse-as.ts";
 import { isArray } from "../is-array.ts";
+import { withSourceFile } from "../ts/source.ts";
 
 /**
  * コメントの 1 つの部分（1 行分の文章）。line は 0 始まりの行、column は文章の前の桁。
@@ -182,8 +190,8 @@ function lineStarts(source: string): number[] {
 }
 
 /** パスの拡張子から、TypeScript のパーサに渡す種類を決める（.ts・.mts・.cts は TypeScript、それ以外は JavaScript）。 */
-export function scriptKind(path: string): ts.ScriptKind {
-  return /\.[cm]?ts$/u.test(path) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+export function scriptKind(path: string): ScriptKind {
+  return /\.[cm]?ts$/u.test(path) ? ScriptKind.TS : ScriptKind.JS;
 }
 
 /**
@@ -192,26 +200,30 @@ export function scriptKind(path: string): ts.ScriptKind {
  * JSDoc の子のノードの位置はコメントの中にあるので、そこから読んだ範囲（本文の `//` など）は
  * 前の範囲の中に入る。同じ文章を別のコメントとして二重に返さないよう、外側の範囲だけを返す。
  */
-export function jsCommentRanges(source: string, path: string): ts.CommentRange[] {
-  const sf = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, scriptKind(path));
-  const ranges = new Map<number, ts.CommentRange>();
-  const add = (list: ts.CommentRange[] | undefined) => {
-    for (const r of list ?? []) ranges.set(r.pos, r);
-  };
-  const visit = (node: ts.Node) => {
-    add(ts.getLeadingCommentRanges(source, node.getFullStart()));
-    add(ts.getTrailingCommentRanges(source, node.getEnd()));
-    for (const child of node.getChildren(sf)) visit(child);
-  };
-  visit(sf);
-  const outer: ts.CommentRange[] = [];
-  let coveredUntil = -1;
-  for (const r of [...ranges.values()].sort((a, b) => a.pos - b.pos)) {
-    if (r.pos < coveredUntil) continue;
-    coveredUntil = r.end;
-    outer.push(r);
-  }
-  return outer;
+export function jsCommentRanges(source: string, path: string): CommentRange[] {
+  return withSourceFile(
+    { fileName: path, sourceText: source, scriptKind: scriptKind(path) },
+    (sf) => {
+      const ranges = new Map<number, CommentRange>();
+      const add = (list: CommentRange[] | undefined) => {
+        for (const r of list ?? []) ranges.set(r.pos, r);
+      };
+      const visit = (node: Node) => {
+        add(getLeadingCommentRanges(source, node.getFullStart()));
+        add(getTrailingCommentRanges(source, node.getEnd()));
+        for (const child of node.getChildren(sf)) visit(child);
+      };
+      visit(sf);
+      const outer: CommentRange[] = [];
+      let coveredUntil = -1;
+      for (const r of [...ranges.values()].sort((a, b) => a.pos - b.pos)) {
+        if (r.pos < coveredUntil) continue;
+        coveredUntil = r.end;
+        outer.push(r);
+      }
+      return outer;
+    },
+  );
 }
 
 /** 位置（0 始まり）を含む行の番号（0 始まり）。starts は lineStarts の表で、二分探索で探す。 */
@@ -232,7 +244,7 @@ function jsComments(source: string, path: string): Piece[] {
   const pieces: Piece[] = [];
   for (const r of jsCommentRanges(source, path)) {
     const comment = { source, path, starts, range: r };
-    if (r.kind === ts.SyntaxKind.SingleLineCommentTrivia) pieces.push(lineCommentPiece(comment));
+    if (r.kind === SyntaxKind.SingleLineCommentTrivia) pieces.push(lineCommentPiece(comment));
     else pieces.push(...blockCommentPieces(comment));
   }
   return pieces;
@@ -243,7 +255,7 @@ type JsComment = {
   source: string;
   path: string;
   starts: readonly number[];
-  range: ts.CommentRange;
+  range: CommentRange;
 };
 
 /** `//` の 1 行のコメントを、`//` と直後の空白 1 つを外した部分にする。 */

@@ -17,9 +17,10 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { Script } from "node:vm";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { ModuleKind, ScriptTarget } from "typescript/sync";
 import { makeTempDir } from "../../lib/testing/test-tmpdir.ts";
 import { CHILD_TIMEOUT_MS } from "../../lib/testing/child-timeout.ts";
+import { transpileModule } from "../../lib/ts/source.ts";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -106,8 +107,8 @@ const SPEC_IMPORTED_FILES = [
 // import.meta が残ると、解析の時点で SyntaxError になる。実行はしないので、隣のファイルの解決には依らない。
 // Playwright の変換そのものではないので、確かめるのは CommonJS のスクリプトとして解析できない構文（import.meta・top-level await）だけである。
 test.each(SPEC_IMPORTED_FILES)("%s は CommonJS に変換しても構文を解析できる", (file) => {
-  const out = ts.transpileModule(readFileSync(join(repoRoot, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  const out = transpileModule(readFileSync(join(repoRoot, file), "utf8"), {
+    compilerOptions: { module: ModuleKind.CommonJS, target: ScriptTarget.ES2022 },
   }).outputText;
   expect(() => new Script(out, { filename: file })).not.toThrow();
 });
