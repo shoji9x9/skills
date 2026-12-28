@@ -172,7 +172,7 @@ jobs:
       # install_args を渡さないと、mise-action は mise.toml のツールをすべて入れる。資格情報を持つこのジョブで、要らないツールを取得しない。
       # 入力の名前と意味は、固定した SHA の action.yml（install_args: Arguments to pass to `mise install`）で確かめた。
       # 失敗しても点検は止めない。表が無ければ、手順が項目 9 を点検せずに notes にそう書く。
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         id: mise
         if: steps.model.outputs.valid == 'true'
         continue-on-error: true
@@ -315,7 +315,7 @@ jobs:
           persist-credentials: false
       # 本文を作るスクリプトを動かすのは、結果を受け取れた週だけなので、node と依存もその週だけ入れる。
       # 準備が失敗しても、次のステップで理由を Issue に書けるよう、ここではジョブを止めない。
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         id: mise
         if: needs.review.outputs.outcome == 'success'
         continue-on-error: true
