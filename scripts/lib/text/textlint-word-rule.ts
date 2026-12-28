@@ -80,7 +80,8 @@ export function dashRule(root: string): KernelRule {
       [context.Syntax.Str](node) {
         const text = context.getSource(node);
         for (const m of text.matchAll(DASH_RE)) {
-          context.report(node, new context.RuleError(message, { index: m.index }));
+          const padding = context.locator.range([m.index, m.index + 1]);
+          context.report(node, new context.RuleError(message, { padding }));
         }
       },
     }),

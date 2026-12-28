@@ -230,6 +230,11 @@
       "skills/spec-parity/scripts/source-version.mjs",
       "skills/writing-style/scripts/skill-config/skill-config.mjs"
     ],
+    ["skills/parity-suite/scripts/determinism.mjs", "skills/parity-suite/scripts/noise-times.mjs"],
+    [
+      "skills/parity-suite/scripts/header-normalize.mjs",
+      "skills/parity-suite/scripts/noise-times.mjs"
+    ],
     [
       "skills/parity-diff/scripts/coverage-check.mjs",
       "skills/parity-suite/scripts/coverage-expand.mjs"

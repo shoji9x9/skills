@@ -615,7 +615,8 @@ test("main: 範囲の組に並べていないコピーと、範囲の組のフ�
   const region = `// cli-entry:begin\n${BODY}// cli-entry:end\n`;
   write(root, "b.ts", region);
   write(root, "c.ts", region);
-  write(root, "r.ts", OTHER.replaceAll("label", "nameOf") + region);
+  // r.ts の前置きは、a.ts（OTHER）と重ならない短い行にする。OTHER の名前だけを変えると、a.ts との 5 行の重複として数えられる。
+  write(root, "r.ts", `export const KIND = "r";\n${region}`);
   expect(main([], root)).toBe(0);
 });
 
