@@ -3,8 +3,8 @@ date: 2026-12-28
 type: doc
 priority: medium
 confidence: medium
-status: pending
-applied-to: []
+status: applied
+applied-to: [docs/package-manager.md, AGENTS.md, docs/agent-workflow.md, docs/vulnerability-handling.md]
 session: claude-code
 recurrence-of: [2026-12-14-mise-tool-bump-run-full-tests.md]
 ---
@@ -41,6 +41,11 @@ CI の `Unit tests` で `scripts/gates/code/check-duplicates.test.ts` の 1 件�
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 条件で振る舞いを変えたい
+- 理由: テストを全件実行する規約が mise のツールの節にだけあり、npm の開発ツールを上げる状態で子プロセスで呼ぶツールのテストを範囲に入れなかった
 
 ## 提案
 

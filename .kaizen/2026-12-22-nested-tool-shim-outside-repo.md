@@ -3,8 +3,8 @@ date: 2026-12-22
 type: doc
 priority: low
 confidence: high
-status: pending
-applied-to: []
+status: applied
+applied-to: [AGENTS.md]
 session: claude-code
 ---
 
@@ -37,6 +37,11 @@ KEDB 照合（「shellcheck」と「shim」、「actionlint」と「PATH」）�
 
 - 相手: なし
 - 判断: なし
+
+## 失敗の種類
+
+- 種類: 条件で振る舞いを変えたい
+- 理由: `actionlint` をリポジトリの外で使う状態で、中で呼ばれる `shellcheck` の実体があるディレクトリを PATH に足さなかった
 
 ## 提案
 

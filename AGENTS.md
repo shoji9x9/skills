@@ -10,10 +10,11 @@ Claude Code・Codex・GitHub Copilot・Antigravity CLI に対応した、マル�
 ## 技術スタック
 
 - スキルは GitHub CLI（`gh skill`、v2.90.0 以上）と Agent Skills 仕様で管理する。
-- パッケージマネージャは pnpm で、バージョンは mise で管理する。npm は使わず、`package-lock.json` を作らない。バージョンを変える手順は [`docs/package-manager.md`](docs/package-manager.md) にある。
+- パッケージマネージャは pnpm で、バージョンは mise で管理する。npm は使わず、`package-lock.json` を作らない。バージョンを変えるときと依存を更新するとき（Dependabot の PR へ commit を足すときも含む）は、[`docs/package-manager.md`](docs/package-manager.md) を読む。
 - ツールは `pnpm exec <tool>` か mise の shim で起動する。`./node_modules/.bin/<tool>` を直接指定しない。
 - mise の shim はリポジトリの外のディレクトリでは解決できない。リポジトリの外で動かすときは、使うツールをすべてリポジトリの中で `mise which <tool>` によって実体のパスに解決してから使う。
-  `node_modules/.bin` の bin は中で `node` を PATH から名前で呼ぶので、`node` の実体のディレクトリを PATH の先頭に足す（`PATH="$(dirname "$(mise which node)"):$PATH"`）。
+  ツールが中で別のツールを呼ぶとき（`node_modules/.bin` が呼ぶ `node`、`actionlint` が呼ぶ `shellcheck` など）は、呼ばれるツールの実体があるディレクトリも PATH の先頭に足す。
+  `PATH="$(dirname "$(mise which <tool>)"):$PATH"` のように指定する。
   新しいパスの worktree は trust を引き継がないので、依存を入れる前に `mise trust` を実行する。
 - Markdown の整形は `markdownlint-cli2 --fix` で行う。prettier は使わない。
 
