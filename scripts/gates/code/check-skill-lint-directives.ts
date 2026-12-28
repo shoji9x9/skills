@@ -19,7 +19,7 @@
 // pre-commit では commit に入る中身を、CI では commit の中身（作業ツリーと同じ）を見る。作業ツリーから消して
 // stage したままのファイルも、index から読む。
 // 走査したファイルが 0 件・git が失敗した・中身を読めないときは、判定できないので exit 2 にする。
-import ts from "typescript";
+import { type CommentKind, SyntaxKind } from "typescript/ast";
 import { jsCommentRanges } from "../../lib/text/code-comments.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { indexBlobs, listFiles, readStagedOrWorking, repoRoot } from "../../lib/git.ts";
@@ -68,9 +68,9 @@ function lineOf(source: string, pos: number): number {
 }
 
 /** コメントの各行のうち、指示で始まる行の添字（コメントの中の 0 始まり）と指示の名前。 */
-function directiveLines(raw: string, kind: ts.CommentKind): { index: number; name: string }[] {
+function directiveLines(raw: string, kind: CommentKind): { index: number; name: string }[] {
   const body =
-    kind === ts.SyntaxKind.SingleLineCommentTrivia
+    kind === SyntaxKind.SingleLineCommentTrivia
       ? raw.replace(/^\/\//, "")
       : raw.replace(/^\/\*+/, "").replace(/\*+\/$/, "");
   const hits: { index: number; name: string }[] = [];

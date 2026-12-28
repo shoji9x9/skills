@@ -451,7 +451,11 @@ function checkStateCoverage({ ids, states, stateSets, declaredUnreachable, probl
  * @returns {Set<string> | null}
  */
 function readPropertySet(manifest, problems) {
-  /** @type {(p: unknown) => p is string & { readonly __isPropertyName: true }} 空でなく、前後に空白の無い文字列か。 */
+  /**
+   * 空でなく、前後に空白の無い文字列か。
+   * @param {unknown} p
+   * @returns {p is string}
+   */
   const isPropertyName = (p) => typeof p === "string" && p !== "" && p.trim() === p;
   if (!isObjectLike(manifest) || manifest.property_set === undefined) return null;
   const declared = manifest.property_set;

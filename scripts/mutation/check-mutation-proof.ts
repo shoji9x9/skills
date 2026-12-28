@@ -60,6 +60,7 @@ import { createRequire } from "node:module";
 import { constants as osConstants, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Node, SourceFile } from "typescript/ast";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -949,11 +950,9 @@ function changedFiles(ref: string): string[] {
   return res.stdout.split("\n").filter(Boolean);
 }
 
-type PreProcess = (
-  source: string,
-  readImportFiles: boolean,
-  detectJavaScriptImports: boolean,
-) => { importedFiles: { fileName: string }[] };
+type TsSync = typeof import("typescript/sync");
+type TsAst = typeof import("typescript/ast");
+type ImportCollector = (file: string, source: string) => string[];
 
 /**
  * `test_file` が相対パスで import する `scripts/` の `.ts`（ヘルパー・fixture など、テストの組み立てに使うファイル）を、import をたどって返す。
@@ -966,14 +965,14 @@ type PreProcess = (
  */
 function supportFiles(
   testFile: string,
-  preProcess: PreProcess,
+  collectImports: ImportCollector,
   cache: Map<string, string[]>,
 ): string[] {
   const seen = new Set<string>();
   const queue = [testFile];
   while (queue.length > 0) {
     const file = queue.pop() ?? "";
-    for (const support of directSupportFiles(file, preProcess, cache)) {
+    for (const support of directSupportFiles(file, collectImports, cache)) {
       if (seen.has(support)) continue;
       seen.add(support);
       queue.push(support);
@@ -985,7 +984,7 @@ function supportFiles(
 /** file が相対パスで直接 import する、`scripts/lib/` の外の `scripts/` の `.ts`（リポジトリのルートからのパス）。 */
 function directSupportFiles(
   file: string,
-  preProcess: PreProcess,
+  collectImports: ImportCollector,
   cache: Map<string, string[]>,
 ): string[] {
   const cached = cache.get(file);
@@ -998,8 +997,7 @@ function directSupportFiles(
       `${file} を読めないので、そのファイルが import する scripts/ のファイルを決められない: ${errorMessage(err)}`,
     );
   }
-  const imported = preProcess(source, true, true)
-    .importedFiles.map(({ fileName }) => fileName)
+  const imported = collectImports(file, source)
     .filter((name) => name.startsWith(".") && name.endsWith(".ts"))
     .map((name) => relative(repoRoot, resolve(repoRoot, dirname(file), name)))
     .filter((rel) => rel.startsWith("scripts/") && !rel.startsWith("scripts/lib/"));
@@ -1007,15 +1005,47 @@ function directSupportFiles(
   return imported;
 }
 
-function loadPreProcess(): PreProcess {
+/** 構文木から import・export from・`import()`・`require()` のモジュール指定子を集める。 */
+function fileImportSpecifiers(sf: SourceFile, ast: TsAst): string[] {
+  const out = new Set<string>();
+  for (const imp of sf.imports) {
+    if (ast.isStringLiteralLikeNode(imp)) out.add(imp.text);
+  }
+  const walk = (n: Node): void => {
+    if (
+      ast.isCallExpression(n) &&
+      ast.isIdentifier(n.expression) &&
+      n.expression.text === "require"
+    ) {
+      const arg = n.arguments.at(0);
+      if (arg && ast.isStringLiteralLikeNode(arg)) out.add(arg.text);
+    }
+    n.forEachChild(walk);
+  };
+  walk(sf);
+  return [...out];
+}
+
+function loadImportCollector(): { collect: ImportCollector; close: () => void } {
+  let sync: TsSync;
+  let ast: TsAst;
   try {
-    const ts: { preProcessFile: PreProcess } = createRequire(join(repoRoot, "package.json"))(
-      "typescript",
-    );
-    return ts.preProcessFile;
+    const req = createRequire(join(repoRoot, "package.json"));
+    sync = req("typescript/sync");
+    ast = req("typescript/ast");
   } catch (err) {
     die(`typescript を解決できない（pnpm install 済みか確かめる）: ${errorMessage(err)}`);
   }
+  const api = new sync.API();
+  const collect: ImportCollector = (file, source) => {
+    const retained = api.createSourceFile(file, source, { scriptKind: sync.ScriptKind.TS });
+    try {
+      return fileImportSpecifiers(retained.sourceFile, ast);
+    } finally {
+      retained.dispose();
+    }
+  };
+  return { collect, close: () => api.close() };
 }
 
 // 宣言を選ばなかったときに、差分選択が見たファイルを説明する文。
@@ -1040,25 +1070,29 @@ function selectChangedSpecs(specs: Spec[], ref: string): Spec[] {
     console.error(`ランナー（${runnerPath}）が変わったので全宣言を測る`);
     return specs;
   }
-  const preProcess = loadPreProcess();
-  const cache = new Map<string, string[]>();
-  const selected: Spec[] = [];
-  for (const spec of specs) {
-    const specRel = relative(repoRoot, spec.specPath);
-    const targets = [...new Set(spec.mutations.map((m) => m.file))];
-    const supports = supportFiles(spec.testFile, preProcess, cache);
-    // 変異の対象が test_file から import されていると、supports と targets の両方に入るので、重ねて出さない。
-    const hits = [...new Set([specRel, spec.testFile, ...supports, ...targets])].filter((f) =>
-      changed.has(f),
-    );
-    if (hits.length > 0) {
-      console.error(`測る: ${specRel}（当たった変更: ${hits.join(", ")}）`);
-      selected.push(spec);
-    } else {
-      console.error(`飛ばす: ${specRel}。${UNCHANGED_INPUTS}`);
+  const { collect, close } = loadImportCollector();
+  try {
+    const cache = new Map<string, string[]>();
+    const selected: Spec[] = [];
+    for (const spec of specs) {
+      const specRel = relative(repoRoot, spec.specPath);
+      const targets = [...new Set(spec.mutations.map((m) => m.file))];
+      const supports = supportFiles(spec.testFile, collect, cache);
+      // 変異の対象が test_file から import されていると、supports と targets の両方に入るので、重ねて出さない。
+      const hits = [...new Set([specRel, spec.testFile, ...supports, ...targets])].filter((f) =>
+        changed.has(f),
+      );
+      if (hits.length > 0) {
+        console.error(`測る: ${specRel}（当たった変更: ${hits.join(", ")}）`);
+        selected.push(spec);
+      } else {
+        console.error(`飛ばす: ${specRel}。${UNCHANGED_INPUTS}`);
+      }
     }
+    return selected;
+  } finally {
+    close();
   }
-  return selected;
 }
 
 function asString(value: unknown, label: string): string {

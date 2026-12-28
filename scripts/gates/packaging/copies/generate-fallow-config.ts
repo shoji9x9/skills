@@ -26,10 +26,34 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type ParseError, parse } from "jsonc-parser";
-import ts from "typescript";
+import {
+  type ClassDeclaration,
+  type EnumDeclaration,
+  type FunctionDeclaration,
+  type InterfaceDeclaration,
+  type Node,
+  ScriptKind,
+  type Statement,
+  SyntaxKind,
+  type TypeAliasDeclaration,
+  canHaveModifiers,
+  formatSyntaxKind,
+  isClassDeclaration,
+  isEnumDeclaration,
+  isExportAssignment,
+  isExportDeclaration,
+  isFunctionDeclaration,
+  isIdentifier,
+  isInterfaceDeclaration,
+  isNamedExports,
+  isNamespaceExport,
+  isTypeAliasDeclaration,
+  isVariableStatement,
+} from "typescript/ast";
 import { errorMessage } from "../../../lib/errors.ts";
 import { isRecord } from "../../../lib/guards.ts";
 import { isArray } from "../../../lib/is-array.ts";
+import { withSourceFile } from "../../../lib/ts/source.ts";
 import {
   type CopyGroup,
   DECLARATION_PATH,
@@ -98,56 +122,57 @@ export function baseIgnores(base: Record<string, unknown>): IgnoreExport[] {
   });
 }
 
-const hasModifier = (n: ts.Node, kind: ts.SyntaxKind) =>
-  ts.canHaveModifiers(n) && (ts.getModifiers(n) ?? []).some((m) => m.kind === kind);
+const hasModifier = (n: Node, kind: SyntaxKind) =>
+  canHaveModifiers(n) && (n.getModifiers() ?? []).some((m) => m.kind === kind);
 
 /** 名前を持つ宣言（関数・クラス・interface・型・enum）か。 */
 const isNamedDeclaration = (
-  s: ts.Statement,
+  s: Statement,
 ): s is
-  | ts.FunctionDeclaration
-  | ts.ClassDeclaration
-  | ts.InterfaceDeclaration
-  | ts.TypeAliasDeclaration
-  | ts.EnumDeclaration =>
-  ts.isFunctionDeclaration(s) ||
-  ts.isClassDeclaration(s) ||
-  ts.isInterfaceDeclaration(s) ||
-  ts.isTypeAliasDeclaration(s) ||
-  ts.isEnumDeclaration(s);
+  | FunctionDeclaration
+  | ClassDeclaration
+  | InterfaceDeclaration
+  | TypeAliasDeclaration
+  | EnumDeclaration =>
+  isFunctionDeclaration(s) ||
+  isClassDeclaration(s) ||
+  isInterfaceDeclaration(s) ||
+  isTypeAliasDeclaration(s) ||
+  isEnumDeclaration(s);
 
 /** `export` を付けた宣言の名前。読めない形は例外にする（外す名前を取りこぼさない）。 */
-function declarationNames(s: ts.Statement, path: string): string[] {
-  if (hasModifier(s, ts.SyntaxKind.DefaultKeyword)) return ["default"];
-  if (ts.isVariableStatement(s)) {
+function declarationNames(s: Statement, path: string): string[] {
+  if (hasModifier(s, SyntaxKind.DefaultKeyword)) return ["default"];
+  if (isVariableStatement(s)) {
     return s.declarationList.declarations.map((d) => {
-      if (!ts.isIdentifier(d.name)) throw new Error(`${path}: 分割代入の export は名前を読めない`);
+      if (!isIdentifier(d.name)) throw new Error(`${path}: 分割代入の export は名前を読めない`);
       return d.name.text;
     });
   }
   if (isNamedDeclaration(s) && s.name) return [s.name.text];
-  throw new Error(`${path}: export の形を読めない（${ts.SyntaxKind[s.kind]}）`);
+  throw new Error(`${path}: export の形を読めない（${formatSyntaxKind(s.kind)}）`);
 }
 
 /** 1 つの文が export する名前。 */
-function statementNames(s: ts.Statement, path: string): string[] {
-  if (ts.isExportDeclaration(s)) {
-    if (s.exportClause && ts.isNamedExports(s.exportClause)) {
+function statementNames(s: Statement, path: string): string[] {
+  if (isExportDeclaration(s)) {
+    if (s.exportClause && isNamedExports(s.exportClause)) {
       return s.exportClause.elements.map((e) => e.name.text);
     }
-    if (s.exportClause && ts.isNamespaceExport(s.exportClause)) return [s.exportClause.name.text];
+    if (s.exportClause && isNamespaceExport(s.exportClause)) return [s.exportClause.name.text];
     // `export * from` は名前を持たないので、外す名前を決められない。
     throw new Error(`${path}: export * の名前を読めない`);
   }
-  if (ts.isExportAssignment(s)) return ["default"];
-  return hasModifier(s, ts.SyntaxKind.ExportKeyword) ? declarationNames(s, path) : [];
+  if (isExportAssignment(s)) return ["default"];
+  return hasModifier(s, SyntaxKind.ExportKeyword) ? declarationNames(s, path) : [];
 }
 
 /** モジュールが export する名前（宣言の export と `export { a, b as c }`）。`export default` は "default"。 */
 export function exportedNames(text: string, path: string): string[] {
-  const kind = /\.[cm]?tsx?$/.test(path) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-  const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false, kind);
-  return [...new Set(sf.statements.flatMap((s) => statementNames(s, path)))].sort();
+  const kind = /\.[cm]?tsx?$/.test(path) ? ScriptKind.TS : ScriptKind.JS;
+  return withSourceFile({ fileName: path, sourceText: text, scriptKind: kind }, (sf) =>
+    [...new Set(sf.statements.flatMap((s) => statementNames(s, path)))].sort(),
+  );
 }
 
 /** 範囲の印の間の行。印が崩れていれば例外にする。 */

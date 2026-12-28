@@ -19,8 +19,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { ScriptKind } from "typescript/ast";
 import { errorMessage } from "../../lib/errors.ts";
+import { importedFiles } from "../../lib/ts/source.ts";
 
 /** 検査の結果を変える、コード以外の入力（リポジトリのルートからのパス）。 */
 export const INPUT_FILES = [
@@ -98,9 +99,7 @@ function toolInputs(toolRoot: string): Set<string> | string {
 /** file が相対パスで import する `.ts`（toolRoot からのパス）。 */
 // import の指定子は TypeScript の構文の解析で取る（コメントや文字列の中の `from "..."` を数えない）。
 function relativeImports(file: string, source: string, toolRoot: string): string[] {
-  return ts
-    .preProcessFile(source, true, true)
-    .importedFiles.map(({ fileName }) => fileName)
+  return importedFiles(file, source, ScriptKind.TS)
     .filter((name) => name.startsWith(".") && name.endsWith(".ts"))
     .map((name) =>
       relative(toolRoot, resolve(toolRoot, dirname(file), name))
