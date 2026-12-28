@@ -1,0 +1,2 @@
+key,kind,observed_at,person,agent,session,subagent,model,start,end,tz,branch,issue,input_tokens,cache_read_tokens,cache_write_tokens,output_tokens,reasoning_tokens,messages,cost_usd,cost_source,wait_ms,detail,retracted
+coverage:github:2026-12-27T10:50:53.366Z:2026-12-28T10:55:20.176Z,coverage,2026-12-28T10:55:20.176Z,p-cdee4961,,,,,2026-12-27T10:50:53.366Z,2026-12-28T10:55:20.176Z,Asia/Tokyo,,,,,,,,,,,,ok,
