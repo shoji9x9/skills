@@ -112,6 +112,7 @@ gh secret set SECURITY_AUDIT_STATE_KEY --repo shoji9x9/skills <~/security-audit-
 
 週に 1 回、`schedule` で `self` を `quick`・上限 40 で監査する（曜日と時刻は [`weekly-schedule.md`](weekly-schedule.md)）。
 1 回の監査はエージェントを数十分動かし、その使用量を、手元のセッションと同じ Claude のプランの上限から使う。
+プランの利用上限に達して失敗したときは、追跡 Issue にその理由が残る。上限が戻ってから、`workflow_dispatch` で再実行する。
 手で実行するときは `workflow_dispatch` を使い、入力で対象・プロファイル・エージェントの起動回数の上限を選ぶ。
 
 | 入力 | 値 |

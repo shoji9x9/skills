@@ -1,0 +1,56 @@
+{
+  "$comment": [
+    "claude-execution-failure.test.ts の検出能力を示す変異の一覧。誤ると、非エラーの記録や未知の値を誤分類して公開の追跡 Issue に誤った理由を書く判定を置く。"
+  ],
+  "test_file": "scripts/weekly/claude-execution-failure.test.ts",
+  "mutations": [
+    {
+      "id": "CEF-IS-ERROR-UNCHECKED",
+      "why": "is_error が true でなくても利用上限と判定する",
+      "file": "scripts/weekly/claude-execution-failure.ts",
+      "find": "if (lastResult === null || lastResult[\"is_error\"] !== true) return null;",
+      "replace": "if (lastResult === null) return null;",
+      "occurrences": 1,
+      "expect_failing": [
+        "classifyClaudeExecutionFailure is_error が false は null を返す",
+        "classifyClaudeExecutionFailure is_error が無い は null を返す",
+        "classifyClaudeExecutionFailure is_error が文字列 は null を返す"
+      ]
+    },
+    {
+      "id": "CEF-FIRST-RESULT-USED",
+      "why": "最後の result ではなく最初の result で判定する（途中で回復した実行や後から上限に達した実行を誤る）",
+      "file": "scripts/weekly/claude-execution-failure.ts",
+      "find": "if (isRecord(entry) && entry[\"type\"] === \"result\") lastResult = entry;",
+      "replace": "if (lastResult === null && isRecord(entry) && entry[\"type\"] === \"result\") lastResult = entry;",
+      "occurrences": 1,
+      "expect_failing": [
+        "classifyClaudeExecutionFailure 途中が成功で最後の result が上限 を usage_limit_reached と判定する",
+        "classifyClaudeExecutionFailure 途中が上限だが最後の result はエラーでない は null を返す"
+      ]
+    },
+    {
+      "id": "CEF-UNKNOWN-429-ACCEPTED",
+      "why": "429 のときに未知の api_error を rate_limit として通す（知らない値をそのまま扱う）",
+      "file": "scripts/weekly/claude-execution-failure.ts",
+      "find": "(typeof apiError === \"string\" && RATE_LIMIT_ERRORS.has(apiError))",
+      "replace": "typeof apiError === \"string\"",
+      "occurrences": 1,
+      "expect_failing": [
+        "classifyClaudeExecutionFailure 429 だが知らない api_error は null を返す",
+        "classifyClaudeExecutionFailureFile と CLI CLI は決まった語彙だけを出力し、result 本文や未知の文字列を出さない"
+      ]
+    },
+    {
+      "id": "CEF-USAGE-LIMIT-STATUS-UNCHECKED",
+      "why": "usage_limit_reached のときに 429 以外の HTTP ステータス（500 等）でも上限として扱う",
+      "file": "scripts/weekly/claude-execution-failure.ts",
+      "find": "(status === undefined || status === null || status === 429)",
+      "replace": "true",
+      "occurrences": 1,
+      "expect_failing": [
+        "classifyClaudeExecutionFailure usage_limit_reached だが status が 500 は null を返す"
+      ]
+    }
+  ]
+}

@@ -456,6 +456,7 @@ jobs:
           SETTINGS_VALID: ${{ steps.settings.outputs.valid }}
           RESTORE_RESULT: ${{ steps.restore.outputs.result }}
           OUTCOME: ${{ steps.run-claude.outcome }}
+          EXECUTION_FILE: ${{ steps.run-claude.outputs.execution_file }}
           SUMMARY_OUTCOME: ${{ steps.summarize.outcome }}
           ENCRYPT_OUTCOME: ${{ steps.encrypt.outcome }}
           STATE_OUTCOME: ${{ steps.upload-state.outcome }}
@@ -473,7 +474,21 @@ jobs:
           elif [ "$SETTINGS_VALID" = false ]; then
             failure="監査の設定（SECURITY_AUDIT_MODEL・入力）に受け付けない値があるため、監査していない"
           elif [ "$OUTCOME" != success ]; then
-            failure="エージェントの実行が失敗した（outcome: ${OUTCOME:-skipped}）"
+            failure_kind=""
+            if [ "$OUTCOME" = failure ] && [ -n "$EXECUTION_FILE" ] && [ -f "$EXECUTION_FILE" ]; then
+              failure_kind="$(node scripts/weekly/claude-execution-failure.ts "$EXECUTION_FILE" 2>/dev/null || true)"
+            fi
+            case "$failure_kind" in
+              usage_limit_reached)
+                failure="Claude の利用上限に達したため、エージェントの実行が失敗した（outcome: ${OUTCOME:-skipped}）"
+                ;;
+              rate_limit)
+                failure="Claude の利用制限（HTTP 429）に達したため、エージェントの実行が失敗した（outcome: ${OUTCOME:-skipped}）"
+                ;;
+              *)
+                failure="エージェントの実行が失敗した（outcome: ${OUTCOME:-skipped}）"
+                ;;
+            esac
           elif [ "$SUMMARY_OUTCOME" != success ]; then
             failure="監査の記録が終わっていないか、記録の形が上流のスキルの検証を通らなかった"
           elif [ "$SUMMARY_UPLOAD_OUTCOME" = failure ]; then
