@@ -932,6 +932,8 @@ describe("Run Claude Code の claude_args", () => {
 
   test("使えるツールを読み取りの 3 つに限り、git の設定のディレクトリの読み取りを拒否する", () => {
     expect(args).toContain('--tools "Read,Grep,Glob"');
+    // 下の 2 行は scripts/weekly/agent-workflow-read-deny.test.ts と重なる。
+    // 消すと fallow の weakened-tests がファイル単位でエラーにし、抑止するとこのファイル全体の検査が外れるので残す。
     expect(args).toContain("--permission-mode default");
     expect(args).toMatch(/--disallowed-tools "[^"]*Read\(\.\/\.git\/\*\*\)[^"]*"/);
   });

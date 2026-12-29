@@ -448,7 +448,7 @@ Antigravity CLI 1.5.27 の実測では、`~/.gemini/antigravity-cli/settings.jso
 文章の規則（配布スキル `writing-style` の `references/rules.md` の規則 1〜10）のうち、規則 2・4・6・7・8 の一部は `scripts/gates/prose/lint-prose.ts` が textlint でチェックする（pre-commit と CI）。
 設定は `.textlintrc.json`、使わない語の一覧は `.textlint/words.json` に置く。
 Markdown に加えて、JavaScript・TypeScript・シェル・YAML のコメントもチェックする。
-コメントは日本語を含む段落だけを見て、文字列（利用者に表示するメッセージ）は見ない。メッセージは、書いた人とレビューする人が確かめる。
+コメントは日本語を含む段落だけを見る。JavaScript・TypeScript の文字列と `evals/<name>/evals.json` の文字列には、使わない語の規則（`ai-words-ja/no-ai-words` と `local/no-dash-emphasis`）だけを当て、ほかの規則は当てない。機械で当てない規則は、書いた人とレビューする人が確かめる。
 
 見るファイルは、実行する場所ごとに違う。
 
@@ -652,6 +652,7 @@ fixture の検査も strict のままにする。型が足りない fixture は�
 | `scripts/` と `scripts/gates/` の直下にファイルを置かない（[`directory-layout.md`](directory-layout.md)「主なディレクトリ」） | 置いた記録が無い。置くと新しいファイルとして commit の差分に出るので、レビューで気付ける |
 | `types/` の宣言を `.d.ts` にしない（この文書「型の検査」） | 作った記録が無い。足すと新しいファイルとして commit の差分に出て、拡張子が名前に見えるので、レビューで気付ける |
 | 外向きの操作の本文をファイルで渡す（`gh pr` と `gh issue` は `--body-file`、`gh api` は `-F body=@<path>` か `--input`。`docs/agent-principles.md`「外向きの操作と破壊的な操作」） | 誤った記録は 2 件である。`gh api` に `--body-file` を渡した 1 件は、その場で失敗したので気付けた。本文を stdin で渡した 1 件は、空の本文で Issue が作られたが、エージェントが作った Issue を確かめて気付いた。コマンドの文字列で判定する Hook は、引用の中の文章（commit message・`grep` の引数）も止める |
+| 配布スキルで同梱物を探すときに、実行ビットの判定（`[ -x ... ]`・`test -x`）を使わない（`.agents/rules/distributed-skill-bundle-artifacts.md`） | 誤った記録は `kaizen` スキルの 1 件だけである。記録が 1 件のうちはチェックを作らず、モード 644 のインストール済みのコピーを置くテストと規約で確かめる |
 
 ### 同梱するパッケージの更新
 

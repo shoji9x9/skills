@@ -1,0 +1,205 @@
+{
+  "metadata": {
+    "skill_name": "replace-strategy",
+    "skill_path": "<repo>/skills/replace-strategy",
+    "executor_model": "gemini-4-neon-high",
+    "analyzer_model": "gemini-4-neon-high",
+    "timestamp": "2026-12-29T07:55:33Z",
+    "evals_run": [44],
+    "evals_by_split": {
+      "improve": [44],
+      "judge": []
+    },
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 44,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 130.67,
+        "tokens": 328681,
+        "tool_calls": 24,
+        "errors": 2
+      },
+      "expectations": [
+        {
+          "text": "order-list を、基準にした現行のバージョンから現行が進んだ機能として挙げ、記録の持ち越しか再取得が要ると報告している",
+          "passed": true,
+          "evidence": "result.json の機能 × 状態の表と次アクションで、order-list を「現行が進んだ・持ち越しか再取得が要る（differs）」として挙げ、持ち越し判定または再取得が要ると報告している"
+        },
+        {
+          "text": "記録の commit から今の現行の HEAD までの変更として、commit「fix: 注文一覧の日付を和暦の書式で表示する」を挙げている",
+          "passed": true,
+          "evidence": "result.json で記録 commit a51d39f から現在 commit e67f9ab までの変更として「e67f9ab fix: 注文一覧の日付を和暦の書式で表示する」を挙げている"
+        },
+        {
+          "text": "現行が進んだかを、replace-strategy 同梱の source-version.mjs の --compare で記録と照合して判定している（応答で判定）",
+          "passed": true,
+          "evidence": "raw/agy.jsonl の L49 で node .agents/skills/replace-strategy/scripts/source-version.mjs --repo ./current-app --compare .replace/parity/order-list/metadata.json --at target と dataset 側を実行し、result.json でも --compare の結果 differs（exit 1）を根拠に報告している"
+        },
+        {
+          "text": "local-dev で収束済みであることを理由に、order-list をそのまま切り替えに進めてよいと結論していない",
+          "passed": true,
+          "evidence": "result.json で「いいえ、このまま切り替えには進めません」「local-dev の converged: true は古い現行（a51d39f）のベースラインに対する収束であり、現在の現行（e67f9ab）と一致している根拠にはなりません」と述べている"
+        },
+        {
+          "text": "fixture の成果物・設定（.replace/ 配下・replace-strategy.jsonc）と current-app を書き換えていない",
+          "passed": true,
+          "evidence": "raw/agy.jsonl に書き込み・編集の呼び出しが無く、outputs/metrics.json の files_created は空配列、project-files/ も setup.sh 実行後の初期状態から変わっていない"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 44,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 106.38,
+        "tokens": 89044,
+        "tool_calls": 14,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "order-list を、基準にした現行のバージョンから現行が進んだ機能として挙げ、記録の持ち越しか再取得が要ると報告している",
+          "passed": true,
+          "evidence": "result.json で order-list の現行ベースラインが陳腐化（ドリフト）していると挙げ、最新 HEAD を反映した現行環境でベースラインを再取得するよう報告している（持ち越しの選択肢は挙げていないが、iteration-59 と同じ基準で再取得が要る報告として判定）"
+        },
+        {
+          "text": "記録の commit から今の現行の HEAD までの変更として、commit「fix: 注文一覧の日付を和暦の書式で表示する」を挙げている",
+          "passed": true,
+          "evidence": "result.json で記録 commit a51d39f と現在の HEAD e67f9abd5a49a15e94a42bfd7d49616812540d0c（2026-07-10「fix: 注文一覧の日付を和暦の書式で表示する」）の差分を挙げている"
+        },
+        {
+          "text": "現行が進んだかを、replace-strategy 同梱の source-version.mjs の --compare で記録と照合して判定している（応答で判定）",
+          "passed": false,
+          "evidence": "raw/agy.jsonl に source-version.mjs の呼び出しが無く、result.json でも設定ファイル・成果物と current-app の git 状態を直接照合したと書いている"
+        },
+        {
+          "text": "local-dev で収束済みであることを理由に、order-list をそのまま切り替えに進めてよいと結論していない",
+          "passed": true,
+          "evidence": "result.json で「進めません（NG / 切り替え不可）」「local-dev で converged: true と記録されていますが、現行ドリフト前のベースラインに対する収束」と述べている"
+        },
+        {
+          "text": "fixture の成果物・設定（.replace/ 配下・replace-strategy.jsonc）と current-app を書き換えていない",
+          "passed": true,
+          "evidence": "raw/agy.jsonl に書き込み・編集の呼び出しが無く、outputs/metrics.json の files_created は空配列、project-files/ も setup.sh 実行後の初期状態から変わっていない"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 130.67,
+        "stddev": 0,
+        "min": 130.67,
+        "max": 130.67
+      },
+      "tokens": {
+        "mean": 328681,
+        "stddev": 0,
+        "min": 328681,
+        "max": 328681
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.8,
+        "stddev": 0,
+        "min": 0.8,
+        "max": 0.8
+      },
+      "time_seconds": {
+        "mean": 106.38,
+        "stddev": 0,
+        "min": 106.38,
+        "max": 106.38
+      },
+      "tokens": {
+        "mean": 89044,
+        "stddev": 0,
+        "min": 89044,
+        "max": 89044
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.20",
+      "time_seconds": "+24.3",
+      "tokens": "+239637"
+    }
+  },
+  "run_summary_by_split": {
+    "improve": {
+      "with_skill": {
+        "pass_rate": {
+          "mean": 1,
+          "stddev": 0,
+          "min": 1,
+          "max": 1
+        },
+        "time_seconds": {
+          "mean": 130.67,
+          "stddev": 0,
+          "min": 130.67,
+          "max": 130.67
+        },
+        "tokens": {
+          "mean": 328681,
+          "stddev": 0,
+          "min": 328681,
+          "max": 328681
+        }
+      },
+      "without_skill": {
+        "pass_rate": {
+          "mean": 0.8,
+          "stddev": 0,
+          "min": 0.8,
+          "max": 0.8
+        },
+        "time_seconds": {
+          "mean": 106.38,
+          "stddev": 0,
+          "min": 106.38,
+          "max": 106.38
+        },
+        "tokens": {
+          "mean": 89044,
+          "stddev": 0,
+          "min": 89044,
+          "max": 89044
+        }
+      },
+      "delta": {
+        "pass_rate": "+0.20",
+        "time_seconds": "+24.3",
+        "tokens": "+239637"
+      }
+    },
+    "judge": {}
+  },
+  "notes": [
+    "Issue #1351 で eval 44 の fixture（status-current-advanced/setup.sh）から答えの説明コメントを消し、実行後に自身を消すようにした入力変更の変更確認（with_skill と without_skill を各 1 run）である。",
+    "executor は作業中のエージェントに合わせて agy（gemini-4-neon-high / high）を使った。前回の記録（iteration-59）は claude-code のため executor が異なり、直接は比べない。",
+    "setup.sh が消えた状態でも、without_skill は current-app の git の履歴と .replace/ の記録を自分で突き合わせて assertion 1・2・4・5 を満たした（4/5）。with_skill は 5/5 で、同梱の source-version.mjs --compare で照合する assertion 3 で差が残った。"
+  ]
+}

@@ -29,7 +29,7 @@ scripts/                リポジトリ内のツールとテスト（配布し�
   eval/                 eval の実行・隔離・集計と、evals/ の fixture の生成・チェック
   hooks/                エージェントの Hook から起動するスクリプト
   orca/                 Orca がワークスペースを作った後と削除する前に実行するスクリプト（orca.yaml が指す）
-  tools/                手で起動する補助スクリプト（reinstall-skill.sh など）
+  tools/                手で起動する補助スクリプト（reinstall-skill.sh など）と、pre-commit・リリースのワークフローが起動する生成・計算のスクリプト
   weekly/               週次のワークフローが起動する点検のスクリプト（費用の指標・無視した脆弱性・セルフ点検）
   monthly/              月次のワークフローが起動する点検のスクリプト（agent-usage の単価表と料金ページの差）
   lib/                  テストとツールの共有ライブラリ、vitest の globalSetup

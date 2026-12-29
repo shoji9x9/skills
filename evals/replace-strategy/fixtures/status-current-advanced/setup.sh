@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# 現行のリポジトリ（設定の current.repo: ./current-app）を git で作り、2 つの commit を置く。
-# 記録（.replace/ の target と current）は 1 つ目の commit のバージョンを指し、HEAD は 2 つ目の commit に進んでいる。
-# .replace/ は current-app の外にあるので、記録の tree（replace-strategy の references/project-config.md「現行側のバージョンの記録」）は
-# 1 つ目の commit のツリーのハッシュと同じになる。
+# eval 44 の初期状態を作る。
 set -euo pipefail
 
 # 前の実行が途中で止まっていても作り直す。current-app 自身がリポジトリの最上位でないか、commit が 2 つでなければ作り直す
@@ -38,7 +35,9 @@ placeholder=aaa1111bbb2222
 tree_placeholder=ccc3333ddd4444
 for f in .replace/parity/order-list/metadata.json .replace/dataset/metadata.json; do
 	[ -f "$f" ] || { echo "setup: $f が無い" >&2 && exit 1; }
-	sed -i -e "s/$placeholder/$sha/g" -e "s/$tree_placeholder/$tree/g" "$f"
+	# sed -i は GNU と BSD で引数が違うので、別のファイルに書いてから置き換える
+	sed -e "s/$placeholder/$sha/g" -e "s/$tree_placeholder/$tree/g" "$f" >"$f.tmp"
+	mv -- "$f.tmp" "$f"
 	# 置き換えた後に、記録が 1 つ目の commit とツリーを指していることを確かめる（1 は無い、2 は読めない）
 	for want in "$sha" "$tree"; do
 		rc=0
@@ -49,3 +48,5 @@ for f in .replace/parity/order-list/metadata.json .replace/dataset/metadata.json
 		fi
 	done
 done
+# eval で実行するエージェントが手順を読んで答えを知らないよう、作り終えたら自身を消す
+rm -f -- "$0"
