@@ -231,3 +231,6 @@ scripts/eval/run/run-skill-eval.sh \
 - eval 43（Issue #565）の fixture（`status-style-free`）は、`style_policy: free` の機能 `order-list` について、`spec-parity suite` と `spec-parity verify` の記録を持つ。
   中身は `evals/spec-parity/fixtures/verify-overflow` と同じで、新側の `local-dev` は幅 375 で横にはみ出し、`diff.md`・`diff-metadata.json`・部品網羅表は無い。
   **`status` が `parity-diff` の成果物が無いことを未実施と読まず、`verify-metadata.json` から収束と通っていない確認を導くか**を見る
+- eval 44（Issue #1051）の fixture（`status-current-advanced`）は、`setup.sh` が `current-app` に 2 つの commit を作り、`.replace/` の記録を 1 つ目の commit に合わせた後に自身を消す。
+  `setup.sh` を残さない状態でも、`without_skill` は `current-app` の git の履歴と `.replace/` の記録を直接照合して assertion 1・2・4・5 を満たす（`tests/replace-strategy/iteration-61` で実測）。
+  そのため assertion 1・2・4・5 は Delta ではなく後退の検出が目的の項目であり、差が出るのは同梱の `source-version.mjs --compare` で照合する assertion 3 である
