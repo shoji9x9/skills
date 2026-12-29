@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || echo .)}/.agents/skills/kaizen/scripts/kaizen-stop-mark.sh\" -codex"
+            "command": "if d=$(env -u GIT_DIR -u GIT_COMMON_DIR -u GIT_WORK_TREE git rev-parse --git-common-dir 2>/dev/null) && d=$(CDPATH='' cd -- \"$d\" >/dev/null 2>&1 && pwd -P) && case \"$d\" in ?*/.git) true ;; *) false ;; esac; then bash \"${d%/.git}/.agents/skills/kaizen/scripts/kaizen-stop-mark.sh\" -codex; else echo 'codex hook: リポジトリのメインのチェックアウトを特定できないため実行しない' >&2; exit 1; fi"
           }
         ]
       }
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || echo .)}/.agents/skills/kaizen/scripts/kaizen-precommit-gate.sh\""
+            "command": "if d=$(env -u GIT_DIR -u GIT_COMMON_DIR -u GIT_WORK_TREE git rev-parse --git-common-dir 2>/dev/null) && d=$(CDPATH='' cd -- \"$d\" >/dev/null 2>&1 && pwd -P) && case \"$d\" in ?*/.git) true ;; *) false ;; esac; then bash \"${d%/.git}/.agents/skills/kaizen/scripts/kaizen-precommit-gate.sh\"; else echo 'codex hook: リポジトリのメインのチェックアウトを特定できないため止める' >&2; exit 2; fi"
           }
         ]
       },
@@ -26,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || echo .)}/scripts/hooks/bash-command-guard.sh\""
+            "command": "if d=$(env -u GIT_DIR -u GIT_COMMON_DIR -u GIT_WORK_TREE git rev-parse --git-common-dir 2>/dev/null) && d=$(CDPATH='' cd -- \"$d\" >/dev/null 2>&1 && pwd -P) && case \"$d\" in ?*/.git) true ;; *) false ;; esac; then bash \"${d%/.git}/scripts/hooks/bash-command-guard.sh\"; else echo 'codex hook: リポジトリのメインのチェックアウトを特定できないため止める' >&2; exit 2; fi"
           }
         ]
       },
@@ -35,7 +35,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || echo .)}/.agents/skills/git-worktree/scripts/git-worktree-branch-guard.sh\""
+            "command": "if d=$(env -u GIT_DIR -u GIT_COMMON_DIR -u GIT_WORK_TREE git rev-parse --git-common-dir 2>/dev/null) && d=$(CDPATH='' cd -- \"$d\" >/dev/null 2>&1 && pwd -P) && case \"$d\" in ?*/.git) true ;; *) false ;; esac; then bash \"${d%/.git}/.agents/skills/git-worktree/scripts/git-worktree-branch-guard.sh\"; else echo 'codex hook: リポジトリのメインのチェックアウトを特定できないため実行しない' >&2; exit 1; fi"
           }
         ]
       },
@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || echo .)}/.agents/skills/agent-usage/scripts/precommit-gate.sh\" codex"
+            "command": "if d=$(env -u GIT_DIR -u GIT_COMMON_DIR -u GIT_WORK_TREE git rev-parse --git-common-dir 2>/dev/null) && d=$(CDPATH='' cd -- \"$d\" >/dev/null 2>&1 && pwd -P) && case \"$d\" in ?*/.git) true ;; *) false ;; esac; then bash \"${d%/.git}/.agents/skills/agent-usage/scripts/precommit-gate.sh\" codex; else echo 'codex hook: リポジトリのメインのチェックアウトを特定できないため止める' >&2; exit 2; fi"
           }
         ]
       }
@@ -54,7 +54,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || echo .)}/.agents/skills/kaizen/scripts/kaizen-context-inject.sh\""
+            "command": "if d=$(env -u GIT_DIR -u GIT_COMMON_DIR -u GIT_WORK_TREE git rev-parse --git-common-dir 2>/dev/null) && d=$(CDPATH='' cd -- \"$d\" >/dev/null 2>&1 && pwd -P) && case \"$d\" in ?*/.git) true ;; *) false ;; esac; then bash \"${d%/.git}/.agents/skills/kaizen/scripts/kaizen-context-inject.sh\"; else echo 'codex hook: リポジトリのメインのチェックアウトを特定できないため実行しない' >&2; exit 1; fi"
           }
         ]
       }

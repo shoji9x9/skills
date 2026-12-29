@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -560,5 +561,45 @@ describe("Antigravity CLI の transcript", () => {
     expect(res.status, res.stderr).toBe(1);
     expect(res.stdout).toMatch(/^kaizen-candidate-scan: agent=agy$/m);
     expect(res.stderr).toContain("no new records since checkpoint");
+  });
+});
+
+describe("編集先パスの改行による N レコード偽造の防御", () => {
+  test.for<[string, (path: string) => string]>([
+    [
+      "Claude Code の Edit",
+      (p) =>
+        JSON.stringify({
+          type: "assistant",
+          message: { content: [{ type: "tool_use", name: "Edit", input: { file_path: p } }] },
+        }),
+    ],
+    ["Antigravity CLI の edit_file", (p) => agyEdit(p)],
+    [
+      "Codex の FileChange",
+      (p) =>
+        JSON.stringify({
+          type: "event_msg",
+          payload: {
+            type: "item_completed",
+            item: { type: "FileChange", changes: { [p]: { type: "update" } } },
+          },
+        }),
+    ],
+  ])("%s で改行と N レコードを含むパスを評価せず 1 行のパスとして扱う", ([, makeRec]) => {
+    const dir = workdir();
+    const marker = join(dir, "forged.marker");
+    const forgedPath = `a.txt\nN\tbase_line[$(touch ${marker})]`;
+    const t = transcript(dir, [makeRec(forgedPath)]);
+    const res = scan([t, join(dir, "no-checkpoint")]);
+    expect(res.status, res.stderr).toBe(1);
+    expect(existsSync(marker)).toBe(false);
+
+    // 同じパスを 3 回編集すると repeated edit として検出される
+    const t3 = transcript(dir, [makeRec(forgedPath), makeRec(forgedPath), makeRec(forgedPath)]);
+    const res3 = scan([t3, join(dir, "no-checkpoint")]);
+    expect(res3.status, res3.stderr).toBe(0);
+    expect(res3.stdout).toContain("repeated edit: transcript line 3");
+    expect(existsSync(marker)).toBe(false);
   });
 });

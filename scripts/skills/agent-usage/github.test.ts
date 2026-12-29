@@ -8,9 +8,12 @@
 //   artifact     Claude Code の Action の実行結果／Codex の Action のログ／単価の無いモデル。
 //   zip          無圧縮・deflate／知らない圧縮方式。
 
-import { chmodSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { CHILD_TIMEOUT_MS } from "../../lib/testing/child-timeout.ts";
 import { parseRepoConfig } from "../../../skills/agent-usage/scripts/lib/config.mjs";
 import {
   RUNS_QUERY_LIMIT,
@@ -936,5 +939,213 @@ describe("unzip の読めない zip", () => {
     const z = makeZip([{ name: "a", data: Buffer.from("a"), method: 0 }]);
     corrupt(z);
     expect(() => unzip(z)).toThrow(message);
+  });
+});
+
+describe("review-usage-steps.yml の使用量抽出と互換性", () => {
+  const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+  const templatePath = join(repoRoot, "skills/agent-usage/assets/review-usage-steps.yml");
+  const aMeta = { id: 9, created: ms(1), branch: "feature/7-z", runId: 3 };
+
+  function extractRunBlock(yamlText: string, stepId: string): string {
+    const lines = yamlText.split("\n");
+    const idIdx = lines.findIndex((l) => l.trim() === `id: ${stepId}`);
+    if (idIdx < 0) throw new Error(`step id not found: ${stepId}`);
+    const runIdx = lines.findIndex((l, i) => i > idIdx && l.trim() === "run: |");
+    if (runIdx < 0) throw new Error(`run block not found: ${stepId}`);
+    const body: string[] = [];
+    for (let i = runIdx + 1; i < lines.length; i++) {
+      const line = lines[i] ?? "";
+      if (line.trim() !== "" && !line.startsWith("    ")) break;
+      body.push(line.startsWith("    ") ? line.slice(4) : "");
+    }
+    return body.join("\n");
+  }
+
+  function makeClaudeRawLog() {
+    return [
+      {
+        type: "user",
+        message: { content: [{ type: "tool_result", content: "DUMMY-MARKER-NOT-A-SECRET" }] },
+      },
+      {
+        type: "result",
+        subtype: "success",
+        is_error: false,
+        num_turns: 3,
+        duration_ms: 12000,
+        duration_api_ms: 9000,
+        total_cost_usd: 1.5,
+        result: "DUMMY-MARKER-NOT-A-SECRET",
+        usage: { input_tokens: 10, output_tokens: 20 },
+        modelUsage: {
+          "claude-opus-5-5[1m]": {
+            inputTokens: 10,
+            cacheReadInputTokens: 2,
+            cacheCreationInputTokens: 3,
+            outputTokens: 20,
+            costUSD: 1.5,
+          },
+        },
+      },
+    ];
+  }
+
+  function makeCodexUsageRecordLog() {
+    return [
+      {
+        type: "session_meta",
+        timestamp: iso(1),
+        payload: { id: "s1", cwd: "/secret/DUMMY-MARKER-NOT-A-SECRET", source: "exec" },
+      },
+      {
+        type: "turn_context",
+        timestamp: iso(1),
+        payload: { turn_id: "t1", model: "gpt-5.5", cwd: "/secret/DUMMY-MARKER-NOT-A-SECRET" },
+      },
+      {
+        type: "response_item",
+        timestamp: iso(1),
+        payload: { type: "function_call_output", output: "DUMMY-MARKER-NOT-A-SECRET" },
+      },
+      {
+        type: "token_usage_record",
+        timestamp: iso(1),
+        payload: {
+          response_id: "r1",
+          turn_id: "t1",
+          usage: {
+            input_tokens: 1e6,
+            cached_input_tokens: 0,
+            cache_write_input_tokens: 0,
+            output_tokens: 0,
+            reasoning_output_tokens: 0,
+          },
+        },
+      },
+    ]
+      .map((x) => JSON.stringify(x))
+      .join("\n");
+  }
+
+  function makeCodexTokenCountLog() {
+    return [
+      {
+        type: "turn_context",
+        timestamp: iso(2),
+        payload: { turn_id: "t2", model: "gpt-5.5", cwd: "/secret/DUMMY-MARKER-NOT-A-SECRET" },
+      },
+      {
+        type: "event_msg",
+        timestamp: iso(2),
+        payload: { type: "user_message", message: "DUMMY-MARKER-NOT-A-SECRET" },
+      },
+      {
+        type: "event_msg",
+        timestamp: iso(2),
+        payload: {
+          type: "token_count",
+          info: {
+            total_token_usage: { input_tokens: 5e5, output_tokens: 0 },
+            last_token_usage: { input_tokens: 5e5, output_tokens: 0 },
+          },
+        },
+      },
+    ]
+      .map((x) => JSON.stringify(x))
+      .join("\n");
+  }
+
+  test("Claude Code の雛形は本文・ツール結果を除き、新旧どちらの形も artifactRows で同じ行になる", () => {
+    const script = extractRunBlock(readFileSync(templatePath, "utf8"), "agent-usage-claude");
+    const dir = makeTempDir("agent-usage-claude-step-");
+    const runnerTemp = join(dir, "runner-temp");
+    mkdirSync(runnerTemp, { recursive: true });
+    const raw = makeClaudeRawLog();
+    const execFile = join(dir, "raw-claude.json");
+    writeFileSync(execFile, JSON.stringify(raw));
+
+    const run = spawnSync("bash", ["-euo", "pipefail", "-c", script], {
+      env: { ...process.env, RUNNER_TEMP: runnerTemp, EXECUTION_FILE: execFile, PR_NUMBER: "7" },
+      encoding: "utf8",
+      timeout: CHILD_TIMEOUT_MS,
+    });
+    expect(run.status, run.stderr).toBe(0);
+
+    const out = readFileSync(
+      join(runnerTemp, "agent-usage-claude/claude-execution-output.json"),
+      "utf8",
+    );
+    const meta = readFileSync(join(runnerTemp, "agent-usage-claude/meta.json"), "utf8");
+    expect(out).not.toContain("DUMMY-MARKER-NOT-A-SECRET");
+
+    const newRows = artifactRows(
+      new Map([
+        ["meta.json", Buffer.from(meta)],
+        ["claude-execution-output.json", Buffer.from(out)],
+      ]),
+      aMeta,
+      options(noGh),
+    );
+    const oldRows = artifactRows(
+      new Map([
+        ["meta.json", Buffer.from(meta)],
+        ["claude-execution-output.json", Buffer.from(JSON.stringify(raw))],
+      ]),
+      aMeta,
+      options(noGh),
+    );
+    expect(newRows).toEqual(oldRows);
+    expect(newRows).toHaveLength(1);
+    expect(newRows[0]).toMatchObject({
+      agent: "claude-code-action",
+      model: "claude-opus-5-5",
+      cost_usd: "1.500000",
+    });
+  });
+
+  test("Codex の雛形は本文・ツール結果を除き、新旧どちらの形も artifactRows で同じ行になる", () => {
+    const script = extractRunBlock(readFileSync(templatePath, "utf8"), "agent-usage-codex");
+    const dir = makeTempDir("agent-usage-codex-step-");
+    const runnerTemp = join(dir, "runner-temp");
+    const sessionsDir = join(runnerTemp, "codex-home/sessions/2026/12/29");
+    mkdirSync(sessionsDir, { recursive: true });
+    const raw1 = makeCodexUsageRecordLog();
+    const raw2 = makeCodexTokenCountLog();
+    writeFileSync(join(sessionsDir, "rollout-1.jsonl"), `${raw1}\n`);
+    writeFileSync(join(sessionsDir, "rollout-2.jsonl"), `${raw2}\n`);
+
+    const run = spawnSync("bash", ["-euo", "pipefail", "-c", script], {
+      env: { ...process.env, RUNNER_TEMP: runnerTemp, PR_NUMBER: "7" },
+      encoding: "utf8",
+      timeout: CHILD_TIMEOUT_MS,
+    });
+    expect(run.status, run.stderr).toBe(0);
+
+    const outDir = join(runnerTemp, "agent-usage-codex/codex");
+    const outFiles = readdirSync(outDir).sort((a, b) => a.localeCompare(b));
+    const meta = readFileSync(join(runnerTemp, "agent-usage-codex/meta.json"), "utf8");
+    const newMap = new Map<string, Buffer>([["meta.json", Buffer.from(meta)]]);
+    for (const f of outFiles) {
+      const content = readFileSync(join(outDir, f), "utf8");
+      expect(content).not.toContain("DUMMY-MARKER-NOT-A-SECRET");
+      newMap.set(`codex/${f}`, Buffer.from(content));
+    }
+    const newRows = artifactRows(newMap, aMeta, options(noGh));
+    const oldRows = artifactRows(
+      new Map([
+        ["meta.json", Buffer.from(meta)],
+        ["codex/rollout-1.jsonl", Buffer.from(raw1)],
+        ["codex/rollout-2.jsonl", Buffer.from(raw2)],
+      ]),
+      aMeta,
+      options(noGh),
+    );
+    const key = (r: (typeof newRows)[number]) =>
+      `${r.agent}|${r.model}|${r.input_tokens}|${r.output_tokens}|${r.cost_usd}|${r.cost_source}`;
+    expect(newRows.map(key).sort((a, b) => a.localeCompare(b))).toEqual(
+      oldRows.map(key).sort((a, b) => a.localeCompare(b)),
+    );
+    expect(newRows).toHaveLength(2);
   });
 });

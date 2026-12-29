@@ -132,9 +132,14 @@ case "${user_home}" in
 /*) ;;
 *) user_file="" ;;
 esac
+# local 層はリンク切れの symlink も存在扱いにして skill-config.mjs に判定を任せる。
+# Node.js が無い場合は設定ファイルがあるものとして止まり、追跡対象の symlink を見逃さない。
+local_file="${root}/.config/skills/${NAMESPACE}/common.local.jsonc"
 present=""
+if [ -e "${local_file}" ] || [ -L "${local_file}" ]; then
+	present="${present} ${local_file}"
+fi
 for f in \
-	"${root}/.config/skills/${NAMESPACE}/common.local.jsonc" \
 	"${user_file}" \
 	"${root}/.config/skills/${NAMESPACE}/common.jsonc"; do
 	[ -n "${f}" ] && [ -e "${f}" ] && present="${present} ${f}"

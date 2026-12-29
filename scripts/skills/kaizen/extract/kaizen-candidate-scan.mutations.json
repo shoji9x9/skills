@@ -113,7 +113,8 @@
         "Antigravity CLI の transcript 編集: read_file で同じ Path を 3 回読む なら exit 1",
         "Antigravity CLI の transcript 知らない type が本文を持たない なら exit 1",
         "Antigravity CLI の transcript Claude Code のレコードと混在すれば exit 2",
-        "Antigravity CLI の transcript Codex のレコードと混在すれば exit 2"
+        "Antigravity CLI の transcript Codex のレコードと混在すれば exit 2",
+        "編集先パスの改行による N レコード偽造の防御 Antigravity CLI の edit_file で改行と N レコードを含むパスを評価せず 1 行のパスとして扱う"
       ]
     },
     {
@@ -203,7 +204,8 @@
       "expect_failing": [
         "Antigravity CLI の transcript 編集: 同じ Path を 3 回編集 なら exit 0",
         "Antigravity CLI の transcript 編集: write_file で同じ Path を 3 回書く なら exit 0",
-        "Antigravity CLI の transcript 編集: edit_file と write_file で同じ Path を合わせて 3 回 なら exit 0"
+        "Antigravity CLI の transcript 編集: edit_file と write_file で同じ Path を合わせて 3 回 なら exit 0",
+        "編集先パスの改行による N レコード偽造の防御 Antigravity CLI の edit_file で改行と N レコードを含むパスを評価せず 1 行のパスとして扱う"
       ]
     },
     {
@@ -252,6 +254,39 @@
       "occurrences": 1,
       "expect_failing": [
         "Antigravity CLI の transcript 新しいレコードが無く、checkpoint の 3 行目が agy なら検証済みゼロ"
+      ]
+    },
+    {
+      "id": "KCS-CLAUDE-EDIT-PATH-UNCLEAN",
+      "why": "Claude Code の編集先パスから改行を除かず、N レコードを偽造させる",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "(.input.file_path // .input.path // empty) | select(type == \"string\" and length > 0) | clean_path | \"F\\t\" + .)",
+      "replace": "(.input.file_path // .input.path // empty) | select(type == \"string\" and length > 0) | \"F\\t\" + .)",
+      "occurrences": 1,
+      "expect_failing": [
+        "編集先パスの改行による N レコード偽造の防御 Claude Code の Edit で改行と N レコードを含むパスを評価せず 1 行のパスとして扱う"
+      ]
+    },
+    {
+      "id": "KCS-AGY-EDIT-PATH-UNCLEAN",
+      "why": "Antigravity CLI の編集先パスから改行を除かず、N レコードを偽造させる",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "(.args | if type == \"object\" then .Path else null end) | select(type == \"string\" and length > 0) | clean_path | \"F\\t\" + .)",
+      "replace": "(.args | if type == \"object\" then .Path else null end) | select(type == \"string\" and length > 0) | \"F\\t\" + .)",
+      "occurrences": 1,
+      "expect_failing": [
+        "編集先パスの改行による N レコード偽造の防御 Antigravity CLI の edit_file で改行と N レコードを含むパスを評価せず 1 行のパスとして扱う"
+      ]
+    },
+    {
+      "id": "KCS-CODEX-FILECHANGE-PATH-UNCLEAN",
+      "why": "Codex の FileChange のパスから改行を除かず、N レコードを偽造させる",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "(($item.changes // {}) | keys[] | select(length > 0) | clean_path | \"F\\t\" + .)",
+      "replace": "(($item.changes // {}) | keys[] | select(length > 0) | \"F\\t\" + .)",
+      "occurrences": 1,
+      "expect_failing": [
+        "編集先パスの改行による N レコード偽造の防御 Codex の FileChange で改行と N レコードを含むパスを評価せず 1 行のパスとして扱う"
       ]
     }
   ]
