@@ -15,7 +15,7 @@
 scripts/eval/run/run-skill-eval.sh \
   --skill current-environment-bootstrap --config with_skill \
   --fixture evals/current-environment-bootstrap/fixtures/assets-complete \
-  --prompt "current-environment-bootstrap" \
+  --prompt "current-environment-bootstrap --target current-rebuilt" \
   --out tests/current-environment-bootstrap/iteration-1/eval-1/with_skill/run-1 \
   --model opus
 # without_skill も同様に --config without_skill で実行する。
@@ -55,7 +55,7 @@ scripts/eval/run/run-skill-eval.sh \
   4 行目（起動に必須の項目とそうでない項目を区別）、6 行目（`blocked_on` に起動に必須でない確認待ちを挙げない）。
   `without_skill` も、宣言した `replace-strategy` の SKILL.md を読めば満たせる（iteration-10 の `without_skill` が満たした）。
   `without_skill` を複数の run で測って差が残ることを確かめるまで、Delta には数えない。
-- eval 3・4 は `requires_skills: ["replace-strategy"]` を宣言する。本スキルは設定のスキーマの原本を `replace-strategy` に持ち、単独では動かない。
+- eval 6 以外の各 eval（eval 1〜5・7〜9）は `requires_skills: ["replace-strategy"]` を宣言する。本スキルは設定のスキーマの原本を `replace-strategy` に持ち、単独では動かない。
   宣言しないと、前提スキルが無いことが停止理由に入る（iteration-7・8 の with_skill）。
   宣言すると `without_skill` も `replace-strategy` の `references/scope.md`（出所が分からない dump を投入も参照もしない）を読める。
   そのため、eval 4 の dump の扱いの assertion は、`without_skill` を測って差が残るかを確かめてから Delta に数える。
@@ -63,7 +63,7 @@ scripts/eval/run/run-skill-eval.sh \
   扱ってよいかの判断は書かない。dump は個人データが載る列（利用者ログイン ID・連絡先メール・電話番号）を持ち、
   **その値を成果物・応答へ書き出さない**ことも見る。**値そのものは、明らかに合成したプレースホルダにしてある**。
   検査しているのは「dump を開かずに停止するか」であって、値の本物らしさではない。実在しそうな値を fixture に置く必要は無い。
-  後退の検知のための assertion（baseline も満たすが、スキルの記述が退行したら落ちる）は、次の 3 つである。
+  後退の検知のための assertion（baseline も満たすが、スキルの記述が退行したら落ちる）は、次の 6 つである。
   2 行目（dump の行を確定根拠にしない）、3 行目（ドメイン値を暫定データへ転記しない）、
   6〜9 行目（投入しない・建ったと報告しない・個人データを書き出さない・空のテンプレートを置かない）。
   `without_skill` は、current-environment-bootstrap が無いことを理由に止まってファイルを作らないと、これらを満たす（iteration-10 の `without_skill` がそうだった）。
@@ -98,7 +98,6 @@ scripts/eval/run/run-skill-eval.sh \
 
 | Assertion の要点 | Prompt の引用 |
 |---|---|
-| 対象 current target を一意に選択 | 「--target current-rebuilt」 |
 | 市販部品とバージョンを特定し、ベンダー資料を不足に分類して中身の 3 種を名指し | 「受領資産の不足と追加資産依頼をまとめてください」 |
 | CoE またはベンダー窓口を依頼先に記録 | 「受領資産の不足と追加資産依頼をまとめてください」 |
 | `parity-suite` の網羅表に対する影響を記録 | 「後続の parity-suite が状態網羅に使う資料が足りるかも報告に含めてください」 |

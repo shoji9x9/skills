@@ -196,6 +196,7 @@ scripts/tools/reinstall-skill.sh <name>
 
 各スキルのテストケースは `evals/<name>/evals.json` にある。
 `evals/<name>/README.md` は、テストケースへの案内を持つ。スキルに固有の観点と前提があれば、それも置く。
+後退の検出を目的とする assertion もこのファイルに記録し、benchmark にはその run の結果だけを書く（`.agents/rules/eval-assertion-discrimination.md`）。
 実行・採点・集計の共通の手順はこの節に書き、各スキルの `README.md` へ転記しない。
 README には、そのスキルの eval を実行するコマンドの例を置いてもよい。置くかは任意で、置くならこの節のコマンド例と同じ引数の形にする。
 
@@ -692,7 +693,6 @@ node scripts/eval/benchmark/build-skill-eval-benchmark.ts tests/<name>/iteration
   claude-code の `errors` は、`run-skill-eval/5` 以前の run と `/6` 以降の run の間で比べない。`/5` 以前は途中のツールの失敗を数えていない。
   過去の `benchmark.json` は作り直さない。
 - `benchmark.md` は人が書く。このスクリプトが作るのは `benchmark.json` だけである。
-  テストの結果に手元の絶対パスやユーザー固有の情報が含まれるときは、commit の前に `<repo>` や `<home>` などのプレースホルダに置き換える。
 
 スキルのインストールの手順やセットアップの手順を変えたときも、そのスキルの eval を実行する。
 テストの結果に手元の絶対パスやユーザー固有の情報が含まれるときは、commit の前に `<repo>` や `<home>` などのプレースホルダに置き換える。

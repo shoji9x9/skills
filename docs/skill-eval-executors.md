@@ -1,7 +1,7 @@
 # スキル評価の executor の仕様
 
 `scripts/eval/run/run-skill-eval.sh` は同じ `evals/<name>/evals.json` を Claude Code・Codex・Antigravity CLI で実行し、executor 固有の出力を共通 artifact へ正規化する。
-Anthropic バージョン `skill-creator` と既存の集計・viewer は変更しない。
+Anthropic が配布する `skill-creator` と既存の集計・viewer は変更しない。
 
 ## Executor の選択
 
@@ -127,13 +127,13 @@ deny-read の公式仕様と system requirements の配置は [OpenAI: Managed c
 コマンドの文字列、コマンドの出力、解釈できない行は残す。claude-code の raw は調べず、読み取りの証拠は `skill_usage` の `unexpected_read` が持つ。
 各ディレクトリのルートに標的の文字列をわざと置き、検出されることを確かめる。raw や調べる範囲が無い・空・読めない場合も `CHECK-BROKEN` にする。
 
-## Codex の trigger 回帰
+## Codex のスキル選択の回帰
 
 Codex は、明示の指定と暗黙の判定の 2 つの方法でスキルを選ぶ。回帰では次の 3 ケースを別々に実測する。
 
-1. explicit positive: prompt で `$<skill>` を指定し、native `SKILL.md` 読取りと期待動作を確認する
-2. implicit positive: skill 名を出さず description に一致する prompt を与え、native `SKILL.md` 読取りを確認する
-3. should-not-trigger negative: 隣接する非対象 prompt を与え、raw trace に skill 読取りが無いことを確認する
+1. 明示の指定で読む場合: prompt で `$<skill>` を指定し、Codex の仕組みで `SKILL.md` を読んで期待どおりに動くことを確かめる
+2. 暗黙の判定で読む場合: スキル名を出さず description に一致する prompt を与え、Codex の仕組みで `SKILL.md` を読むことを確かめる
+3. 読まないべき場合: 隣接する対象外の prompt を与え、raw trace にスキルの読み取りが無いことを確かめる
 
 公式仕様では Codex CLI / IDE の `$` 指定が explicit、description 一致が implicit activation である。
 `codex exec --json` は JSONL event を stdout に出し、`turn.completed.usage` から token を採取できる。
@@ -144,7 +144,7 @@ Codex は、明示の指定と暗黙の判定の 2 つの方法でスキルを�
 - [OpenAI: Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
 - [OpenAI: Codex environment variables](https://learn.chatgpt.com/docs/config-file/environment-variables)
 
-## NVIDIA SkillEvaluator の pilot 判断
+## NVIDIA SkillEvaluator の試用の判断
 
 NVIDIA SkillEvaluator `0.2.1`（commit `009aa300be7925c7ba75760592baeb941cc29ba8`）を一時的な venv に導入し、次の結果を得た。
 
@@ -156,11 +156,11 @@ local prerequisite: pass
 Public LLM provider: fail
 ```
 
-SkillEvaluator は採用しない。Codex CLI と local sandbox は認識される。
-しかし、SkillEvaluator の Tier 3 には、Codex の認証とは別に evaluator の provider の認証情報が要る。Python 3.12–3.13、Harbor と多くの依存、独自の結果のスキーマも増える。
+SkillEvaluator は採用しない。Codex CLI と手元の sandbox は認識される。
+しかし、SkillEvaluator の Tier 3 には、Codex の認証とは別に評価用プロバイダの認証情報が要る。Python 3.12–3.13、Harbor と多くの依存、独自の結果のスキーマも増える。
 結果を skill-creator の成果物の形に戻す変換も別に要り、Codex だけで既存の資産を使い回すという目的に対して、層が増えるからである。
 
-代わりに、OpenAI 公式の `plugin-eval` と eval guide の設計を採る。実 `codex exec --json` を一時 workspace で動かし、raw trace を保持しながら本リポジトリの共通 schema へ正規化する。
+代わりに、OpenAI 公式の `plugin-eval` と評価ガイドの設計を採る。一時的な作業ディレクトリで `codex exec --json` を実際に動かし、raw trace を残しながらこのリポジトリの共通スキーマへ正規化する。
 
 - [NVIDIA SkillEvaluator](https://github.com/NVIDIA/SkillEvaluator)
 - [OpenAI plugin-eval](https://github.com/openai/plugins/tree/main/plugins/plugin-eval)
