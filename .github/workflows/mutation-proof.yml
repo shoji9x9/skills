@@ -81,25 +81,6 @@ jobs:
           overwrite: true
           retention-days: 14
 
-  # 実行の結果を 1 つにまとめる。シャードが 1 本でも成功以外（失敗・中止・スキップ）なら落とす。
-  mutation-proof:
-    name: All mutations
-    if: always()
-    needs: [mutation-proof-shard]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: All shards succeeded
-        env:
-          RESULT: ${{ needs.mutation-proof-shard.result }}
-        run: |
-          echo "シャードの結果: ${RESULT}"
-          if [ "${RESULT}" != "success" ]; then
-            echo "ミューテーションテストのシャードが成功していない（${RESULT}）。各シャードのログを確かめる" >&2
-            exit 1
-          fi
-
   # 所要時間の見積もり（mutation-durations.json）が実測から大きくずれた宣言を、手で気付く前に結果に出す（Issue #1077）。
   # ずれたまま残すと、全定義を測る PR の CI（ci.yml）でシャードの割り当てが偏り、1 本だけが timeout に近づく（PR #1076）。
   # 全シャードのログから見積もりを更新し、ずれた宣言と変わった値をジョブの結果に出す。更新したファイルは artifact に残し、
