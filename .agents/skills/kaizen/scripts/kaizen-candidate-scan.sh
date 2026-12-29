@@ -214,6 +214,8 @@ if ! jq -Rr '
 	#   run_command が 0 以外で終わって status が DONE のまま content に「Command exited with code <n>.」の行がある形の 2 通りだった。
 	#   終了コードの行は「Command output:」の行より前にある。その後はコマンドの出力なので、同じ文の行があっても終了コードとして読まない。
 	#   SYSTEM_MESSAGE は Hook やシステムが注入した本文、ERROR_MESSAGE は API の再試行の記録で、どちらも候補の判定に使わない。
+	#   CHECKPOINT は、長くなった会話を agy が圧縮したときの記録で、source は SYSTEM、content は圧縮後の要約である（agy 1.6.4 の環境の transcript で確かめた）。
+	#   要約は過去の利用者の発話を引用する。発話として読むと、処理済みの修正の指示をもう一度候補に数えるので、候補の判定に使わない。
 	# ファイルを編集するツールは、実際の transcript に現れた edit_file と write_file（どちらも args.Path に編集先）を数える。
 	elif ($j | has("step_index")) and ($j.source | type) == "string" and ($j.type | type) == "string" then
 		"G",
@@ -233,7 +235,7 @@ if ! jq -Rr '
 			     (($j.content | type) == "string" and ($j.content | split("\nCommand output:")[0] | test("(^|\n)Command exited with code [1-9][0-9]*\\.")))) then
 				"E\t" + ((if (($j.error | type) == "string" and ($j.error | length) > 0) then $j.error else ($j.content // "tool call failed") end) | content_text | clean)
 			 else "R" end)
-		elif ($j.type == "SYSTEM_MESSAGE" or $j.type == "ERROR_MESSAGE") then "R"
+		elif ($j.type == "SYSTEM_MESSAGE" or $j.type == "ERROR_MESSAGE" or $j.type == "CHECKPOINT") then "R"
 		# 知らない type は、会話やツールの結果を運ぶ欄を持てば判定できないとして扱い、持たなければ読み飛ばす。
 		elif ($j.content != null or $j.error != null or $j.tool_calls != null) then "X"
 		else "R" end)

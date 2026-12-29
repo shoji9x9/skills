@@ -106,6 +106,8 @@
         "Antigravity CLI の transcript 利用者の指示: 囲みの無い本文に修正語がある なら exit 0",
         "Antigravity CLI の transcript 利用者の指示: <USER_REQUEST> を閉じる印が無く、修正語がその後にある なら exit 0",
         "Antigravity CLI の transcript 利用者の指示: SYSTEM_MESSAGE だけに修正語がある なら exit 1",
+        "Antigravity CLI の transcript 利用者の指示: CHECKPOINT の要約の引用だけに修正語がある なら exit 1",
+        "Antigravity CLI の transcript CHECKPOINT の後に利用者の修正の指示があれば、その指示だけを候補にする",
         "Antigravity CLI の transcript 編集: 同じ Path を 3 回編集 なら exit 0",
         "Antigravity CLI の transcript 編集: 同じ Path を 2 回編集 なら exit 1",
         "Antigravity CLI の transcript 編集: write_file で同じ Path を 3 回書く なら exit 0",
@@ -218,6 +220,18 @@
       "expect_failing": [
         "Antigravity CLI の transcript 編集: write_file で同じ Path を 3 回書く なら exit 0",
         "Antigravity CLI の transcript 編集: edit_file と write_file で同じ Path を合わせて 3 回 なら exit 0"
+      ]
+    },
+    {
+      "id": "KCS-AGY-COMPACTION-AS-USER",
+      "why": "agy の CHECKPOINT の要約を利用者の発話として読む（引用された処理済みの修正の指示を、もう一度候補に数える）",
+      "file": "skills/kaizen/scripts/kaizen-candidate-scan.sh",
+      "find": "(if $j.type == \"USER_INPUT\" then",
+      "replace": "(if ($j.type == \"USER_INPUT\" or $j.type == \"CHECKPOINT\") then",
+      "occurrences": 1,
+      "expect_failing": [
+        "Antigravity CLI の transcript 利用者の指示: CHECKPOINT の要約の引用だけに修正語がある なら exit 1",
+        "Antigravity CLI の transcript CHECKPOINT の後に利用者の修正の指示があれば、その指示だけを候補にする"
       ]
     },
     {
