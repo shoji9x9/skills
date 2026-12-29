@@ -2,6 +2,7 @@ import { describe, test, expect } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -493,6 +494,26 @@ describe("呼び出し方と機能を減らした実行", () => {
       const { status, stdout } = run(dir, ["candidates"]);
       expect(status).toBe(0);
       expect(stdout).toContain("適用した学び 0 件のうち、0 件が候補です。");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("改行とタブを含むノート名でも、配列添字として評価されず 1 行の記録として扱う", () => {
+    const forgedName = "prefix\na[$(touch forged.marker)]\tsuffix.md";
+    const dir = makeProject({ [forgedName]: note() });
+    try {
+      const listed = run(dir, ["list"]);
+      expect(listed.status, listed.stderr).toBe(0);
+      expect(existsSync(join(dir, "forged.marker"))).toBe(false);
+      const rows = listRows(dir);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].note).toContain("\\n");
+      expect(rows[0].note).toContain("\\t");
+
+      const cand = run(dir, ["candidates"]);
+      expect(cand.status, cand.stderr).toBe(0);
+      expect(existsSync(join(dir, "forged.marker"))).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

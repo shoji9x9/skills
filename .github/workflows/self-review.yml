@@ -47,6 +47,7 @@ jobs:
       model_valid: ${{ steps.model.outputs.valid }}
       canary: ${{ steps.canary.outputs.path }}
       outcome: ${{ steps.run-claude.outcome }}
+      failure_kind: ${{ steps.classify-failure.outputs.kind }}
       # 再実行したときに、前の試行が上げた結果を今回の分として download しないよう、試行の番号を名前に含める。
       report_artifact: self-review-report-${{ github.run_attempt }}
     steps:
@@ -227,6 +228,23 @@ jobs:
             --disallowed-tools "Bash,WebFetch,WebSearch,NotebookEdit,Agent,Read(./.git/**)"
             ${{ steps.model.outputs.args }}
 
+      - name: Classify agent failure
+        id: classify-failure
+        if: steps.run-claude.outcome == 'failure' && steps.mise.outcome == 'success'
+        continue-on-error: true
+        env:
+          EXECUTION_FILE: ${{ steps.run-claude.outputs.execution_file }}
+        run: |
+          kind=""
+          if [ -n "$EXECUTION_FILE" ] && [ -f "$EXECUTION_FILE" ]; then
+            kind="$(node scripts/weekly/claude-execution-failure.ts "$EXECUTION_FILE" 2>/dev/null || true)"
+          fi
+          case "$kind" in
+            usage_limit_reached | rate_limit) ;;
+            *) kind="" ;;
+          esac
+          echo "kind=$kind" >>"$GITHUB_OUTPUT"
+
       - name: Upload report
         if: steps.run-claude.outcome == 'success'
         continue-on-error: true
@@ -364,6 +382,7 @@ jobs:
           CRED_PRESENT: ${{ needs.review.outputs.cred_present }}
           MODEL_VALID: ${{ needs.review.outputs.model_valid }}
           OUTCOME: ${{ needs.review.outputs.outcome }}
+          FAILURE_KIND: ${{ needs.review.outputs.failure_kind }}
           DOWNLOAD_OUTCOME: ${{ steps.download.outcome }}
           DEPS_OUTCOME: ${{ steps.deps.outcome }}
           LEAK: ${{ steps.leak.outputs.leak }}
@@ -394,7 +413,17 @@ jobs:
           elif [ -z "$OUTCOME" ] || [ "$OUTCOME" = skipped ]; then
             failure="エージェントを起動する前のステップが失敗した（どのステップかは run のログで確かめる）"
           elif [ "$OUTCOME" != success ]; then
-            failure="エージェントの実行が失敗した（outcome: ${OUTCOME:-unknown}）"
+            case "$FAILURE_KIND" in
+              usage_limit_reached)
+                failure="Claude の利用上限に達したため、エージェントの実行が失敗した（outcome: ${OUTCOME:-unknown}）"
+                ;;
+              rate_limit)
+                failure="Claude の利用制限（HTTP 429）に達したため、エージェントの実行が失敗した（outcome: ${OUTCOME:-unknown}）"
+                ;;
+              *)
+                failure="エージェントの実行が失敗した（outcome: ${OUTCOME:-unknown}）"
+                ;;
+            esac
           elif [ "$DOWNLOAD_OUTCOME" != success ]; then
             failure="エージェントの結果を受け取れなかった（download の outcome: ${DOWNLOAD_OUTCOME:-unknown}）"
           elif [ "$LEAK" != false ]; then

@@ -145,7 +145,7 @@ records=$(mktemp 2>/dev/null) || {
 	echo "kaizen-candidate-scan: could not create a temporary file" >&2
 	exit 2
 }
-tail -c "+$((offset + 1))" "${transcript}" >"${slice}" 2>/dev/null || {
+tail -c "+$((10#${offset} + 1))" "${transcript}" >"${slice}" 2>/dev/null || {
 	echo "kaizen-candidate-scan: could not read the transcript from the checkpoint offset" >&2
 	exit 2
 }
@@ -160,8 +160,8 @@ slice_bytes=$(wc -c <"${slice}")
 slice_bytes=${slice_bytes//[[:space:]]/}
 slice_lines=$(wc -l <"${slice}")
 slice_lines=${slice_lines//[[:space:]]/}
-scanned_bytes=$((offset + slice_bytes))
-scanned_lines=$((base_line + slice_lines))
+scanned_bytes=$((10#${offset} + 10#${slice_bytes}))
+scanned_lines=$((10#${base_line} + 10#${slice_lines}))
 
 # checkpoint 以降に 1 バイトも増えていない ＝ 前回の走査以降に新しい活動が無い。
 if [ ! -s "${slice}" ]; then
@@ -170,6 +170,7 @@ fi
 
 if ! jq -Rr '
 	def clean: tostring | gsub("[\\r\\n\\t]+"; " ") | .[0:500];
+	def clean_path: tostring | gsub("[\\r\\n\\t]+"; " ");
 	# Codex は、ユーザー発話でない本文（AGENTS.md・スキルの本文・環境の情報・中断の通知・レビューの結果）も
 	# `role: "user"` のメッセージで注入する。実際の transcript に現れた形（閉じた集合）だけを外し、
 	# それ以外は発話として扱う（知らない形を警告なしに外さない）。
@@ -225,7 +226,7 @@ if ! jq -Rr '
 			"A",
 			(($j.tool_calls // []) | if type == "array" then .[] else empty end |
 			 select(type == "object" and (.name == "edit_file" or .name == "write_file")) |
-			 (.args | if type == "object" then .Path else null end) | select(type == "string" and length > 0) | "F\t" + .)
+			 (.args | if type == "object" then .Path else null end) | select(type == "string" and length > 0) | clean_path | "F\t" + .)
 		elif $j.type == "GENERIC" then
 			(if ($j.status == "ERROR" or
 			     (($j.error | type) == "string" and ($j.error | length) > 0) or
@@ -240,7 +241,7 @@ if ! jq -Rr '
 		"C", "A",
 		(($j.message.content // []) | if type == "array" then .[] else empty end |
 		 select(type == "object" and .type == "tool_use" and (.name == "Edit" or .name == "Write")) |
-		 (.input.file_path // .input.path // empty) | select(type == "string" and length > 0) | "F\t" + .)
+		 (.input.file_path // .input.path // empty) | select(type == "string" and length > 0) | clean_path | "F\t" + .)
 	# `isMeta: true` の user レコードは、Claude Code がユーザー発話でなく注入した本文（スキルの本文・
 	# 別のエージェントからの報告・ローカルコマンドの注記）である。日本語の長い本文が修正語に当たり、
 	# 実在しない user correction で commit が止まる（実測）ので、`U` を出さない。`E` の抽出は残す。
@@ -270,7 +271,7 @@ if ! jq -Rr '
 		"D", "R",
 		(($j.payload.input // $j.payload.arguments // "") | content_text |
 		 scan("\\*\\*\\* (?:Update|Add) File: [^\\r\\n]+") |
-		 sub("^\\*\\*\\* (?:Update|Add) File: "; "") | "F\t" + .)
+		 sub("^\\*\\*\\* (?:Update|Add) File: "; "") | clean_path | "F\t" + .)
 	elif $j.type == "response_item" and $j.payload.type == "function_call_output" then
 		"D", "R",
 		(($j.payload.output // "") | content_text | clean |
@@ -299,7 +300,7 @@ if ! jq -Rr '
 				"E\t" + (($item.formatted_output // $item.stderr // $item.aggregated_output // $item.command // "command failed") | content_text | clean)
 			else empty end
 		 elif $item.type == "FileChange" then
-			(($item.changes // {}) | keys[] | "F\t" + .)
+			(($item.changes // {}) | keys[] | select(length > 0) | clean_path | "F\t" + .)
 		 elif $item.type == "AgentMessage" then "A"
 		 elif $item.type == "UserMessage" then
 			(($item.content // "") | content_text | clean | select(length > 0) | "U\t" + .)
@@ -403,7 +404,15 @@ edit_counts=()
 while IFS= read -r record; do
 	case "${record}" in
 	N$'\t'*)
-		record_line=$((base_line + ${record#*$'\t'}))
+		raw_line=${record#*$'\t'}
+		if [[ "${raw_line}" =~ ^[0-9]+$ ]]; then
+			record_line=$((10#${base_line} + 10#${raw_line}))
+		else
+			if [ "${invalid}" -eq 0 ]; then
+				invalid_line=${record_line}
+			fi
+			invalid=1
+		fi
 		continue
 		;;
 	X)

@@ -31,7 +31,7 @@ GitHub Actions の `schedule` と Dependabot で毎週動く処理の、曜日�
 月曜には、人の対応が要る依存の処理を集める。
 `mutation-proof.yml` の全件の実行は、依存のバージョンを上げて検査が変わった宣言を確かめるためのものなので、月曜に依存の PR をマージした後の火曜に置く。
 `prose-lint.yml` は、PR で変えたファイルだけを見る文章のチェックを全件に当てる。全件の測定の系統なので、`mutation-proof.yml` と同じ時刻に置く。
-`security-audit.yml` は、`self-review.yml` と同じ Claude のプランの使用量で、エージェントを数十分動かす。2 つのエージェントが同時に動きにくいよう、`self-review.yml` の 1 時間後に置く。重なっても、どちらの結果も変わらない。
+`security-audit.yml` は、`self-review.yml` と同じ Claude のプランの使用量で、エージェントを数十分動かす。2 つのエージェントが同時に動きにくいよう、`self-review.yml` の 1 時間後に置く。同じ時間帯の利用上限を分け合うため、前の処理や手元の作業と使用量が重なると、上限に達して失敗することがある。
 
 ## 処理どうしの依存
 

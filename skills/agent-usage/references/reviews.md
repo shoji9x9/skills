@@ -31,8 +31,12 @@ PR に付いたレビューの作者（GitHub の login）から決める。対�
 手順は、使用量のファイルと `meta.json`（ツールの名前と PR の番号）を、ツールごとの名前（`agent-usage-review-claude`・`agent-usage-review-codex`）の artifact にする。
 1 回の workflow の実行で両方を使っても、名前が重ならない。collect はこの 2 つの名前の artifact を取得する。
 
-- Claude Code の Action: Action の出力 `execution_file`（SDK のメッセージの配列で、最後の `result` が `total_cost_usd` と `modelUsage` を持つ）を残す
-- Codex の Action: Action の入力 `codex-home` で置き場所を決め、その下の `sessions/` のログを残す
+公開リポジトリの artifact は、GitHub にログインした誰でも取得できる。
+実行記録の全文にはエージェントのメッセージやツールの結果が含まれるので、雛形は全文を上げず、使用量の集計に要る項目だけを取り出して残す。
+
+- Claude Code の Action: Action の出力 `execution_file` から、最後の `result` の使用量とモデルの項目（`total_cost_usd`・`usage`・`modelUsage`・所要時間・往復回数など）だけを取り出して残す
+- Codex の Action: Action の入力 `codex-home` の下の `sessions/` にある各 `.jsonl` から、使用量の集計に要る行だけを取り出して残す。残すのは、モデルの切り替え（`turn_context` の `turn_id` と `model`）と使用量（`token_usage_record` と `token_count` のトークン数）である
+- collect は、この使用量だけを取り出した形と、以前の手順で上げた全文の形の両方を読める
 - artifact の保存期間（GitHub のデフォルトは 90 日）を過ぎる前に collect する。過ぎた artifact は取得できない
 
 雛形は、Action の入力・出力の名前を公式の定義（`action.yml`）で確かめて書いたものである。実際の workflow で 1 回実行し、collect がその artifact を記録することを確かめてから使う。

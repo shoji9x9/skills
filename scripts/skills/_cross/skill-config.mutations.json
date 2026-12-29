@@ -1,0 +1,55 @@
+{
+  "$comment": [
+    "skill-config.test.ts の検出能力を示す変異の一覧。誤ると、git の追跡対象になっている local 層設定や途中の追跡対象 symlink・追跡対象の実体を通した読み書きを許す判定を置く。"
+  ],
+  "test_file": "scripts/skills/_cross/skill-config.test.ts",
+  "mutations": [
+    {
+      "id": "SC-LOCAL-SYMLINK-HOP-UNCHECKED",
+      "why": "途中のシンボリックリンク（多段を含む）を追跡検査の対象に含めない",
+      "file": "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs",
+      "find": "    const rel = relativeInside(realToplevel, next);\n    if (rel !== null) out.add(rel);",
+      "replace": "    const rel = relativeInside(realToplevel, next);\n    if (false && rel !== null) out.add(rel);",
+      "occurrences": 1,
+      "expect_failing": [
+        "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs 書き込み local の層は、途中の symlink（多段・リンク切れを含む）が追跡対象なら読み書きを止める"
+      ]
+    },
+    {
+      "id": "SC-LOCAL-REALTARGET-UNCHECKED",
+      "why": "シンボリックリンクをたどった最終の実体のパスを追跡検査の対象に含めない",
+      "file": "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs",
+      "find": "  const finalRel = relativeInside(realToplevel, cur);\n  if (finalRel !== null) out.add(finalRel);",
+      "replace": "  const finalRel = relativeInside(realToplevel, cur);\n  if (false && finalRel !== null) out.add(finalRel);",
+      "occurrences": 1,
+      "expect_failing": [
+        "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs 書き込み local の層は、未追跡の symlink でも実体がリポジトリ内の追跡対象なら読み書きを止め、循環リンクも止める"
+      ]
+    },
+    {
+      "id": "SC-LOCAL-BROKEN-SYMLINK-UNCHECKED",
+      "why": "local ファイル自身がリンク切れの追跡対象 symlink のときに素通りさせる",
+      "file": "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs",
+      "find": "  if (!exists && !isLink) return;",
+      "replace": "  if (!exists) return;",
+      "occurrences": 1,
+      "expect_failing": [
+        "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs 書き込み local の層は、追跡しているリンク切れの symlink も読み取りを止め、未追跡のリンク切れは通す",
+        "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs 書き込み local の層は、未追跡の symlink でも実体がリポジトリ内の追跡対象なら読み書きを止め、循環リンクも止める"
+      ]
+    },
+    {
+      "id": "SC-LOCAL-WRITE-UNTRACKED-UNCHECKED",
+      "why": "local 層の書き込みで追跡対象の検査をしない",
+      "file": "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs",
+      "find": "  if (opts.layer === \"local\") {\n    requireUntracked(root, path);\n    requireIgnored(root, path);",
+      "replace": "  if (opts.layer === \"local\") {\n    // mutated\n    requireIgnored(root, path);",
+      "occurrences": 1,
+      "expect_failing": [
+        "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs 書き込み local の層は、gitignore されていても git の追跡対象（tracked）なら読み取りも書き込みも止める",
+        "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs 書き込み local の層は、途中の symlink（多段・リンク切れを含む）が追跡対象なら読み書きを止める",
+        "skills/pr-finalize-loop/scripts/skill-config/skill-config.mjs 書き込み local の層は、未追跡の symlink でも実体がリポジトリ内の追跡対象なら読み書きを止め、循環リンクも止める"
+      ]
+    }
+  ]
+}

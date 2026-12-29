@@ -113,7 +113,10 @@ done
 
 > フックの起動は cwd に依存させない。Stop / PreToolUse のフックは、エージェントが `cd` したサブディレクトリの cwd を引き継いで起動することがある。
 > このとき `bash <KAIZEN_SCRIPTS_DIR>/...` が相対パスだと、スクリプトそのものが見つからず起動に失敗する。そのため、`<KAIZEN_SCRIPTS_DIR>` は絶対パスにする（上の `cd … && pwd` が絶対パスを返す）。
-> プロジェクトの中に置いていて、絶対パスを書き込みたくない場合は、コマンドの前に `${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || echo .)}` を付けて root を基準に解決する（このリポジトリの `.claude/settings.json` 等はこの形）。
+> プロジェクトの中に置いていて、絶対パスを書き込みたくない場合の書き方はエージェントごとに分ける。
+> Claude Code と Copilot は Hook に `CLAUDE_PROJECT_DIR` を渡すので、`${CLAUDE_PROJECT_DIR}/...` で解決する。
+> Codex はプロジェクトの Hook に `CLAUDE_PROJECT_DIR` を渡さず、linked worktree ではメインのチェックアウトの `.codex/hooks.json` を worktree の cwd で実行する。
+> そのため Codex では `git rev-parse --show-toplevel` や `.` へのフォールバックを使わない。絶対パスか、`GIT_DIR`・`GIT_COMMON_DIR`・`GIT_WORK_TREE`・`CDPATH` を外した `git rev-parse --git-common-dir` の親（メインのチェックアウト）から解決する。
 > これはスクリプト本体の場所を解決するための前置きで、書き込み先の `.kaizen/` は、各スクリプトが上のとおり作業ツリーを基準に別に解決する。
 
 3 つの hook は、エージェントごとに同じファイルにマージする（重要）。

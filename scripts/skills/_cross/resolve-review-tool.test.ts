@@ -156,6 +156,67 @@ for (const script of SCRIPTS) {
     expect(cli.stdout).toBe("");
   });
 
+  test(`${name}: 追跡対象の symlink やリンク切れの追跡対象 symlink は exit 2 で止まる`, () => {
+    const s = setup();
+    s.write("user", '{ "review_tool": "copilot" }');
+    mkdirSync(join(s.root, "payload"), { recursive: true });
+    writeFileSync(join(s.root, "payload/common.local.jsonc"), '{ "review_tool": "none" }');
+    mkdirSync(join(s.root, ".config/skills"), { recursive: true });
+    symlinkSync("../../payload", join(s.root, ".config/skills/shoji9x9"));
+    execFileSync("git", ["add", "-f", "payload/common.local.jsonc", ".config/skills/shoji9x9"], {
+      cwd: s.root,
+      timeout: CHILD_TIMEOUT_MS,
+    });
+    const tracked = run(script, { cwd: s.root, env: s.env });
+    expect(tracked.status).toBe(2);
+    expect(tracked.stdout).toBe("");
+    expect(tracked.stderr).toMatch(/git の追跡対象（tracked）になっている/);
+    expect(
+      run(script, { cwd: s.root, env: { ...s.env, PATH: pathWithoutNode(s.base) } }).status,
+    ).toBe(2);
+
+    const broken = setup();
+    mkdirSync(join(broken.root, ".config/skills/shoji9x9"), { recursive: true });
+    symlinkSync(
+      "/nonexistent-target",
+      join(broken.root, ".config/skills/shoji9x9/common.local.jsonc"),
+    );
+    execFileSync("git", ["add", "-f", ".config/skills/shoji9x9/common.local.jsonc"], {
+      cwd: broken.root,
+      timeout: CHILD_TIMEOUT_MS,
+    });
+    expect(run(script, { cwd: broken.root, env: broken.env }).status).toBe(2);
+    expect(
+      run(script, { cwd: broken.root, env: { ...broken.env, PATH: pathWithoutNode(broken.base) } })
+        .status,
+    ).toBe(2);
+  });
+
+  test(`${name}: 未追跡の symlink と common.jsonc だけの symlink ディレクトリは従来どおり読める`, () => {
+    const untracked = setup();
+    const ext = join(untracked.base, "ext");
+    mkdirSync(ext, { recursive: true });
+    writeFileSync(join(ext, "common.local.jsonc"), '{ "review_tool": "local" }');
+    mkdirSync(join(untracked.root, ".config/skills"), { recursive: true });
+    symlinkSync(ext, join(untracked.root, ".config/skills/shoji9x9"));
+    const uRes = run(script, { cwd: untracked.root, env: untracked.env });
+    expect(uRes.status, uRes.stderr).toBe(0);
+    expect(parse(uRes.stdout)).toEqual({ value: "local", source: "local" });
+
+    const repoOnly = setup();
+    mkdirSync(join(repoOnly.root, "shared"), { recursive: true });
+    writeFileSync(join(repoOnly.root, "shared/common.jsonc"), '{ "review_tool": "codex" }');
+    mkdirSync(join(repoOnly.root, ".config/skills"), { recursive: true });
+    symlinkSync("../../shared", join(repoOnly.root, ".config/skills/shoji9x9"));
+    execFileSync("git", ["add", "-f", "shared/common.jsonc", ".config/skills/shoji9x9"], {
+      cwd: repoOnly.root,
+      timeout: CHILD_TIMEOUT_MS,
+    });
+    const ok = run(script, { cwd: repoOnly.root, env: repoOnly.env });
+    expect(ok.status, ok.stderr).toBe(0);
+    expect(parse(ok.stdout)).toEqual({ value: "codex", source: "repo" });
+  });
+
   test(`${name}: CLI はすべてのファイルの層より優先する`, () => {
     const s = setup();
     s.write("local", '{ "review_tool": "local" }');

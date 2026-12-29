@@ -51,8 +51,10 @@
 
 1. PR が変えたファイルを `gh api --paginate repos/<owner>/<repo>/pulls/<番号>/files --jq '.[] | .filename, (.previous_filename // empty)'` で取得する。
    名前を変えたファイルは変える前の名前も含める。取得できなければ止まる。
-2. 手元で commit していない変更も `git status --porcelain --untracked-files=all -- .config/skills/shoji9x9/` で挙げ、一覧に足す（gitignore 済みの未追跡な `*.local.jsonc` はここに出ない）。コマンドが 0 以外で終わったら止まる。
+2. 手元で commit していない変更も `git status --porcelain --untracked-files=all -- .config .config/skills .config/skills/shoji9x9` で挙げ、一覧に足す。
+   gitignore 済みの未追跡な `*.local.jsonc` はここに出ない。コマンドが 0 以外で終わったら止まる。
 3. 一覧に `.config/skills/shoji9x9/common.jsonc`・`common.local.jsonc`・`skills.yml` のどれかがあれば止まる。
+   親パス自体（`.config`・`.config/skills`・`.config/skills/shoji9x9` がシンボリックリンク等に置き換わった場合）が一覧にあるときも止まる。
    変えた後の設定でレビューの条件を決めず、変えているファイルを報告する。
    `pr-finalize-loop` で `rereview_after_reply` を読む場合は、`pr-finalize-loop.jsonc` と `pr-finalize-loop.local.jsonc` も同じ一覧で確かめる。
 

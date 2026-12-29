@@ -139,7 +139,7 @@ note_shape() {
 dates_unavailable=""
 applied_dates=""
 build_applied_dates() {
-	local shallow log name date sha path status dated=$'\n'
+	local shallow log name date sha path status key_name dated=$'\n'
 	if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 		dates_unavailable="git の作業ツリーの外なので、適用した日を求めない"
 		return 0
@@ -161,13 +161,14 @@ build_applied_dates() {
 	fi
 	while IFS=$'\t' read -r name date sha path; do
 		[ -n "${name}" ] || continue
+		key_name=$(one_line "${name}")
 		case "${dated}" in
-		*$'\n'"${name}"$'\n'*) continue ;;
+		*$'\n'"${key_name}"$'\n'*) continue ;;
 		esac
 		status=$(kaizen_frontmatter_values <(git show "${sha}:${path}" 2>/dev/null) status)
 		if [ "${status}" = applied ]; then
-			applied_dates+="${name}"$'\t'"${date}"$'\n'
-			dated+="${name}"$'\n'
+			applied_dates+="${key_name}"$'\t'"$(one_line "${date}")"$'\n'
+			dated+="${key_name}"$'\n'
 		fi
 	done < <(printf '%s\n' "${log}" | awk '
 		/^\001/ { split(substr($0, 2), head, " "); sha = head[1]; date = head[2]; next }
@@ -194,7 +195,7 @@ recurrence_lines=""
 malformed_recurrences=0
 unsafe_notes=0
 collect_notes() {
-	local f status recurrence_of date_value name body item entry applied_list=$'\n'
+	local f status recurrence_of date_value name key_name body item entry applied_list=$'\n'
 	local -a items
 	# `.kaizen` やノートが symlink なら、その先のファイルを学びとして読まない（kaizen-context-inject.sh と同じ扱い）。
 	# 名前はリポジトリの中身で決まるので commit された symlink でありえ、リポジトリの外のファイルの内容とパスが週次の Issue に出る。
@@ -217,10 +218,11 @@ collect_notes() {
 		} <<<"$(kaizen_frontmatter_values "${f}" status recurrence-of date)" || true
 		name=${f##*/}
 		if [ "${status}" = applied ]; then
+			key_name=$(one_line "${name}")
 			case "${applied_list}" in
-			*$'\n'"${name}"$'\n'*) warn "同じファイル名の適用した学びが 2 つある（再発はどちらにも数える）: ${f}" ;;
+			*$'\n'"${key_name}"$'\n'*) warn "同じファイル名の適用した学びが 2 つある（再発はどちらにも数える）: $(one_line "${f}")" ;;
 			esac
-			applied_list+="${name}"$'\n'
+			applied_list+="${key_name}"$'\n'
 			applied_paths+=("${f}")
 			applied_names+=("${name}")
 		fi
@@ -265,7 +267,7 @@ applied_index() {
 	local i
 	[ "${#applied_names[@]}" -gt 0 ] || return 0
 	for i in "${!applied_names[@]}"; do
-		printf '%s\t%s\n' "${i}" "${applied_names[i]}"
+		printf '%s\t%s\n' "${i}" "$(one_line "${applied_names[i]}")"
 	done
 }
 
@@ -275,19 +277,28 @@ row_rec_all=()
 row_rec_short=()
 unmatched_recurrences=0
 join_measures() {
-	local kind a b c d
+	local kind a b c d idx
 	# 適用した学びが 0 件でも、再発の記録を読んで、適用した学びに無い名前を指す記録の件数を出す。
 	while IFS=$'\t' read -r kind a b c d; do
 		case "${kind}" in
 		row)
-			row_date[a]=${b}
-			row_count[a]=${c}
-			row_rec_all[a]=${d%%$'\x01'*}
-			row_rec_short[a]=${d#*$'\x01'}
+			if ! [[ "${a}" =~ ^[0-9]+$ ]] || ! [[ "${c}" =~ ^[0-9]+$ ]]; then
+				warn "集計の添字または件数が数値でないため処理を止める"
+				exit 1
+			fi
+			idx=$((10#${a}))
+			row_date[idx]=${b}
+			row_count[idx]=$((10#${c}))
+			row_rec_all[idx]=${d%%$'\x01'*}
+			row_rec_short[idx]=${d#*$'\x01'}
 			;;
 		unmatched)
+			if ! [[ "${b}" =~ ^[0-9]+$ ]]; then
+				warn "未一致の再発件数が数値でないため処理を止める"
+				exit 1
+			fi
 			warn "recurrence-of が、適用した学びに無いファイル名を指すので数えない: ${a}"
-			unmatched_recurrences=$((unmatched_recurrences + b))
+			unmatched_recurrences=$((unmatched_recurrences + 10#${b}))
 			;;
 		esac
 	done < <(awk -F '\t' -v max="${MAX_RECURRENCE_NOTES}" '

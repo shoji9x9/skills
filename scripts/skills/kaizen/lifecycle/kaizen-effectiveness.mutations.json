@@ -70,6 +70,17 @@
       "expect_failing": [
         "呼び出し方と機能を減らした実行 symlink のノートと、symlink の .kaizen の先は読まない"
       ]
+    },
+    {
+      "id": "EFFECTIVENESS-APPLIED-INDEX-RAW-NAME",
+      "why": "applied_index がノート名を改行・タブのエスケープなしで出力し、後続の行を添字として解釈させる",
+      "file": "skills/kaizen/scripts/kaizen-effectiveness.sh",
+      "find": "\t\tprintf '%s\\t%s\\n' \"${i}\" \"$(one_line \"${applied_names[i]}\")\"",
+      "replace": "\t\tprintf '%s\\t%s\\n' \"${i}\" \"${applied_names[i]}\"",
+      "occurrences": 1,
+      "expect_failing": [
+        "呼び出し方と機能を減らした実行 改行とタブを含むノート名でも、配列添字として評価されず 1 行の記録として扱う"
+      ]
     }
   ]
 }

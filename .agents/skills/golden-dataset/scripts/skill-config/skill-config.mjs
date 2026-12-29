@@ -15,11 +15,12 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   writeFileSync,
 } from "node:fs";
 import { userInfo } from "node:os";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { dirname, isAbsolute, join, parse, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as jsonc from "./vendor/jsonc-parser.mjs";
 
@@ -737,6 +738,34 @@ function coerceEnv(raw, schema) {
  */
 
 /**
+ * 読み取り時に local 層が存在する（symlink をたどって在るか、ファイル自身が symlink の）ときだけ、
+ * git の追跡対象の内容が local 層を決めていないかを確かめる。
+ * @param {string} root
+ * @param {string} path
+ */
+function checkLocalLayerForRead(root, path) {
+  const exists = existsSync(path);
+  const isLink = lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+  if (!exists && !isLink) return;
+  requireUntracked(root, path);
+}
+
+/**
+ * すべてのファイルの層を読み込む。local 層は存在するときにシンボリックリンクと git の追跡対象を先に拒否する。
+ * @param {{ schema: ConfigSchema, root: string, paths: Record<FileLayer, string>, ignoreUser: boolean }} opts
+ * @returns {Partial<Record<FileLayer, Record<string, unknown> | null>>}
+ */
+function loadAllLayers({ schema, root, paths, ignoreUser }) {
+  /** @type {Partial<Record<FileLayer, Record<string, unknown> | null>>} */
+  const layers = {};
+  for (const layer of FILE_LAYERS) {
+    if (layer === "local") checkLocalLayerForRead(root, paths[layer]);
+    layers[layer] = layer === "user" && ignoreUser ? null : readLayer(schema, layer, paths[layer]);
+  }
+  return layers;
+}
+
+/**
  * 設定を読み、キーごとに解決した値と出所を返す。値もデフォルトも無いキーは含めない。
  * 解決の順序: CLI → 環境変数 → 人ごと・リポジトリ限定 → 人ごと → リポジトリ → デフォルト。
  * 値を取らなかった層のファイルも、すべて検証する（綴りの誤りをどの層でも見逃さない）。
@@ -754,12 +783,7 @@ export function loadConfig(opts) {
     const warn = opts.warn ?? ((s) => process.stderr.write(s));
     warn(`note: 人ごとの層（${paths.user}）を読まない（${ignoreReason(env)}）\n`);
   }
-  /** @type {Partial<Record<FileLayer, Record<string, unknown> | null>>} */
-  const layers = {};
-  for (const layer of FILE_LAYERS) {
-    if (layer === "local" && existsSync(paths[layer])) requireUntracked(root, paths[layer]);
-    layers[layer] = layer === "user" && ignoreUser ? null : readLayer(schema, layer, paths[layer]);
-  }
+  const layers = loadAllLayers({ schema, root, paths, ignoreUser });
   /** @type {Record<string, Resolved>} */
   const out = {};
   for (const [key, prop] of Object.entries(schema.properties)) {
@@ -938,8 +962,8 @@ function writablePath(root, env, opts) {
   }
   const path = configPaths(root, opts.name, env)[opts.layer];
   if (opts.layer === "local") {
-    requireIgnored(root, path);
     requireUntracked(root, path);
+    requireIgnored(root, path);
   }
   if (opts.layer !== "user") requireInsideRoot(root, path);
   return path;
@@ -1193,6 +1217,188 @@ function requireInsideRoot(root, path) {
     );
 }
 
+/** シンボリックリンクをたどる回数の上限（Linux の SYMLOOP_MAX と同じ 40 段）。 */
+const MAX_SYMLINK_HOPS = 40;
+
+/**
+ * `base` の下に `target` があれば相対パスを、外（または `base` 自身）なら null を返す。
+ * @param {string} base
+ * @param {string} target
+ * @returns {string | null}
+ */
+function relativeInside(base, target) {
+  const rel = relative(base, target);
+  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return null;
+  return rel;
+}
+
+/**
+ * `next` がシンボリックリンクかを返す。存在しない（ENOENT・ENOTDIR）なら false、読めないエラーなら ConfigError にする。
+ * @param {string} next
+ * @param {string} originPath
+ * @returns {boolean}
+ */
+function isSymbolicLinkAt(next, originPath) {
+  try {
+    return lstatSync(next).isSymbolicLink();
+  } catch (e) {
+    const code = isRecord(e) ? e["code"] : undefined;
+    if (code === "ENOENT" || code === "ENOTDIR") return false;
+    const msg = e instanceof Error ? e.message : String(e);
+    throw new ConfigError(`${originPath}: git の追跡対象かを確かめられない（${next}: ${msg}）`);
+  }
+}
+
+/**
+ * `symlinkPath` のリンク先を読み、次の位置と残りのパスの部品の先頭へ展開する。
+ * @param {string} symlinkPath
+ * @param {string} parentDir
+ * @param {string} originPath
+ * @returns {{ cur: string; parts: string[] }}
+ */
+function expandSymlink(symlinkPath, parentDir, originPath) {
+  let target;
+  try {
+    target = readlinkSync(symlinkPath);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    throw new ConfigError(
+      `${originPath}: git の追跡対象かを確かめられない（${symlinkPath}: ${msg}）`,
+    );
+  }
+  if (isAbsolute(target)) {
+    const rootDir = parse(target).root;
+    return {
+      cur: rootDir,
+      parts: target
+        .slice(rootDir.length)
+        .split(/[\\/]+/)
+        .filter(Boolean),
+    };
+  }
+  return { cur: parentDir, parts: target.split(/[\\/]+/).filter(Boolean) };
+}
+
+/**
+ * パスの部品を 1 つずつたどり、途中のシンボリックリンク（多段を含む）と最終の到達先のうちリポジトリ内のものを `out` に集める。
+ * @param {{ realToplevel: string; startDir: string; startRel: string; originPath: string; out: Set<string> }} ctx
+ */
+function walkTrackedPath({ realToplevel, startDir, startRel, originPath, out }) {
+  const queue = startRel.split(/[\\/]+/).filter((p) => p !== "" && p !== ".");
+  let cur = startDir;
+  let hops = 0;
+  while (queue.length > 0) {
+    const part = queue.shift();
+    if (part === undefined || part === "" || part === ".") continue;
+    if (part === "..") {
+      cur = dirname(cur);
+      continue;
+    }
+    const next = join(cur, part);
+    if (!isSymbolicLinkAt(next, originPath)) {
+      cur = next;
+      continue;
+    }
+    const rel = relativeInside(realToplevel, next);
+    if (rel !== null) out.add(rel);
+    hops += 1;
+    if (hops > MAX_SYMLINK_HOPS) {
+      throw new ConfigError(
+        `${originPath}: シンボリックリンクの参照が多すぎるため git の追跡対象かを確かめられない`,
+      );
+    }
+    const expanded = expandSymlink(next, cur, originPath);
+    cur = expanded.cur;
+    queue.unshift(...expanded.parts);
+  }
+  const finalRel = relativeInside(realToplevel, cur);
+  if (finalRel !== null) out.add(finalRel);
+}
+
+/**
+ * `realToplevel` に対して git の追跡対象か確かめるべき相対パス（字面・途中の symlink・最終の実体）を集める。
+ * @param {string} realToplevel
+ * @param {string} root
+ * @param {string} path
+ * @returns {string[]}
+ */
+function collectTrackedCandidates(realToplevel, root, path) {
+  const realRoot = realpathSync(root);
+  const relFromRoot = relative(root, path);
+  const rootInside = relativeInside(realToplevel, resolve(root));
+  const startDir = rootInside !== null ? realToplevel : realRoot;
+  const startRel = rootInside !== null ? join(rootInside, relFromRoot) : relFromRoot;
+  /** @type {Set<string>} */
+  const out = new Set();
+  const literal = relativeInside(realToplevel, join(realRoot, relFromRoot));
+  if (literal !== null) out.add(literal);
+  walkTrackedPath({ realToplevel, startDir, startRel, originPath: path, out });
+  return [...out];
+}
+
+/**
+ * `root` が git の作業ツリー内なら実体のトップレベルを返し、git の外か `.git` の中なら null を返す。
+ * 起動失敗や破損した `.git` は判定不能として止める。
+ * @param {string} root
+ * @param {string} path
+ * @returns {string | null}
+ */
+function gitWorkTreeToplevel(root, path) {
+  const inside = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
+    cwd: root,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: 10_000,
+  });
+  if (inside.error || inside.status === null) {
+    throw new ConfigError(
+      `${path}: git の追跡対象かを確かめられない（git rev-parse が失敗した${inside.error ? `: ${inside.error.message}` : ""}）`,
+    );
+  }
+  if (inside.status === 128 && !hasGitEntry(root)) return null;
+  if (inside.status !== 0) {
+    throw new ConfigError(
+      `${path}: git の追跡対象かを確かめられない（git rev-parse の終了コード ${inside.status}）`,
+    );
+  }
+  if (inside.stdout.trim() !== "true") return null;
+  const top = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+    cwd: root,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: 10_000,
+  });
+  if (top.error || top.status !== 0 || top.stdout.trim() === "") {
+    throw new ConfigError(
+      `${path}: git の追跡対象かを確かめられない（git rev-parse --show-toplevel の終了コード ${top.status ?? "なし"}${top.error ? `、${top.error.message}` : ""}）`,
+    );
+  }
+  return realpathSync(top.stdout.trim());
+}
+
+/**
+ * 1 つのリポジトリ相対パスが git の追跡対象なら止める。0 と 1 以外の終了コードも判定不能として止める。
+ * @param {string} realToplevel
+ * @param {string} rel
+ * @param {string} originPath
+ */
+function requirePathUntracked(realToplevel, rel, originPath) {
+  const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", rel], {
+    cwd: realToplevel,
+    stdio: "ignore",
+    timeout: 10_000,
+  });
+  if (r.status === 1) return;
+  if (r.status === 0) {
+    throw new ConfigError(
+      `${originPath} は git の追跡対象（tracked）になっている（対象: ${rel}）。.local.jsonc は commit しない層なので使わない（git rm --cached で追跡から外す）`,
+    );
+  }
+  throw new ConfigError(
+    `${originPath}: git の追跡対象かを確かめられない（git ls-files の終了コード ${r.status ?? "なし"}${r.error ? `、${r.error.message}` : ""}）`,
+  );
+}
+
 /**
  * `.local.jsonc` が gitignore されていなければ止める（自分だけの値を commit しないため）。
  * @param {string} root
@@ -1222,7 +1428,7 @@ function requireIgnored(root, path) {
  * @returns {boolean}
  */
 function hasGitEntry(startDir) {
-  let dir = startDir;
+  let dir = resolve(startDir);
   for (;;) {
     if (lstatSync(join(dir, ".git"), { throwIfNoEntry: false }) !== undefined) return true;
     const parent = dirname(dir);
@@ -1233,44 +1439,18 @@ function hasGitEntry(startDir) {
 
 /**
  * `.local.jsonc` が git の追跡対象（tracked）になっていれば止める。
- * 自分だけの層なので commit せず、fork PR などが `git add -f` で含めたファイルを読まない・書かないためである。
+ * 字面のパスに加えて、途中のシンボリックリンク（多段を含む）と、リンクをたどった実体のパスが
+ * リポジトリ内にあり追跡対象になっている場合も止める。未追跡のシンボリックリンクは止めない。
  * git リポジトリの外では追跡という概念が無いので通す。git の起動失敗や想定外の終了コードは判定できないとして止める。
  * @param {string} root
  * @param {string} path
  */
 function requireUntracked(root, path) {
-  const inside = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
-    cwd: root,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-    timeout: 10_000,
-  });
-  if (inside.error || inside.status === null) {
-    throw new ConfigError(
-      `${path}: git の追跡対象かを確かめられない（git rev-parse が失敗した${inside.error ? `: ${inside.error.message}` : ""}）`,
-    );
+  const realToplevel = gitWorkTreeToplevel(root, path);
+  if (realToplevel === null) return;
+  for (const rel of collectTrackedCandidates(realToplevel, root, path)) {
+    requirePathUntracked(realToplevel, rel, path);
   }
-  if (inside.status === 128 && !hasGitEntry(root)) return;
-  if (inside.status !== 0) {
-    throw new ConfigError(
-      `${path}: git の追跡対象かを確かめられない（git rev-parse の終了コード ${inside.status}）`,
-    );
-  }
-  if (inside.stdout.trim() !== "true") return;
-  const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", relative(root, path)], {
-    cwd: root,
-    stdio: "ignore",
-    timeout: 10_000,
-  });
-  if (r.status === 1) return;
-  if (r.status === 0) {
-    throw new ConfigError(
-      `${path} は git の追跡対象（tracked）になっている。.local.jsonc は commit しない層なので使わない（git rm --cached で追跡から外す）`,
-    );
-  }
-  throw new ConfigError(
-    `${path}: git の追跡対象かを確かめられない（git ls-files の終了コード ${r.status ?? "なし"}${r.error ? `、${r.error.message}` : ""}）`,
-  );
 }
 
 // ---------------------------------------------------------------------------

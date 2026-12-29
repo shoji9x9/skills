@@ -46,6 +46,22 @@ Copilot CLI は、`.github/hooks/*.json` に加えて、`.claude/settings.json` 
   Copilot は、信頼済みのフォルダ（Copilot の設定の `trustedFolders`）の外のリポジトリでは、どちらの登録も実行しなかった。
 - Copilot だけを使うプロジェクトでも、Hook は `.github/hooks/` に置く。`.claude/settings.json` を読まない Copilot のバージョンでも動くようにするためである。
 
+## Codex の Hook
+
+Codex のプロジェクトの Hook は `.codex/hooks.json`（または `.codex/config.toml` の `[hooks]` テーブル）に置き、追加や変更の後に `/hooks` で信頼する（[Codex Hooks](https://learn.chatgpt.com/docs/hooks)）。
+
+- Codex はプロジェクトの Hook に `CLAUDE_PROJECT_DIR` を渡さない（[openai/codex](https://github.com/openai/codex) の `codex-rs/hooks/src/engine/discovery.rs` で確認）。
+  コマンドに `${CLAUDE_PROJECT_DIR:-...}` と書いても、Codex からは常に未設定になり、別のツールから引き継いだ環境変数があれば別のリポジトリを指す。
+- コマンド Hook はセッションの作業ディレクトリで起動する（`codex-rs/core/src/hook_runtime.rs`・`codex-rs/hooks/src/events/pre_tool_use.rs`）。
+  `PreToolUse` で Bash ツールの呼び出しごとの作業ディレクトリを指定しても、Hook プロセスの作業ディレクトリは変わらない。その値は stdin の JSON の `tool_cwd` にだけ渡される。
+  `/cd` で別のディレクトリへ移ると、移った先の設定を読み直す（`codex-rs/tui/src/app/working_directory.rs`）。
+- 一方、linked git worktree では、Codex はメインのチェックアウトの `.codex/hooks.json` を読む。
+  しかし Hook プロセスは worktree の作業ディレクトリで起動する（`codex-rs/config/src/loader/mod.rs` の `root_checkout_hooks_folder_for_dir`）。
+  そのため、コマンドの中で `git rev-parse --show-toplevel` や `.` からスクリプトの場所を決めると、信頼したメインのチェックアウトではなく、worktree 側のブランチのスクリプトを実行する。
+- スクリプトの場所は固定の絶対パスで書く。
+  リポジトリに共有する `.codex/hooks.json` で絶対パスを書けない場合は、`GIT_DIR`・`GIT_COMMON_DIR`・`GIT_WORK_TREE` と `CDPATH` を外す。
+  そのうえで、`git rev-parse --git-common-dir` の親（末尾が `/.git` のときだけ使うメインのチェックアウト）から解決する。解決できないときは `.` に落とさず終了する。
+
 ## Antigravity の Hook
 
 Antigravity（CLI の `agy` とデスクトップアプリ）は、`.agents/hooks.json` の Hook だけを実行する。`.claude/settings.json` の Hook は実行しない。

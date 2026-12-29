@@ -23,7 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { userInfo } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, test } from "vitest";
 import { CHILD_TIMEOUT_MS } from "../../lib/testing/child-timeout.ts";
@@ -928,6 +928,189 @@ describe.each(COPIES)("%s", (copy) => {
       ).rejects.toThrow(/git の追跡対象（tracked）になっている/);
     });
 
+    test("local の層は、途中の symlink（多段・リンク切れを含む）が追跡対象なら読み書きを止める", async () => {
+      const m = await load();
+      // 追跡している symlink ディレクトリ -> リポジトリ外の未追跡ファイル（Rule 2）
+      const s = setup();
+      s.ignoreLocal();
+      const outside = join(s.base, "outside-tracked-link");
+      mkdirSync(outside, { recursive: true });
+      writeFileSync(join(outside, "t.local.jsonc"), '{ "tool": "b" }');
+      mkdirSync(join(s.root, ".config/skills"), { recursive: true });
+      symlinkSync(outside, join(s.root, ".config/skills/shoji9x9"));
+      execFileSync("git", ["add", "-f", ".config/skills/shoji9x9"], {
+        cwd: s.root,
+        timeout: CHILD_TIMEOUT_MS,
+      });
+      expect(() =>
+        m.loadConfig({ name: "t", root: s.root, env: s.env, schemaDir: s.schemaDir }),
+      ).toThrow(/git の追跡対象（tracked）になっている/);
+
+      // 追跡している symlink ディレクトリ -> リポジトリ内の未追跡ディレクトリへの書き込みも止める
+      const wTracked = setup();
+      wTracked.ignoreLocal();
+      mkdirSync(join(wTracked.root, "in-repo"), { recursive: true });
+      mkdirSync(join(wTracked.root, ".config/skills"), { recursive: true });
+      symlinkSync("../../in-repo", join(wTracked.root, ".config/skills/shoji9x9"));
+      execFileSync("git", ["add", "-f", ".config/skills/shoji9x9"], {
+        cwd: wTracked.root,
+        timeout: CHILD_TIMEOUT_MS,
+      });
+      await expect(w(wTracked, { layer: "local", keyPath: ["tool"], value: "b" })).rejects.toThrow(
+        /git の追跡対象（tracked）になっている/,
+      );
+
+      // 多段 symlink: 未追跡のリンク -> 追跡している中間リンク -> リポジトリ外の未追跡ファイル
+      const hop = setup();
+      symlinkSync(outside, join(hop.root, "tracked-hop"));
+      execFileSync("git", ["add", "-f", "tracked-hop"], {
+        cwd: hop.root,
+        timeout: CHILD_TIMEOUT_MS,
+      });
+      mkdirSync(join(hop.root, ".config/skills"), { recursive: true });
+      symlinkSync("../../tracked-hop", join(hop.root, ".config/skills/shoji9x9"));
+      expect(() =>
+        m.loadConfig({ name: "t", root: hop.root, env: hop.env, schemaDir: hop.schemaDir }),
+      ).toThrow(/git の追跡対象（tracked）になっている/);
+    });
+
+    test("local の層は、追跡しているリンク切れの symlink も読み取りを止め、未追跡のリンク切れは通す", async () => {
+      const m = await load();
+      const broken = setup();
+      mkdirSync(join(broken.root, ".config/skills/shoji9x9"), { recursive: true });
+      symlinkSync("/nonexistent-target", broken.paths.local);
+      expect(
+        m.loadConfig({ name: "t", root: broken.root, env: broken.env, schemaDir: broken.schemaDir })
+          .tool,
+      ).toMatchObject({ value: "a", source: "default" });
+      execFileSync("git", ["add", "-f", ".config/skills/shoji9x9/t.local.jsonc"], {
+        cwd: broken.root,
+        timeout: CHILD_TIMEOUT_MS,
+      });
+      expect(() =>
+        m.loadConfig({
+          name: "t",
+          root: broken.root,
+          env: broken.env,
+          schemaDir: broken.schemaDir,
+        }),
+      ).toThrow(/git の追跡対象（tracked）になっている/);
+    });
+
+    test("local の層は、未追跡の symlink でも実体がリポジトリ内の追跡対象なら読み書きを止め、循環リンクも止める", async () => {
+      const m = await load();
+      // 未追跡の symlink ディレクトリ -> リポジトリ内の追跡済みファイル（Rule 3）
+      const s = setup();
+      s.ignoreLocal();
+      mkdirSync(join(s.root, "payload"), { recursive: true });
+      writeFileSync(join(s.root, "payload/t.local.jsonc"), '{ "tool": "b" }');
+      execFileSync("git", ["add", "-f", "payload/t.local.jsonc"], {
+        cwd: s.root,
+        timeout: CHILD_TIMEOUT_MS,
+      });
+      mkdirSync(join(s.root, ".config/skills"), { recursive: true });
+      symlinkSync("../../payload", join(s.root, ".config/skills/shoji9x9"));
+      expect(() =>
+        m.loadConfig({ name: "t", root: s.root, env: s.env, schemaDir: s.schemaDir }),
+      ).toThrow(/git の追跡対象（tracked）になっている/);
+      await expect(
+        w(s, { layer: "local", keyPath: ["tool"], value: "a", replace: true }),
+      ).rejects.toThrow(/git の追跡対象（tracked）になっている/);
+
+      // 未追跡の symlink ファイル -> リポジトリ内の追跡済みファイル
+      const fileLink = setup();
+      mkdirSync(join(fileLink.root, "payload"), { recursive: true });
+      writeFileSync(join(fileLink.root, "payload/tracked.jsonc"), '{ "tool": "b" }');
+      execFileSync("git", ["add", "-f", "payload/tracked.jsonc"], {
+        cwd: fileLink.root,
+        timeout: CHILD_TIMEOUT_MS,
+      });
+      mkdirSync(join(fileLink.root, ".config/skills/shoji9x9"), { recursive: true });
+      symlinkSync("../../../payload/tracked.jsonc", fileLink.paths.local);
+      expect(() =>
+        m.loadConfig({
+          name: "t",
+          root: fileLink.root,
+          env: fileLink.env,
+          schemaDir: fileLink.schemaDir,
+        }),
+      ).toThrow(/git の追跡対象（tracked）になっている/);
+
+      // 循環 symlink は判定不能として止める
+      const loop = setup();
+      mkdirSync(join(loop.root, ".config/skills/shoji9x9"), { recursive: true });
+      symlinkSync("t.local.jsonc", loop.paths.local);
+      expect(() =>
+        m.loadConfig({ name: "t", root: loop.root, env: loop.env, schemaDir: loop.schemaDir }),
+      ).toThrow(/シンボリックリンクの参照が多すぎる/);
+    });
+
+    test("local の層は、未追跡の symlink（ディレクトリ・ファイル）を今までどおり読める", async () => {
+      const m = await load();
+      // 未追跡の symlink ディレクトリ（リポジトリ外）にある未追跡の local ファイルは読める
+      const outside = setup();
+      const extDir = join(outside.base, "ext-local");
+      mkdirSync(extDir, { recursive: true });
+      writeFileSync(join(extDir, "t.local.jsonc"), '{ "tool": "b" }');
+      mkdirSync(join(outside.root, ".config/skills"), { recursive: true });
+      symlinkSync(extDir, join(outside.root, ".config/skills/shoji9x9"));
+      expect(
+        m.loadConfig({
+          name: "t",
+          root: outside.root,
+          env: outside.env,
+          schemaDir: outside.schemaDir,
+        }).tool,
+      ).toMatchObject({ value: "b", source: "local" });
+
+      // 未追跡の symlink ファイル（リポジトリ外）も読める
+      const localFile = setup();
+      const localTarget = join(localFile.base, "personal.local.jsonc");
+      writeFileSync(localTarget, '{ "tool": "b" }');
+      mkdirSync(join(localFile.root, ".config/skills/shoji9x9"), { recursive: true });
+      symlinkSync(localTarget, localFile.paths.local);
+      expect(
+        m.loadConfig({
+          name: "t",
+          root: localFile.root,
+          env: localFile.env,
+          schemaDir: localFile.schemaDir,
+        }).tool,
+      ).toMatchObject({ value: "b", source: "local" });
+
+      // リポジトリ内の未追跡 symlink ディレクトリにある未追跡の local ファイルも読める
+      const inRepo = setup();
+      mkdirSync(join(inRepo.root, "local-dir"), { recursive: true });
+      writeFileSync(join(inRepo.root, "local-dir/t.local.jsonc"), '{ "tool": "b" }');
+      mkdirSync(join(inRepo.root, ".config/skills"), { recursive: true });
+      symlinkSync("../../local-dir", join(inRepo.root, ".config/skills/shoji9x9"));
+      expect(
+        m.loadConfig({ name: "t", root: inRepo.root, env: inRepo.env, schemaDir: inRepo.schemaDir })
+          .tool,
+      ).toMatchObject({ value: "b", source: "local" });
+    });
+
+    test("追跡している symlink ディレクトリでも repo 層（t.jsonc）だけなら読める", async () => {
+      const m = await load();
+      const repoOnly = setup();
+      mkdirSync(join(repoOnly.root, "shared-config"), { recursive: true });
+      writeFileSync(join(repoOnly.root, "shared-config/t.jsonc"), '{ "tool": "b" }');
+      mkdirSync(join(repoOnly.root, ".config/skills"), { recursive: true });
+      symlinkSync("../../shared-config", join(repoOnly.root, ".config/skills/shoji9x9"));
+      execFileSync("git", ["add", "-f", "shared-config/t.jsonc", ".config/skills/shoji9x9"], {
+        cwd: repoOnly.root,
+        timeout: CHILD_TIMEOUT_MS,
+      });
+      expect(
+        m.loadConfig({
+          name: "t",
+          root: repoOnly.root,
+          env: repoOnly.env,
+          schemaDir: repoOnly.schemaDir,
+        }).tool,
+      ).toMatchObject({ value: "b", source: "repo" });
+    });
+
     test("git のリポジトリの外では local の層を読め、破損した .git（ファイル・指す先の無いリンク・親ディレクトリ）があるときは判定不能として止める", async () => {
       const m = await load();
       const s = setup();
@@ -940,12 +1123,20 @@ describe.each(COPIES)("%s", (copy) => {
       expect(() =>
         m.loadConfig({ name: "t", root: s.root, env: s.env, schemaDir: s.schemaDir }),
       ).toThrow(/git の追跡対象かを確かめられない/);
-      // サブディレクトリを root に指定した場合も、親の破損した .git を検出して止める
+      // サブディレクトリを root に指定した場合（相対パスを含む）も、親の破損した .git を検出して止める
       const sub = join(s.root, "sub");
       mkdirSync(join(sub, ".config/skills/shoji9x9"), { recursive: true });
       writeFileSync(join(sub, ".config/skills/shoji9x9/t.local.jsonc"), '{ "tool": "b" }');
       expect(() =>
         m.loadConfig({ name: "t", root: sub, env: s.env, schemaDir: s.schemaDir }),
+      ).toThrow(/git の追跡対象かを確かめられない/);
+      expect(() =>
+        m.loadConfig({
+          name: "t",
+          root: relative(process.cwd(), sub),
+          env: s.env,
+          schemaDir: s.schemaDir,
+        }),
       ).toThrow(/git の追跡対象かを確かめられない/);
       // 指す先の無いシンボリックリンクの .git でも「git の外」として通さない
       rmSync(join(s.root, ".git"), { force: true });

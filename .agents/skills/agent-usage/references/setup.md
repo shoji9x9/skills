@@ -98,7 +98,7 @@ GitHub は `linguist-generated` の付いたファイルを、PR の差分で最
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/<SCRIPTS_DIR>/precommit-gate.sh\" codex"
+            "command": "bash \"<SCRIPTS_DIR>/precommit-gate.sh\" codex"
           }
         ]
       }
@@ -107,6 +107,10 @@ GitHub は `linguist-generated` の付いたファイルを、PR の差分で最
 }
 ```
 
+- `<SCRIPTS_DIR>` は、インストールしたこのスキルの `scripts/` の絶対パスに置き換える。
+  Codex はプロジェクトの Hook に `CLAUDE_PROJECT_DIR` を渡さず、linked worktree ではメインのチェックアウトの `.codex/hooks.json` を worktree の cwd で実行する。
+  リポジトリに共有する `.codex/hooks.json` で絶対パスを書けない場合は、`git rev-parse --show-toplevel` や `.` を使わない。
+  `GIT_DIR`・`GIT_COMMON_DIR`・`GIT_WORK_TREE`・`CDPATH` を外し、`git rev-parse --git-common-dir` の親（メインのチェックアウト）から解決する。
 - Codex の matcher はツールの名前までしか絞れないので、すべての Bash の呼び出しでスクリプトが起動する。
   スクリプトは、`git commit` を含まない入力を Node.js を起動せずに数 ms で通す（[Codex Hooks](https://learn.chatgpt.com/docs/hooks)）
 - Codex は、定義を足しただけでは Hook を実行しない。Codex CLI で `/hooks` を開いて定義を確かめ、信頼するまでをセットアップの完了条件にする。定義を変えたら、信頼し直す
