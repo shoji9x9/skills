@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
+  agyCompaction,
   agyEdit,
   agyWrite,
   agyPlanner,
@@ -395,6 +396,7 @@ test("根拠は 5 件まで出し、候補の件数は全件を数える", () =>
 //                     終了コード 0／行の途中の同じ文。
 //   PLANNER_RESPONSE  edit_file・write_file の同じ Path が 3 回／2 回、ほかの名前のツール。
 //   ほかの type       SYSTEM_MESSAGE と ERROR_MESSAGE（修正語や error を含んでも候補にしない）／知らない type で本文あり・本文なし。
+//   CHECKPOINT        要約の引用だけに修正語がある／後に利用者の修正の指示が続く。
 describe("Antigravity CLI の transcript", () => {
   const userTask = agyUserInput("README の表を整えてください");
   const readCall = agyPlanner(null, [{ name: "read_file", args: { Path: "/w/README.md" } }]);
@@ -496,12 +498,27 @@ describe("Antigravity CLI の transcript", () => {
       }),
     ],
     ["SYSTEM_MESSAGE だけに修正語がある", 1, agySystemMessage("違う、やり直してください")],
+    ["CHECKPOINT の要約の引用だけに修正語がある", 1, agyCompaction("違う、やり直してください")],
   ])("利用者の指示: %s なら exit %i", ([, expected, record]) => {
     const res = scanAgy([userTask, done, record, done]);
     expect(res.status, res.stderr).toBe(expected);
     expect(res.stdout).toMatch(/^kaizen-candidate-scan: agent=agy$/m);
     if (expected === 0) expect(res.stdout).toMatch(/^user correction: transcript line 3$/m);
     else expect(res.stdout).not.toContain("user correction");
+  });
+
+  test("CHECKPOINT の後に利用者の修正の指示があれば、その指示だけを候補にする", () => {
+    const res = scanAgy([
+      userTask,
+      done,
+      agyCompaction("違う、やり直してください"),
+      agyUserInput("見出しではなく表を直してください"),
+      done,
+    ]);
+    expect(res.status, res.stderr).toBe(0);
+    expect(res.stdout).toMatch(/^kaizen-candidate-scan: agent=agy$/m);
+    expect(res.stdout).toMatch(/^user correction: transcript line 4$/m);
+    expect(res.stdout).toMatch(/^kaizen-candidate-scan: 1 candidate\(s\) found$/m);
   });
 
   test.for<[string, number, string[]]>([

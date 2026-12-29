@@ -39,3 +39,11 @@ export const agySystemMessage = (text: string) =>
   agyRecord("SYSTEM_MESSAGE", "SYSTEM", {
     content: `The following is a <SYSTEM_MESSAGE> not actually sent by the user.\n\n<SYSTEM_MESSAGE>\n${text}\n</SYSTEM_MESSAGE>`,
   });
+/** agy が会話を圧縮したときの記録。欄は agy 1.6.4 の環境の transcript の形に合わせる。content は圧縮後の要約で、過去の利用者の発話を引用する。 */
+export const agyCompaction = (quoted: string) =>
+  agyRecord("CHECKPOINT", "SYSTEM", {
+    content: `# Resuming from a compaction\n\n## User requests\n- "${quoted}"\n\n## Progress\nREADME の表を整えた。`,
+    input_tokens: 1000,
+    output_tokens: 100,
+    cache_read_tokens: 0,
+  });
