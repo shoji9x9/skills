@@ -1,4 +1,3 @@
-// fallow-ignore-file weakened-tests -- 外した起動の機能のテストを消した。オーナーの承認済み。PR #1363 の merge の直後に、このコメントを消す。
 // setup.sh が、依存を入れ、Issue が紐付いていれば Orca が作ったブランチを消して Issue を内蔵ブラウザのタブで開くこと（Issue #1278）。
 // エージェントは Orca が作成画面の指示を付けて起動するので、setup.sh は起動しないこと（Issue #1362）。
 //
