@@ -93,7 +93,7 @@ function ref(type: string, number: number, url?: string): Ref {
 }
 
 // createdAt は Orca がワークスペースを作った時刻（ミリ秒）。デフォルトは今で、ブランチを作った直後に当たる。
-// createdWithAgent は作成の画面で選んだエージェント。setup.sh は読まないが、選んでいても起動しないことを確かめるために入れる。
+// createdWithAgent は作成画面で選んだエージェント。setup.sh は読まないが、選んでいても起動しないことを確かめるために入れる。
 function refs(items: Ref[], fields: Record<string, unknown> = {}) {
   const worktree = { createdAt: Date.now(), createdWithAgent: "claude", ...fields };
   return JSON.stringify({ ok: true, result: { worktree, references: items } });
@@ -144,7 +144,7 @@ test("Issue が紐付いていれば、Orca のブランチを消して detached
 });
 
 test.each(["claude", "codex", "antigravity"])(
-  "作成の画面で %s を選んでいても、setup.sh はエージェントを起動しない",
+  "作成画面で %s を選んでいても、setup.sh はエージェントを起動しない",
   (agent) => {
     const fx = makeRepo();
     const res = run(fx, { FAKE_REFS: refs([ref("issue", 12)], { createdWithAgent: agent }) });
