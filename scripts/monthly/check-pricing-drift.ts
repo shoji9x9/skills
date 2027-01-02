@@ -264,11 +264,14 @@ const GEMINI_PAID_HEADER = "Paid Tier, per 1M tokens in USD";
 const GEMINI_MODEL_LINK = /\[`([^`]+)`\]\(\/docs\/models\/[^)]*\)/gu;
 
 /**
- * 有料枠の単価の 1 行を読む。値の後に、入力の種類（`(text / image)`）、プロンプトの大きさ（`, prompts <= 200k tokens`）、
- * 期限（`through December 31, 2026.`・`starting January 1, 2027.`）の注記が、この順に付くことがある。
+ * 有料枠の単価の 1 行を読む。値の後に、次の注記がこの順に付くことがある。
+ * - 1 分あたりの単価の併記（` or $0.005/min`。読み飛ばす）
+ * - 入力の種類（`(text / image)`）
+ * - プロンプトの大きさ（`, prompts <= 200k tokens`）
+ * - 期限（`through December 31, 2026.`・`starting January 1, 2027.`）
  */
 const GEMINI_PRICE_LINE =
-  /^\$(\d+(?:\.\d+)?)(?: \(([^)]*)\))?(?:, prompts (<=|>) 200k(?: tokens)?)?(?: (through|starting) ([A-Z][a-z]+) (\d{1,2}), (\d{4})\.)?$/u;
+  /^\$(\d+(?:\.\d+)?)(?: or ~?\$\d+(?:\.\d+)?\/min\*?)?(?: \(([^)]*)\))?(?:, prompts (<=|>) 200k(?: tokens)?)?(?: (through|starting) ([A-Z][a-z]+) (\d{1,2}), (\d{4})\.)?$/u;
 
 const MONTHS = [
   "January",
@@ -341,32 +344,34 @@ export function geminiPrice(cell: string, at: number, where: string): number {
   return chosen[0]?.price ?? 0;
 }
 
-/** Markdoc の `{% table %}` の箇条を、行（項目の配列）にする。項目の 2 行目以降は、同じ項目に改行でつなぐ。 */
-export function markdocRows(table: string): string[][] {
+/** HTML の表を、行（セルの文字列の配列）にする。見出しのセル（`<th>`）も、値のセル（`<td>`）と同じに読む。 */
+export function htmlRows(table: string): string[][] {
   return table
-    .split(/^\s*---\s*$/mu)
-    .map((block) => {
-      const items: string[] = [];
-      for (const line of block.split("\n")) {
-        const item = /^\s*\* (.*)$/u.exec(line);
-        if (item !== null) items.push(item[1] ?? "");
-        else if (line.trim() !== "" && items.length > 0) items[items.length - 1] += `\n${line}`;
-      }
-      return items;
-    })
-    .filter((items) => items.length > 0);
+    .split(/<tr(?:\s[^>]*)?>/u)
+    .slice(1)
+    .map((row) =>
+      [...row.matchAll(/<(t[hd])(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gu)].map((m) => (m[2] ?? "").trim()),
+    );
 }
+
+/**
+ * タブの名前だけを書いた行。料金ページの Markdown は、タブの中身をこの行の後に続けて書く。
+ * 一覧に無い名前も、表の直前にあればタブとして読む。新しいタブの表を Standard の単価として読まないためである。
+ */
+const GEMINI_TAB =
+  /^(Standard|Batch|Flex|Priority|Contributor|[A-Z][A-Za-z]*(?: [A-Z][A-Za-z]*)*(?=\s*<table))[ \t]*$/gmu;
 
 /**
  * 節の Standard のタブ（タブが無ければ節全体）の最初の表を返す。表が無ければ null。
  * タブがあるのに Standard のタブが無ければ例外にする。Batch などのタブの表を Standard の単価として読まないためである。
  */
 function standardTable(body: string): string | null {
-  const tab = /\{% tab title="Standard" %\}([\s\S]*?)\{% \/tab %\}/u.exec(body);
-  if (tab === null && body.includes("{% tabs %}"))
-    throw new Error("タブがあるのに Standard のタブが無い");
-  const scope = tab === null ? body : (tab[1] ?? "");
-  const table = /\{% table %\}([\s\S]*?)\{% \/table %\}/u.exec(scope);
+  const tabs = [...body.matchAll(GEMINI_TAB)];
+  const standard = tabs.findIndex((m) => m[1] === "Standard");
+  if (standard === -1 && tabs.length > 0) throw new Error("タブがあるのに Standard のタブが無い");
+  const scope =
+    standard === -1 ? body : body.slice(tabs[standard]?.index, tabs[standard + 1]?.index);
+  const table = /<table(?:\s[^>]*)?>([\s\S]*?)<\/table>/u.exec(scope);
   return table === null ? null : (table[1] ?? "");
 }
 
@@ -385,15 +390,15 @@ function geminiSections(markdown: string): { heading: string; body: string }[] {
 function geminiSection(body: string, at: number): [string[], Price] | null {
   const table = standardTable(body);
   if (table === null) return null;
-  const rows = markdocRows(table);
+  const rows = htmlRows(table);
   const byLabel = (pred: (label: string) => boolean): string[][] =>
     rows.filter((r) => pred(r[0] ?? ""));
   const output = byLabel((l) => l === GEMINI_OUTPUT_ROW);
   const cache = byLabel((l) => l === GEMINI_CACHE_ROW);
   if (output.length === 0 || cache.length === 0) return null;
-  // 識別子は、見出しの直後の、最初の区切り（`{% hr /%}`）より前のリンクだけから読む。区切りの後の説明の文のリンクは、別のモデルを指すことがある。
-  const parts = body.split("{% hr /%}");
-  const header = parts.length > 1 ? (parts[0] ?? "") : "";
+  // 識別子は、見出しの直後の段落（識別子のリンクだけを斜体で並べる）から読む。後の説明の文のリンクは、別のモデルを指すことがある。
+  const [lead = ""] = body.trimStart().split(/\n[ \t]*\n/u);
+  const header = lead.startsWith("*[`") ? lead : "";
   const ids = [...header.matchAll(GEMINI_MODEL_LINK)].map((m) => openaiModelId(m[1] ?? ""));
   if (ids.length === 0) throw new Error(`テキスト生成のモデルの節に、モデルの識別子のリンクが無い`);
   const id = ids.join("・");
@@ -417,7 +422,7 @@ function geminiSection(body: string, at: number): [string[], Price] | null {
 }
 
 /**
- * Gemini の料金ページ（Markdoc の表を含む Markdown）から、テキスト生成のモデルの単価を時刻 at の時点で読む。
+ * Gemini の料金ページ（HTML の表を含む Markdown）から、テキスト生成のモデルの単価を時刻 at の時点で読む。
  * 読む節は、Standard の表に `Output price (including thinking tokens)` と `Context caching price` の行を持つ節である。
  */
 export function parseGemini(markdown: string, at: number): ParsedPage {

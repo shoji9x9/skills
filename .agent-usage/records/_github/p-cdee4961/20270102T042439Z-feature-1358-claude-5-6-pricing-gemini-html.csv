@@ -17,3 +17,5 @@ ci:52509001143:1,ci,2027-01-02T04:24:39.618Z,p-cdee4961,github-actions,,,,2026-1
 ci:52509001087:1,ci,2027-01-02T04:24:39.618Z,p-cdee4961,github-actions,,,,2026-12-29T11:16:47.000Z,2026-12-29T11:16:59.000Z,Asia/Tokyo,feature/1355-kaizen-scan-agy-checkpoint,1355,,,,,,,,,,Dependency Review;pull_request;success,
 ci:52509001032:1,ci,2027-01-02T04:24:39.618Z,p-cdee4961,github-actions,,,,2026-12-29T11:16:47.000Z,2026-12-29T11:16:57.000Z,Asia/Tokyo,feature/1355-kaizen-scan-agy-checkpoint,1355,,,,,,,,,,Dependabot auto-merge;pull_request;skipped,
 coverage:github:2026-12-28T11:15:25.915Z:2027-01-02T04:24:39.618Z,coverage,2027-01-02T04:24:39.618Z,p-cdee4961,,,,,2026-12-28T11:15:25.915Z,2027-01-02T04:24:39.618Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2027-01-01T04:24:39.618Z:2027-01-02T04:24:59.461Z,coverage,2027-01-02T04:24:59.461Z,p-cdee4961,,,,,2027-01-01T04:24:39.618Z,2027-01-02T04:24:59.461Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2027-01-01T04:24:59.461Z:2027-01-02T04:25:48.042Z,coverage,2027-01-02T04:25:48.042Z,p-cdee4961,,,,,2027-01-01T04:24:59.461Z,2027-01-02T04:25:48.042Z,Asia/Tokyo,,,,,,,,,,,,ok,
