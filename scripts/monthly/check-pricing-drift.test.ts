@@ -396,6 +396,34 @@ describe("parseGemini", () => {
     expect(() => parseGemini(md, DEC_10)).toThrow(/1 件ずつでない/u);
   });
 
+  const neon = (tabs: string): string =>
+    `## Gemini 4 Neon {#gemini-4-neon}\n\n*[\`gemini-4-neon\`](/docs/models/gemini-4-neon)*\n\n${tabs}`;
+
+  test("Standard のタブに表が無ければ、次のタブの表を読まずに、読まなかった節として返す", () => {
+    const md = neon(
+      `Standard\n\nComing soon.\n\nBatch\n\n${geminiTable("$1.50", "$7.50", "$0.075")}`,
+    );
+    const { prices, skipped } = parseGemini(md, DEC_10);
+    expect([prices.size, skipped]).toEqual([0, ["Gemini 4 Neon {#gemini-4-neon}"]]);
+  });
+
+  test("Standard のタブより前に別のタブがあっても、Standard の単価を読む", () => {
+    const md = neon(
+      `Batch\n\n${geminiTable("$1.50", "$7.50", "$0.075")}\nStandard\n\n${geminiTable("$3.00", "$15.00", "$0.15")}`,
+    );
+    expect(parseGemini(md, DEC_10).prices.get("gemini-4-neon")).toEqual({
+      input: 3,
+      cacheRead: 0.15,
+      output: 15,
+    });
+  });
+
+  test("改行が CRLF のページも、LF のページと同じに読む", () => {
+    expect(parseGemini(GEMINI_MD.replaceAll("\n", "\r\n"), DEC_10)).toEqual(
+      parseGemini(GEMINI_MD, DEC_10),
+    );
+  });
+
   test("HTML の表が 1 つも無ければ、すべての節を読まなかった節として返す", () => {
     const md = GEMINI_MD.replaceAll("<table>", "");
     const { prices, skipped } = parseGemini(md, DEC_10);

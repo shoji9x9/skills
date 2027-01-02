@@ -428,7 +428,7 @@ function geminiSection(body: string, at: number): [string[], Price] | null {
 export function parseGemini(markdown: string, at: number): ParsedPage {
   const prices: Prices = new Map();
   const skipped: string[] = [];
-  for (const { heading, body } of geminiSections(markdown)) {
+  for (const { heading, body } of geminiSections(markdown.replaceAll("\r\n", "\n"))) {
     const read = geminiSection(body, at);
     if (read === null) skipped.push(heading);
     else for (const id of read[0]) addPrice(prices, id, read[1]);
