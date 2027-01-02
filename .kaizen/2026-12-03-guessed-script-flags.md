@@ -1,9 +1,9 @@
 ---
 date: 2026-12-03
 type: doc
-priority: medium
+priority: high
 confidence: high
-status: forgotten
+status: pending
 applied-to: []
 session: claude-code
 ---
@@ -20,6 +20,9 @@ Issue #1206 の作業で、同梱スクリプトの引数を推測で書いて 2
 2026-12-14、Issue #1293 の PR #1296 で pr-finalize-loop を始めるとき、`resolve-review-tool.sh --cli claude-code-action` と書き、「不明な引数: --cli」で止まった。前回と同じスクリプトで、同じ誤りである。
 この学びはセッション開始時に注入されていたが、呼ぶ前に使い方を読まなかった。
 
+2027-01-02、Issue #1358 の PR #1359 で pr-finalize-loop を始めるとき、`resolve-review-tool.sh claude-code-action` と位置引数で書き、「不明な引数: claude-code-action」で止まった。同じスクリプトで 3 回目である。
+エラーに出た使い方に合わせて `--review-tool` を付けると通った。この学びは忘却されていたので、セッション開始時に注入されていなかった。
+
 ## 根本原因
 
 - なぜ誤った引数を渡したか → 引数の名前と意味を、スクリプトの使い方を読まずに推測した
@@ -35,6 +38,9 @@ KEDB 照合（「引数」と「usage」）で、同じ事象の記録は見つ�
 
 2026-12-14 の再発は、SKILL.md の「層（cli・local・user・repo・default）」をオプション名と読んだ前回と同じ原因なので、confidence を high にし、priority を medium に上げた。
 正しい呼び方は `references/review-tool.md`「解決は同梱スクリプトで行う」にあったが、claude-code-action の節だけを読み、この節を読まなかった。
+
+2027-01-02 の再発も、スクリプトの使い方と `references/review-tool.md`「解決は同梱スクリプトで行う」を読まずに引数を書いたことが原因なので、confidence は high のままにし、priority を high に上げた。
+SKILL.md の本文は、スクリプトの名前だけを挙げて引数を書いていない。
 
 ## 既存の規約
 

@@ -11,7 +11,7 @@
 手で実行するときは、`gh workflow run check-pricing-drift.yml` を使う。
 
 スクリプトは、次の 3 つの料金ページを Markdown で取得する。どれも、ページの URL の末尾に `.md` を付けると Markdown を返す。
-Gemini の URL は `https://aistudio.google.com/docs/pricing` にリダイレクトし、表を Markdoc の `{% table %}` の箇条で書く。
+Gemini の URL は `https://aistudio.google.com/docs/pricing` にリダイレクトし、表を HTML の `<table>` で書く。タブは、`Standard`・`Batch` などの名前だけの行で始まる。
 
 | 料金ページ | 読む表 |
 | --- | --- |
@@ -21,11 +21,12 @@ Gemini の URL は `https://aistudio.google.com/docs/pricing` にリダイレク
 
 料金ページのモデル名は、ログのモデル名の形に直してから単価表と比べる。
 Anthropic は `Claude Opus 4.1` を `claude-opus-4-1` にし、OpenAI は `gpt-5.5 (<272K context length)` の括弧の注記を外す。
-Gemini は、節の見出しの直後（最初の `{% hr /%}` より前）にある識別子のリンク（`gemini-4-neon` など）をそのまま使う。1 つの節が複数の識別子を挙げるときは、どれにも同じ単価を付ける。
+Gemini は、節の見出しの直後の段落にある識別子のリンク（`gemini-4-neon` など）をそのまま使う。1 つの節が複数の識別子を挙げるときは、どれにも同じ単価を付ける。
 Antigravity CLI（`agy`）のログのモデル名は `gemini-4-neon-medium` のように思考の深さ（`-low`・`-medium`・`-high`・`-xhigh`）が付くので、深さを除くと料金ページの名前になる。
 
 Gemini の単価のセルは、時刻と種類で 1 つの単価を選ぶ。
 `through <日付>.` と `starting <日付>.` の付いた行は点検した日に有効な行を選び、`(audio)` のようにテキストを含まない入力の種類の行と、`prompts > 200k` の行は選ばない。
+`$3.00 or $0.005/min` のように 1 分あたりの単価を並べた行は、前のトークンの単価だけを読む。
 保存の単価（`(storage price)`）の行と、`$` で始まらない注記の行は読まない。
 テキスト生成でない節（音声・画像・埋め込みのモデルなど）は読まず、追跡 Issue の料金ページの表に、読まなかった節の数を書く。
 
