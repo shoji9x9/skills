@@ -13,3 +13,4 @@ review-artifact:18445484591:claude-haiku-5-5,review,2027-01-02T05:02:27.210Z,p-c
 review-artifact:18445484591:claude-sonnet-5-6,review,2027-01-02T05:02:27.210Z,p-cdee4961,claude-code-action,,,claude-sonnet-5-6,2027-01-02T04:35:46.000Z,2027-01-02T04:35:46.000Z,Asia/Tokyo,feature/1358-claude-5-6-pricing-gemini-html,1358,18,642453,134771,10327,,,0.706635,log,,pr=1359;source=artifact;run=53248844700,
 coverage:github:2027-01-01T04:33:12.986Z:2027-01-02T05:02:27.210Z,coverage,2027-01-02T05:02:27.210Z,p-cdee4961,,,,,2027-01-01T04:33:12.986Z,2027-01-02T05:02:27.210Z,Asia/Tokyo,,,,,,,,,,,,ok,
 coverage:github:2027-01-01T05:02:27.210Z:2027-01-02T05:03:13.351Z,coverage,2027-01-02T05:03:13.351Z,p-cdee4961,,,,,2027-01-01T05:02:27.210Z,2027-01-02T05:03:13.351Z,Asia/Tokyo,,,,,,,,,,,,ok,
+coverage:github:2027-01-01T05:03:13.351Z:2027-01-02T05:03:38.168Z,coverage,2027-01-02T05:03:38.168Z,p-cdee4961,,,,,2027-01-01T05:03:13.351Z,2027-01-02T05:03:38.168Z,Asia/Tokyo,,,,,,,,,,,,ok,
